@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>시설 장부 시안 2</title>
+<style>
+@font-face{font-family:DNF;src:url("../../Unity_Local/2025_GAME4_TEAM-ColoSSAME-/Main_Project/Assets/Ui/DNFBitBitv2/DNFBitBitv2.ttf")}
+body{margin:0;background:#1a1410;color:#eee;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;display:flex;gap:20px;padding:16px;align-items:flex-start}
+#wrap{width:960px;height:540px;position:relative;overflow:hidden;flex:none}
+#stage{width:1920px;height:1080px;transform:scale(.5);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden;background:#000;font-family:DNF}
+.abs{position:absolute}
+img{image-rendering:pixelated}
+#table{left:-115px;top:-140px;width:2150px;height:1280px;image-rendering:auto}
+/* 책 좌표계: 책 1px = 화면 2.1px, 책은 상단 바 아래로 73 내려가 있음 */
+#bk{left:calc(355.2px + var(--dx,0px));top:17.15px;width:576px;height:477px;transform:scale(2.1);transform-origin:0 0}
+#bk *{position:absolute;white-space:nowrap}#bk b{position:static}#bk .ink2{word-break:keep-all}
+.t{line-height:1}
+.ink{color:#592a16}.ink2{color:#754b22}.gray{color:#6e6052}.cream{color:#fcd5a9}.win{color:#2e5e22}.lose{color:#7e2020}
+.nine{box-sizing:border-box;border:solid transparent;image-rendering:pixelated}
+/* 상단 바 (Unity 적용값과 같게) */
+#bar{left:0;top:0;width:1920px;height:72px;background:#210101}
+#frame{left:0;top:0;width:1920px;height:72px;box-sizing:border-box;border:solid transparent;border-width:24px 25px;border-image:url("C/jiwon/02_판/plate_dark.png") 24 25 fill / 24px 25px;image-rendering:pixelated}
+#crest{left:32px;top:10px;width:52px;height:52px;background-repeat:no-repeat;background-size:260px 104px;image-rendering:auto}
+#hname{left:96px;top:24px;font-size:24px;color:#f5e6c8;line-height:1;white-space:nowrap}
+#hlv{top:26px;font-size:20px;color:#ffd98a;line-height:1;white-space:nowrap}
+#tier{left:660px;width:600px;top:24px;text-align:center;font-size:24px;color:#f5e6c8;line-height:1}
+#tier b{color:#ffd98a;font-weight:normal}
+#coin{top:20px;width:32px;height:32px}
+#gold{top:26px;font-size:22px;color:#ffd98a;line-height:1;white-space:nowrap}
+#gear{left:1840px;top:10px;width:52px;height:52px;box-sizing:border-box;border:solid transparent;border-width:12px;border-image:url("C/01_buttons/btn_icon_default.png") 6 fill / 12px;image-rendering:pixelated;display:flex;align-items:center;justify-content:center}
+#gear img{width:32px;height:32px;margin:-12px}
+#bgflag{left:60px;top:223px;width:240px;height:400px;object-fit:contain;object-position:top;filter:brightness(.8)}
+table{border-collapse:collapse;font-size:12px}
+td,th{border:1px solid #555;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#333}
+.sw{display:inline-block;width:11px;height:11px;border:1px solid #888;vertical-align:middle}
+.fd{animation:fd .2s ease-out}@keyframes fd{from{opacity:0}to{opacity:1}}
+.cardin{animation:cardin .25s ease-out}@keyframes cardin{from{transform:translateY(-14px);opacity:.3}to{transform:none;opacity:1}}
+.tkin{animation:tkin .25s ease-out}@keyframes tkin{from{transform:translateY(-10px) rotate(-2deg);opacity:0}to{transform:none;opacity:1}}
+.stamp{animation:stamp .25s cubic-bezier(.3,1.6,.6,1)}@keyframes stamp{from{transform:scale(1.8);opacity:0}to{transform:scale(1);opacity:1}}
+.ink path{stroke-dasharray:300;stroke-dashoffset:0;animation:ink .35s ease-out}@keyframes ink{from{stroke-dashoffset:300}to{stroke-dashoffset:0}}
+#bk .hit{cursor:pointer;pointer-events:auto}
+</style><style>#bk .rot{transform-origin:50% 50%}</style></head><body>
+<div id="wrap"><div id="stage">
+  <img id="table" class="abs" src="A/Ui/ChatGPT Image 2025년 6월 5일 오후 03_08_17.png">
+  <img id="bgflag" class="abs">
+  <div id="bk" class="abs"></div>
+  <div id="bar" class="abs"></div><div id="frame" class="abs"></div>
+  <div id="crest" class="abs"></div><div id="hname" class="abs"></div><div id="hlv" class="abs">Lv.3</div>
+  <div id="tier" class="abs"><b>★1</b> 입문 리그</div>
+  <img id="coin" class="abs" src="C/07_icons_color/item_money.png"><div id="gold" class="abs"></div>
+  <div id="gear" class="abs"><img src="C/07_icons_color/ui_settings.png"></div>
+</div></div>
+
+<div style="width:560px"><p style="margin:0 0 8px">
+ 마우스 올림 <select id="hov"><option value="-1">없음</option><option value="0">훈련소</option><option value="1">시설 강화</option><option value="2">치유소</option><option value="3">창고</option><option value="4">상점</option><option value="5">주점</option></select>
+ 부상자 <select id="inj"><option value="2">2명</option><option value="0">0명</option></select>
+ 강화 <select id="up"><option value="1">가능 1곳</option><option value="0">골드 부족</option><option value="9">모두 최고</option></select>
+ 용병 <select id="units"><option value="7">7/9명</option><option value="9">9/9명</option></select>
+ 골드 <select id="gold"><option value="1250">1,250 G</option><option value="300">300 G</option></select>
+ <label><input type="checkbox" id="en"> 영어</label></p>
+<p>개선: 같은 정보 반복(편지·장부·추신) 제거, 담당자·줄 번호·부제·할인율 제거. 왼쪽은 행동이 필요한 것만 크게, 오른쪽은 이동 목록.<br>왼쪽: 집사의 보고 — 지금 살필 일만 권고 문장으로(최대 3줄, 급한 순). 줄을 누르면 그 시설로.<br>
+오른쪽: 시설 장부 — 6곳의 담당자와 현재 상태를 숫자로. 줄 어디를 눌러도 그 시설로(책장 넘김).<br>
+장부 줄에 마우스를 올리면 왼쪽 편지의 추신이 그 담당자의 말로 바뀜.</p></div>
+<script>
+const A="../../Unity_Local/2025_GAME4_TEAM-ColoSSAME-/Main_Project/Assets", C=A+"/Ui/Common";
+document.querySelectorAll('style').forEach(s=>s.textContent=s.textContent.replaceAll('url("C/','url("'+C+'/'));
+document.querySelectorAll('img[src]').forEach(i=>{const s=i.getAttribute('src');if(s.startsWith('A/'))i.src=A+s.slice(1);if(s.startsWith('C/'))i.src=C+s.slice(1);});
+const MIN=15/2.1, fs=v=>Math.max(v,MIN);
+let H="";
+const T=(x,y,s,size,cls,anchor='la',extra='')=>{const tx={la:'',ra:'translateX(-100%)',ma:'translateX(-50%)',lm:'translateY(-50%)',mm:'translate(-50%,-50%)',rm:'translate(-100%,-50%)'}[anchor];
+  H+=`<div class="t ${cls}" style="left:${x}px;top:${y}px;font-size:${fs(size)}px;transform:${tx};${extra}">${s}</div>`;};
+const N=(src,x,y,w,h,b,extra='')=>{const bb=Array.isArray(b)?b:[b,b,b,b];H+=`<div class="nine" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-width:${bb.join('px ')}px;border-image:url('${C}/${src}.png') ${bb.join(' ')} fill / ${bb.join('px ')}px;${extra}"></div>`;};
+const P=(src,x,y,w,h,extra='')=>{H+=`<img src="${src.startsWith('../')?src:C+'/'+src+'.png'}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}">`;};
+const BOX=(x,y,w,h,col,extra='')=>{H+=`<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${col};${extra}"></div>`;};
+const HIT=(x,y,w,h,k,v)=>{H+=`<div class="hit" data-${k}="${v}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`;};
+const TEAM=i=>A+"/Resources/TeamImages/team_"+i+".png";
+const SHEET=A+"/BattleK/Packages/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Obj Icons Inventory/F_U_ObjectIcon Tile Map 22x22 1.png";
+const B=s=>`<b style="color:#a0521c;font-weight:normal">${s}</b>`, R=s=>`<b style="color:#9b2d20;font-weight:normal">${s}</b>`;
+const ICON=(sx,sy,x,y,k,extra='')=>{H+=`<div style="left:${x}px;top:${y}px;width:${22*k}px;height:${22*k}px;background:url('${SHEET}') -${sx*k}px -${(242-sy-22)*k}px/${396*k}px ${242*k}px;image-rendering:pixelated;${extra}"></div>`;};
+const RN=['1','2','3','4','5','6'];
+function facs(EN,st){const u=st.units,free=9-u;return [
+ {ko:"훈련소",en:"Training",sx:264,sy:22,who:EN?"Drillmaster":"교관",
+  stat:EN?`${B('10%')} off · Lv.2`:`훈련비 ${B('10%')} 할인 · Lv.2`,
+  msg:EN?`${B(u)} mercenaries await drills. Fees are ${B('10%')} off.`:`용병 ${B(u+'명')}이 훈련을 기다립니다. 훈련비는 ${B('10%')} 깎아 드리지요.`},
+ {ko:"시설 강화",en:"Upgrade",sx:242,sy:154,who:EN?"Master Builder":"공방장",
+  stat:st.up==9?(EN?'All maxed':'모두 최고 단계'):st.up==1?(EN?`${B(1)} affordable`:`${B('1곳')} 강화 가능`):(EN?`${R('450 G')} short`:`${R('450 G')} 부족`),
+  msg:st.up==9?(EN?"Nothing left to improve.":"더 손볼 곳이 없습니다."):st.up==1?(EN?`Our coffers can cover ${B(1)} upgrade.`:`금고 사정이면 ${B('1곳')}을 손볼 수 있습니다.`):(EN?`We need ${R('450 G')} more for the next work.`:`다음 공사엔 ${R('450 G')}가 더 필요합니다.`),
+  adv:st.up==1?(EN?`Our coffers can now fund ${B('one')} facility upgrade.`:`금고에 여유가 있어 시설 ${B('1곳')}을 강화할 수 있습니다.`):null,pri:1},
+ {ko:"치유소",en:"Infirmary",sx:22,sy:154,who:EN?"Healer":"치유사",urgent:!!st.inj,
+  stat:st.inj?(EN?`${R(st.inj)} wounded`:`부상 ${R(st.inj+'명')}`):(EN?'All healthy':'모두 건강'),
+  msg:st.inj?(EN?`${R(st.inj)} wounded lie in bed. Care costs ${B('30 G')}.`:`부상자 ${R(st.inj+'명')}이 침상에 있습니다. 치료비는 ${B('30 G')}입니다.`):(EN?"Everyone is in good health.":"모두 건강합니다. 오늘은 한가하군요."),
+  adv:st.inj?(EN?`${R(st.inj)} wounded lie in the infirmary. Treat them before the next match.`:`치유소에 부상자 ${R(st.inj+'명')}이 누워 있습니다. 다음 경기 전에 치료하시길 권합니다.`):null,pri:0},
+ {ko:"창고",en:"Storage",sx:176,sy:132,who:EN?"Storekeeper":"창고지기",
+  stat:EN?`${B(14)} kinds`:`아이템 ${B('14종')}`,msg:EN?`${B(14)} kinds of goods fill the shelves.`:`선반에 물건 ${B('14종')}이 쌓여 있습니다.`},
+ {ko:"상점",en:"Shop",sx:220,sy:176,who:EN?"Merchant":"상인",
+  stat:EN?`${B('5%')} off · Lv.1`:`${B('5%')} 할인 · Lv.1`,msg:EN?`Today, everything is ${B('5%')} off.`:`오늘은 물건값을 ${B('5%')} 깎아 드립니다.`},
+ {ko:"주점",en:"Tavern",sx:44,sy:0,who:EN?"Innkeeper":"주점 주인",
+  stat:u>=9?(EN?`Beds ${R('full')}`:`숙소 ${R('가득')}`):(EN?`${B(free)} beds · ${st.gold<999?R('999 G'):'999 G'}`:`숙소 ${B(free+'칸')} · ${st.gold<999?R('999 G'):'999 G'}`),
+  msg:u>=9?(EN?`Barracks are ${R('full')}. Someone must leave first.`:`숙소가 ${R('꽉 찼습니다')}. 누군가 내보내야 합니다.`):(EN?`${st.gold<999?R('999 G'):B('999 G')} a recruit, ${B(free)} beds left.`:`영입 한 번에 ${st.gold<999?R('999 G'):B('999 G')}, 숙소는 ${B(free+'칸')} 남았습니다.`),
+  adv:u>=9?(EN?`The barracks are ${R('full')}. Release someone to recruit.`:`숙소가 ${R('가득')} 찼습니다. 새로 들이려면 한 명을 내보내야 합니다.`):(EN?`${B(free)} beds are free. The tavern can find new blood.`:`숙소에 ${B(free+'칸')}이 비어 있습니다. 주점에서 새 용병을 들일 수 있습니다.`),pri:2}];}
+const WRAP=(x,y,w,s,size,cls,extra='')=>{H+=`<div class="t ${cls}" style="left:${x}px;top:${y}px;font-size:${fs(size)}px;width:${w}px;white-space:normal;line-height:1.45;word-break:keep-all;${extra}">${s}</div>`;};
+function draw(){
+  H="";const $=id=>document.getElementById(id),EN=$('en').checked,hov=+$('hov').value;
+  const st={inj:+$('inj').value,up:+$('up').value,units:+$('units').value,gold:+$('gold').value},F=facs(EN,st);
+  P(A+"/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Inventory Book/InventoryBook_01.png",0,0,576,477);
+  // ── 왼쪽: 살필 일 (행동이 필요한 것만, 숫자 크게)
+  const L0=50,L1=262,LC=156;
+  T(LC,84,EN?'To Do':'살필 일',13,'ink','ma');
+  H+=`<img src="${C}/02_panels/header_ornament.png" style="left:${LC-40}px;top:102px;width:80px;height:7px">`;
+  const TODO=[];
+  if(st.inj)TODO.push({i:2,urgent:1,main:EN?`Treat ${R(st.inj+' wounded')}`:`부상자 ${R(st.inj+'명')} 치료`,sub:EN?'Infirmary · 30 G':'치유소 · 치료비 30 G'});
+  if(st.up==1)TODO.push({i:1,main:EN?`${B('1')} upgrade ready`:`시설 ${B('1곳')} 강화 가능`,sub:EN?'Upgrade · 800 G':'시설 강화 · 800 G'});
+  if(st.up==0)TODO.push({i:1,dim:1,main:EN?`${R('450 G')} to next upgrade`:`다음 강화까지 ${R('450 G')}`,sub:EN?'Upgrade':'시설 강화'});
+  if(st.units>=9)TODO.push({i:5,dim:1,main:EN?`Barracks ${R('full')}`:`숙소 ${R('가득 참')}`,sub:EN?'Tavern · release to recruit':'주점 · 영입하려면 교체'});
+  if(st.units<9)TODO.push({i:5,main:EN?`${B((9-st.units)+' beds')} free`:`숙소 ${B((9-st.units)+'칸')} 비어 있음`,sub:EN?`Tavern · ${st.gold<999?R('999 G'):'999 G'}`:`주점 · 영입 ${st.gold<999?R('999 G'):'999 G'}`});
+  if(!TODO.length){T(LC,190,'✓',22,'ink2','ma');T(LC,226,EN?'Nothing needs attention.':'살필 일이 없습니다.',9,'ink2','ma');}
+  TODO.forEach((t,k)=>{const f=F[t.i],y=124+k*86,h=76,on=t.i==hov;
+    N('02_panels/panel_parchment_light',L0,y,L1-L0,h,[6,6,6,6],on?'filter:brightness(1.04) drop-shadow(1px 2px 0 rgba(62,31,12,.3))':'filter:drop-shadow(1px 1px 0 rgba(62,31,12,.18))');
+    if(t.urgent)BOX(L0,y,4,h,'#9b2d20','border-radius:2px 0 0 2px');
+    ICON(f.sx,f.sy,L0+10,y+h/2-22,2);
+    T(L0+64,y+20,t.main,10.5,'ink');
+    T(L0+64,y+42,t.sub,7.14,'gray');
+    T(L1-6,y+h/2,'›',12,'ink2','rm');
+    HIT(L0,y,L1-L0,h,'go',t.i);});
+  // ── 오른쪽: 시설 장부 (이동 목록, 상태는 한 단어)
+  const R0=314,R1=528,RC=421;
+  T(RC,84,EN?'Facilities':'시설',13,'ink','ma');
+  H+=`<img src="${C}/02_panels/header_ornament.png" style="left:${RC-40}px;top:102px;width:80px;height:7px">`;
+  const HY=118;
+  BOX(R0,HY,R1-R0,0,'','border-top:1px solid #8a6440');BOX(R0,HY+2.5,R1-R0,0,'','border-top:.6px solid #8a6440');
+  const TAG=[EN?'Lv.2':'Lv.2',null,null,null,EN?'Lv.1':'Lv.1',null];
+  const has=new Set(TODO.filter(t=>!t.dim).map(t=>t.i));
+  F.forEach((f,i)=>{const y=HY+4+i*49,h=49,on=i==hov;
+    if(on)BOX(R0,y,R1-R0,h-1,'rgba(117,75,34,.09)');
+    ICON(f.sx,f.sy,R0+6,y+h/2-22,2);
+    T(R0+60,y+h/2,EN?f.en:f.ko,12,on?'':'ink','lm',on?'color:#a0521c':'');
+    if(has.has(i))H+=`<div style="left:${R0+44}px;top:${y+4}px;width:9px;height:9px;border-radius:50%;background:${i==2?'#b3261e':'#a0521c'};box-shadow:inset -1px -1px 0 rgba(0,0,0,.25)"></div>`;
+    if(TAG[i])T(R1-18,y+h/2,TAG[i],7.14,'gray','rm');
+    T(R1-4,y+h/2,'›',12,'ink2','rm');
+    BOX(R0,y+h-1,R1-R0,0,'','border-top:.6px solid rgba(138,100,64,.55)');
+    HIT(R0,y,R1-R0,h,'go',i);});
+  [['home','일정','Home'],['news','소식통','News'],['league','대회','League'],['facility','시설','Facility'],['team','팀관리','Team']].forEach((t,i)=>{const s=i==3,x=566+(s?4:0),y=118+i*34,f=s?'':'filter:brightness(.6)';
+    P(`04_bookmarks_tabs/bookmark_text_round_${s?'hover':'default'}`,x,y,52,22,f);P(`07_icons_color/menu_${t[0]}`,x+4,y+3,16,16,f);
+    H+=`<div class="t" style="left:${x+22}px;top:${y+11}px;font-size:8px;color:#fcd5a9;transform:translateY(-50%);${f}">${EN?t[2]:t[1]}</div>`;});
+  $('bk').innerHTML=H;
+  document.querySelectorAll('#bk .hit').forEach(h=>h.onmouseenter=()=>{$('hov').value=h.dataset.go;draw();});
+  $('crest').style.backgroundImage=`url('${A}/Ui/ArmoryEffects/ShieldCrests.png')`;$('crest').style.backgroundPosition='0 0';
+  $('hname').textContent=EN?'House Caelus':'카이루스 가문';$('hlv').style.left=(96+$('hname').offsetWidth+14)+'px';
+  $('tier').innerHTML='<b>★1</b> '+(EN?'Novice League':'입문 리그');
+  $('gold').textContent=st.gold.toLocaleString()+' G';const gw=$('gold').offsetWidth;$('gold').style.left=(1816-gw)+'px';$('coin').style.left=(1816-gw-40)+'px';
+  $('bgflag').src=TEAM(1);
+}
+['hov','inj','up','units','gold','en'].forEach(id=>document.getElementById(id).onchange=draw);
+const h=location.hash.slice(1).split(',');['hov','inj','up','units','gold'].forEach((id,i)=>{if(h[i])document.getElementById(id).value=h[i];});if(h[5]=='1')document.getElementById('en').checked=true;
+draw();document.fonts.ready.then(draw);
+</script></body></html>

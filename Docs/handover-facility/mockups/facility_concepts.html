@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>시설 콘셉트</title>
+<style>
+@font-face{font-family:DNF;src:url("../../Unity_Local/2025_GAME4_TEAM-ColoSSAME-/Main_Project/Assets/Ui/DNFBitBitv2/DNFBitBitv2.ttf")}
+body{margin:0;background:#1a1410;color:#eee;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;display:flex;gap:20px;padding:16px;align-items:flex-start}
+#wrap{width:960px;height:540px;position:relative;overflow:hidden;flex:none}
+#stage{width:1920px;height:1080px;transform:scale(.5);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden;background:#000;font-family:DNF}
+.abs{position:absolute}
+img{image-rendering:pixelated}
+#table{left:-115px;top:-140px;width:2150px;height:1280px;image-rendering:auto}
+/* 책 좌표계: 책 1px = 화면 2.1px, 책은 상단 바 아래로 73 내려가 있음 */
+#bk{left:calc(355.2px + var(--dx,0px));top:17.15px;width:576px;height:477px;transform:scale(2.1);transform-origin:0 0}
+#bk *{position:absolute;white-space:nowrap}
+.t{line-height:1}
+.ink{color:#592a16}.ink2{color:#754b22}.gray{color:#6e6052}.cream{color:#fcd5a9}.win{color:#2e5e22}.lose{color:#7e2020}
+.nine{box-sizing:border-box;border:solid transparent;image-rendering:pixelated}
+/* 상단 바 (Unity 적용값과 같게) */
+#bar{left:0;top:0;width:1920px;height:72px;background:#210101}
+#frame{left:0;top:0;width:1920px;height:72px;box-sizing:border-box;border:solid transparent;border-width:24px 25px;border-image:url("C/jiwon/02_판/plate_dark.png") 24 25 fill / 24px 25px;image-rendering:pixelated}
+#crest{left:32px;top:10px;width:52px;height:52px;background-repeat:no-repeat;background-size:260px 104px;image-rendering:auto}
+#hname{left:96px;top:24px;font-size:24px;color:#f5e6c8;line-height:1;white-space:nowrap}
+#hlv{top:26px;font-size:20px;color:#ffd98a;line-height:1;white-space:nowrap}
+#tier{left:660px;width:600px;top:24px;text-align:center;font-size:24px;color:#f5e6c8;line-height:1}
+#tier b{color:#ffd98a;font-weight:normal}
+#coin{top:20px;width:32px;height:32px}
+#gold{top:26px;font-size:22px;color:#ffd98a;line-height:1;white-space:nowrap}
+#gear{left:1840px;top:10px;width:52px;height:52px;box-sizing:border-box;border:solid transparent;border-width:12px;border-image:url("C/01_buttons/btn_icon_default.png") 6 fill / 12px;image-rendering:pixelated;display:flex;align-items:center;justify-content:center}
+#gear img{width:32px;height:32px;margin:-12px}
+#bgflag{left:60px;top:223px;width:240px;height:400px;object-fit:contain;object-position:top;filter:brightness(.8)}
+table{border-collapse:collapse;font-size:12px}
+td,th{border:1px solid #555;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#333}
+.sw{display:inline-block;width:11px;height:11px;border:1px solid #888;vertical-align:middle}
+.fd{animation:fd .2s ease-out}@keyframes fd{from{opacity:0}to{opacity:1}}
+.cardin{animation:cardin .25s ease-out}@keyframes cardin{from{transform:translateY(-14px);opacity:.3}to{transform:none;opacity:1}}
+.tkin{animation:tkin .25s ease-out}@keyframes tkin{from{transform:translateY(-10px) rotate(-2deg);opacity:0}to{transform:none;opacity:1}}
+.stamp{animation:stamp .25s cubic-bezier(.3,1.6,.6,1)}@keyframes stamp{from{transform:scale(1.8);opacity:0}to{transform:scale(1);opacity:1}}
+.ink path{stroke-dasharray:300;stroke-dashoffset:0;animation:ink .35s ease-out}@keyframes ink{from{stroke-dashoffset:300}to{stroke-dashoffset:0}}
+#bk .hit{cursor:pointer;pointer-events:auto}
+</style><style>#bk .rot{transform-origin:50% 50%}</style></head><body>
+<div id="wrap"><div id="stage">
+  <img id="table" class="abs" src="A/Ui/ChatGPT Image 2025년 6월 5일 오후 03_08_17.png">
+  <img id="bgflag" class="abs">
+  <div id="bk" class="abs"></div>
+  <div id="bar" class="abs"></div><div id="frame" class="abs"></div>
+  <div id="crest" class="abs"></div><div id="hname" class="abs"></div><div id="hlv" class="abs">Lv.3</div>
+  <div id="tier" class="abs"><b>★1</b> 입문 리그</div>
+  <img id="coin" class="abs" src="C/07_icons_color/item_money.png"><div id="gold" class="abs"></div>
+  <div id="gear" class="abs"><img src="C/07_icons_color/ui_settings.png"></div>
+</div></div>
+
+<div style="width:520px"><p style="margin:0 0 8px">
+ 콘셉트 <select id="cc"><option value="A">A 영지 지도</option><option value="B">B 목차</option><option value="C">C 기록부 쪽지</option></select>
+ 선택 <select id="sel"><option value="0">훈련소</option><option value="1">시설 강화</option><option value="2">치유소</option><option value="3">창고</option><option value="4">상점</option><option value="5">주점</option></select>
+ <label><input type="checkbox" id="en"> 영어</label></p></div>
+<script>
+const A="../../Unity_Local/2025_GAME4_TEAM-ColoSSAME-/Main_Project/Assets", C=A+"/Ui/Common";
+document.querySelectorAll('style').forEach(s=>s.textContent=s.textContent.replaceAll('url("C/','url("'+C+'/'));
+document.querySelectorAll('img[src]').forEach(i=>{const s=i.getAttribute('src');if(s.startsWith('A/'))i.src=A+s.slice(1);if(s.startsWith('C/'))i.src=C+s.slice(1);});
+const MIN=15/2.1, fs=v=>Math.max(v,MIN);
+let H="";
+const T=(x,y,s,size,cls,anchor='la',extra='')=>{const tx={la:'',ra:'translateX(-100%)',ma:'translateX(-50%)',lm:'translateY(-50%)',mm:'translate(-50%,-50%)',rm:'translate(-100%,-50%)'}[anchor];
+  H+=`<div class="t ${cls}" style="left:${x}px;top:${y}px;font-size:${fs(size)}px;transform:${tx};${extra}">${s}</div>`;};
+const N=(src,x,y,w,h,b,extra='')=>{const bb=Array.isArray(b)?b:[b,b,b,b];H+=`<div class="nine" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-width:${bb.join('px ')}px;border-image:url('${C}/${src}.png') ${bb.join(' ')} fill / ${bb.join('px ')}px;${extra}"></div>`;};
+const P=(src,x,y,w,h,extra='')=>{H+=`<img src="${src.startsWith('../')?src:C+'/'+src+'.png'}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}">`;};
+const BOX=(x,y,w,h,col,extra='')=>{H+=`<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${col};${extra}"></div>`;};
+const HIT=(x,y,w,h,k,v)=>{H+=`<div class="hit" data-${k}="${v}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`;};
+const TEAM=i=>A+"/Resources/TeamImages/team_"+i+".png";
+const SHEET=A+"/BattleK/Packages/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Obj Icons Inventory/F_U_ObjectIcon Tile Map 22x22 1.png";
+// id, ko, en, 설명, 설명en, sx, sy, 상태ko, 상태en, 주의
+const FAC=[["train","훈련소","Training","용병의 레벨과 능력을 강화합니다.","Level up and train mercenaries.",264,22,"Lv.2 · 훈련할 용병 7명","Lv.2 · 7 mercenaries",0],
+ ["upgrade","시설 강화","Upgrade","시설을 강화해 효과를 높입니다.","Check and upgrade facilities.",242,154,"강화 가능 1곳","1 upgrade ready",0],
+ ["heal","치유소","Infirmary","부상당한 용병을 치료합니다.","Heal injured mercenaries.",22,154,"부상 2명","2 injured",1],
+ ["storage","창고","Storage","보유 아이템을 확인합니다.","View your items.",176,132,"아이템 14개","14 items",0],
+ ["shop","상점","Shop","아이템을 구매합니다.","Buy items.",220,176,"Lv.1 · 물약·강화석","Lv.1 · potions, stones",0],
+ ["bar","주점","Tavern","새로운 용병을 영입합니다.","Recruit new mercenaries.",44,0,"영입 1회 100 G","Recruit 100 G",0]];
+const ICON=(f,x,y,k,extra='')=>{H+=`<div style="left:${x}px;top:${y}px;width:${22*k}px;height:${22*k}px;background:url('${SHEET}') -${f[5]*k}px -${(242-f[6]-22)*k}px/${396*k}px ${242*k}px;image-rendering:pixelated;${extra}"></div>`;};
+const DIV=(x,y,w)=>{BOX(x,y,w,1,'#a88458');[x,x+w].forEach(px=>H+=`<div class="t" style="left:${px}px;top:${y+.5}px;font-size:5px;color:#a88458;transform:translate(-50%,-50%)">◆</div>`);};
+const WRAP=(x,y,w,s,size,cls,extra='')=>{H+=`<div class="t ${cls}" style="left:${x}px;top:${y}px;font-size:${fs(size)}px;width:${w}px;white-space:normal;line-height:1.4;${extra}">${s}</div>`;};
+// 오른쪽 페이지 상세 (A, B 공통 구성, 장식만 다름)
+function detail(f,EN,style){
+  const x0=310,x1=532,cx=421;
+  if(style=='A'){ // 도판: 액자 + 큰 아이콘
+    N('03_slots/slot_empty_light_outlined',cx-50,92,100,100,4);ICON(f,cx-44,98,4);
+  } else { // 장 표지: 장 번호 + 큰 아이콘
+    T(cx,86,(EN?'Chapter ':'제')+['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ'][FAC.indexOf(f)]+(EN?'':'장'),8,'ink2','ma');
+    ICON(f,cx-33,102,3);
+  }
+  T(cx,206,EN?f[2]:f[1],16,'ink','ma');
+  H+=`<img src="${C}/02_panels/header_ornament.png" style="left:${cx-40}px;top:226px;width:80px;height:7px">`;
+  WRAP(x0+20,244,x1-x0-40,EN?f[4]:f[3],8,'ink2','text-align:center');
+  DIV(x0+24,280,x1-x0-48);
+  T(x0+24,294,EN?'Now':'현재',7.14,'gray');
+  T(x1-24,294,EN?f[8]:f[7],8,f[9]?'lose':'ink','ra');
+  N('01_buttons/btn_primary_default',cx-60,340,120,30,[4,6,4,6]);
+  T(cx,355,(EN?'Enter ':'')+(EN?f[2]:f[1])+(EN?'':' 들어가기'),9,'cream','mm');
+}
+function draw(){
+  H="";const $=id=>document.getElementById(id),EN=$('en').checked,cc=$('cc').value,sel=+$('sel').value,F=FAC[sel];
+  P(A+"/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Inventory Book/InventoryBook_01.png",0,0,576,477);
+  if(cc=='A'){
+    // 왼쪽: 영지 지도
+    T(155,80,EN?'House Estate':'가문 영지',11,'ink','ma');
+    H+=`<img src="${C}/02_panels/header_ornament.png" style="left:115px;top:96px;width:80px;height:7px">`;
+    const M={x:50,y:110,w:210,h:290};
+    BOX(M.x,M.y,M.w,M.h,'rgba(168,132,88,.10)','border:1px dashed #a88458;box-sizing:border-box;border-radius:4px');
+    // 강, 길
+    H+=`<svg style="left:${M.x}px;top:${M.y}px" width="${M.w}" height="${M.h}"><path d="M150 0 C130 60 175 110 150 160 S120 250 140 290" stroke="#8fb1c4" stroke-width="6" fill="none" opacity=".55"/>
+      <g stroke="#8a6440" stroke-width="1.2" stroke-dasharray="3 3" fill="none"><path d="M105 150 L45 55"/><path d="M105 150 L45 150"/><path d="M105 150 L45 245"/><path d="M105 150 L170 60"/><path d="M105 150 L175 150"/><path d="M105 150 L170 245"/></g></svg>`;
+    // 저택(문장)
+    H+=`<div style="left:${M.x+105-16}px;top:${M.y+150-16}px;width:32px;height:32px;background:url('${A}/Ui/ArmoryEffects/ShieldCrests.png') 0 0/160px 64px;image-rendering:auto"></div>`;
+    T(M.x+105,M.y+150+20,EN?'Manor':'저택',6,'gray','ma');
+    const POS=[[45,55],[45,150],[45,245],[170,60],[175,150],[170,245]];
+    FAC.forEach((f,i)=>{const px=M.x+POS[i][0],py=M.y+POS[i][1],on=i==sel;
+      if(on)H+=`<div style="left:${px-26}px;top:${py-26}px;width:52px;height:52px;border:2px solid #a0521c;border-radius:50%;box-sizing:border-box;box-shadow:0 0 0 3px rgba(160,82,28,.18)"></div>`;
+      ICON(f,px-22,py-22,2);
+      const lw=EN?48:38;BOX(px-lw/2,py+22,lw,12,on?'#7a4a12':'#e9d2a6',`border:1px solid ${on?'#3e1f0c':'#a88458'};box-sizing:border-box;border-radius:2px`);
+      T(px,py+28,EN?f[2]:f[1],6.2,on?'cream':'ink','mm');
+      if(f[9])H+=`<div class="t" style="left:${px+16}px;top:${py-24}px;width:12px;height:12px;border-radius:50%;background:#b3261e;color:#fff;font-size:8px;text-align:center;line-height:12px">!</div>`;
+      HIT(px-26,py-26,52,64,'sel',i);});
+    detail(F,EN,'A');
+  } else if(cc=='B'){
+    // 왼쪽: 목차
+    T(155,82,EN?'Contents':'목 차',14,'ink','ma');
+    H+=`<img src="${C}/02_panels/header_ornament.png" style="left:115px;top:102px;width:80px;height:7px">`;
+    T(155,114,EN?'House Ledger · Facilities':'가문 운영 기록부 · 시설편',7.14,'gray','ma');
+    FAC.forEach((f,i)=>{const y=140+i*42,on=i==sel,x0=52,x1=258;
+      if(on){BOX(x0-4,y-6,x1-x0+8,32,'rgba(117,75,34,.10)','border-radius:3px');BOX(x0-12,y-8,6,36,'#9b2d20','box-shadow:1px 1px 0 rgba(0,0,0,.25)');}
+      T(x0+8,y+2,['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ'][i],9,'ink2','ma');
+      T(x0+22,y,EN?f[2]:f[1],11,'ink');
+      // 점선 지시선
+      H+=`<div style="left:${x0+(EN?82:70)}px;top:${y+9}px;width:${x1-x0-(EN?82:70)-(EN?64:56)}px;border-bottom:1.2px dotted #a88458"></div>`;
+      T(x1,y+2,EN?f[8].split(' · ')[0]:f[7].split(' · ')[0],7.14,f[9]?'lose':'ink2','ra');
+      T(x0+22,y+16,EN?f[4]:f[3],6,'gray');
+      HIT(x0-4,y-6,x1-x0+8,32,'sel',i);});
+    detail(F,EN,'B');
+  } else {
+    // C: 기록부 쪽지 6장 (바로 이동)
+    T(155,80,EN?'Facility Notes':'시설 쪽지',11,'ink','ma');
+    const ROT=[-2,1.5,-1,1.5,-1.5,2];
+    FAC.forEach((f,i)=>{const col=i<3?0:1,row=i%3,x=(col?318:52)+(row==1?6:0),y=104+row*104,w=206,h=92,on=i==sel;
+      H+=`<div class="rot" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${ROT[i]}deg) ${on?'translateY(-3px)':''}">`;
+      H+=`<div class="nine" style="left:0;top:0;width:${w}px;height:${h}px;border-width:6px;border-image:url('${C}/02_panels/panel_parchment_light.png') 12 fill / 6px;filter:drop-shadow(${on?'2px 4px':'1px 2px'} 0 rgba(62,31,12,${on?.35:.25}))"></div>`;
+      // 핀/봉랍
+      H+=`<div style="left:${w/2-6}px;top:-5px;width:12px;height:12px;border-radius:50%;background:${f[9]?'#b3261e':'#7a4a12'};box-shadow:inset -2px -2px 0 rgba(0,0,0,.25)"></div>`;
+      H+=`<div style="left:12px;top:${h/2-33}px;width:66px;height:66px;background:url('${SHEET}') -${f[5]*3}px -${(242-f[6]-22)*3}px/1188px 726px;image-rendering:pixelated"></div>`;
+      H+=`<div class="t ink" style="left:88px;top:16px;font-size:12px">${EN?f[2]:f[1]}</div>`;
+      H+=`<div class="t ink2" style="left:88px;top:34px;width:112px;font-size:${fs(6)}px;white-space:normal;line-height:1.35">${EN?f[4]:f[3]}</div>`;
+      H+=`<div class="t ${f[9]?'lose':'ink'}" style="left:88px;top:68px;font-size:${fs(7.14)}px">${f[9]?'● ':''}${EN?f[8]:f[7]}</div>`;
+      H+=`</div>`;HIT(x,y,w,h,'sel',i);});
+  }
+  [['home','일정','Home'],['news','소식통','News'],['league','대회','League'],['facility','시설','Facility'],['team','팀관리','Team']].forEach((t,i)=>{const s=i==3,x=566+(s?4:0),y=118+i*34,f=s?'':'filter:brightness(.6)';
+    P(`04_bookmarks_tabs/bookmark_text_round_${s?'hover':'default'}`,x,y,52,22,f);P(`07_icons_color/menu_${t[0]}`,x+4,y+3,16,16,f);
+    H+=`<div class="t" style="left:${x+22}px;top:${y+11}px;font-size:8px;color:#fcd5a9;transform:translateY(-50%);${f}">${EN?t[2]:t[1]}</div>`;});
+  $('bk').innerHTML=H;
+  document.querySelectorAll('#bk .hit').forEach(h=>h.onclick=()=>{$('sel').value=h.dataset.sel;draw();});
+  $('crest').style.backgroundImage=`url('${A}/Ui/ArmoryEffects/ShieldCrests.png')`;$('crest').style.backgroundPosition='0 0';
+  $('hname').textContent=EN?'House Caelus':'카이루스 가문';$('hlv').style.left=(96+$('hname').offsetWidth+14)+'px';
+  $('tier').innerHTML='<b>★1</b> '+(EN?'Novice League':'입문 리그');
+  $('gold').textContent='1,250 G';const gw=$('gold').offsetWidth;$('gold').style.left=(1816-gw)+'px';$('coin').style.left=(1816-gw-40)+'px';
+  $('bgflag').src=TEAM(1);
+}
+['cc','sel','en'].forEach(id=>document.getElementById(id).onchange=draw);
+const h=location.hash.slice(1).split(',');['cc','sel'].forEach((id,i)=>{if(h[i])document.getElementById(id).value=h[i];});if(h[2]=='1')document.getElementById('en').checked=true;
+draw();document.fonts.ready.then(draw);
+</script></body></html>
