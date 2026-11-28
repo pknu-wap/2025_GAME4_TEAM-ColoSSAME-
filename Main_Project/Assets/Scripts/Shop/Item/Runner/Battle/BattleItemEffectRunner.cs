@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using BattleK.Scripts.AI;
+using BattleK.Scripts.Combat.Damage;
 using BattleK.Scripts.Manager;
 using Shop.Item.Runner.Battle.Stat;
 using UnityEngine;
@@ -9,7 +10,7 @@ namespace Shop.Item.Runner.Battle
     [DisallowMultipleComponent]
     public class BattleItemEffectRunner : MonoBehaviour
     {
-        public static BattleItemEffectRunner Instance { get; private set; }
+        private static BattleItemEffectRunner instance;
 
         [Header("Manager")]
         [SerializeField] private AI_Manager aiManager;
@@ -20,153 +21,84 @@ namespace Shop.Item.Runner.Battle
         [SerializeField, Min(0)] private int calculatedStatsFallbackFrameDelay = 5;
 
         private BattleItemEffectContext context;
-        private BattleItemEffectRegistry registry;
         private BattleItemEffectDispatcher dispatcher;
+        private CombatEvents combatEvents;
+        private CalculateManager subscribedCalculateManager;
         private bool battleStartApplied;
         private bool calculatedStatsReady;
-        private bool subscribedToStatsReady;
         private int autoStartReadyFrame = -1;
-        private readonly List<StaticAICore> observedUnits = new();
-        private readonly Dictionary<StaticAICore, StaticAICore> lastDamageSources = new();
-        private readonly HashSet<StaticAICore> notifiedDeadUnits = new();
-
-        public static BattleItemEffectRunner EnsureInstance()
-        {
-            if (Instance) return Instance;
-
-            GameObject runnerObject = new GameObject(nameof(BattleItemEffectRunner));
-            return runnerObject.AddComponent<BattleItemEffectRunner>();
-        }
 
         private void Awake()
         {
-            if (Instance != null && Instance != this)
+            if (instance && instance != this)
             {
+                enabled = false;
                 Destroy(this);
                 return;
             }
 
-            Instance = this;
-            EnsurePipeline();
+            instance = this;
+            context = new BattleItemEffectContext(
+                new BattleItemEffectRegistry(), new BattleItemTargetResolver(), new BattleItemStatApplier());
+            dispatcher = new BattleItemEffectDispatcher(context);
+        }
 
-            if (!aiManager) aiManager = AI_Manager.Instance;
-            context.SetAiManager(aiManager);
+        private void OnEnable()
+        {
             TrySubscribeToStatsReady();
+        }
+
+        private void OnDisable()
+        {
+            if (subscribedCalculateManager)
+                subscribedCalculateManager.OnStatsReady -= HandleStatsReady;
+
+            subscribedCalculateManager = null;
+
+            if (context != null)
+                ClearBattleState();
+
+            calculatedStatsReady = false;
         }
 
         private void OnDestroy()
         {
-            UnsubscribeFromStatsReady();
-            if (Instance == this) Instance = null;
+            if (instance == this) instance = null;
         }
 
         private void Update()
         {
-            TryAutoStartBattle();
+            if (!battleStartApplied)
+                TryAutoStartBattle();
 
             if (!battleStartApplied) return;
 
-            RegisterEquippedItemsDuringBattle();
-            NotifyObservedUnitDeaths();
-
-            if (aiManager && aiManager.IsAlreadyDone)
+            if (!aiManager || aiManager.IsAlreadyDone)
             {
                 ApplyBattleEndEffects();
                 return;
             }
 
+            RegisterCurrentUnits();
             dispatcher.UpdateTickEffects(Time.deltaTime);
             dispatcher.UpdateLowHpEffects();
         }
 
-        public void StartBattle(AI_Manager source)
+        private void StartBattle()
         {
-            if (battleStartApplied) return;
-
-            BindFromAiManager(source);
-            ApplyBattleStartEffects();
-        }
-
-        public void BindFromAiManager(AI_Manager source)
-        {
-            EnsurePipeline();
-
-            if (battleStartApplied)
-            {
-                context.StatApplier.RemoveAllAppliedEffects();
-            }
-
-            aiManager = source ? source : AI_Manager.Instance;
             context.SetAiManager(aiManager);
-            ClearRuntimeState();
-
-            if (!aiManager) return;
-
-            RegisterUnits(aiManager.playerUnits);
-            RegisterUnits(aiManager.enemyUnits);
-        }
-
-        public void RegisterUnit(StaticAICore unit)
-        {
-            EnsurePipeline();
-            TrackObservedUnit(unit);
-            registry.RegisterUnit(unit);
-        }
-
-        public void ApplyBattleStartEffects()
-        {
-            if (battleStartApplied) return;
-
+            RegisterCurrentUnits();
             battleStartApplied = true;
+
+            combatEvents = aiManager.Combat.Events;
+            combatEvents.Killed += HandleCombatKill;
             dispatcher.Dispatch(ItemEffectTrigger.BattleStart);
         }
 
-        public void ApplyBattleEndEffects()
+        private void RegisterCurrentUnits()
         {
-            if (!battleStartApplied) return;
-
-            dispatcher.Dispatch(ItemEffectTrigger.BattleEnd);
-            context.StatApplier.RemoveAllAppliedEffects();
-            ClearRuntimeState();
-        }
-
-        public bool TryReviveOnDeath(StaticAICore owner)
-        {
-            return battleStartApplied && dispatcher.TryReviveOnDeath(owner);
-        }
-
-        public void NotifyUnitDeath(StaticAICore deadUnit, StaticAICore killer = null)
-        {
-            if (!battleStartApplied) return;
-            if (!deadUnit || !notifiedDeadUnits.Add(deadUnit)) return;
-
-            dispatcher.NotifyUnitDeath(deadUnit, killer);
-        }
-
-        public void NotifyUnitKill(StaticAICore killer, StaticAICore victim)
-        {
-            if (!battleStartApplied) return;
-
-            dispatcher.NotifyUnitKill(killer, victim);
-        }
-
-        public void RecordDamageSource(StaticAICore target, StaticAICore attacker)
-        {
-            if (!target || !attacker || target == attacker) return;
-
-            lastDamageSources[target] = attacker;
-        }
-
-        private void EnsurePipeline()
-        {
-            if (context != null) return;
-
-            registry = new BattleItemEffectRegistry();
-            BattleItemTargetResolver targetResolver = new BattleItemTargetResolver();
-            BattleItemStatApplier statApplier = new BattleItemStatApplier();
-
-            context = new BattleItemEffectContext(registry, targetResolver, statApplier);
-            dispatcher = new BattleItemEffectDispatcher(context);
+            RegisterUnits(aiManager.playerUnits);
+            RegisterUnits(aiManager.enemyUnits);
         }
 
         private void RegisterUnits(List<StaticAICore> units)
@@ -175,22 +107,33 @@ namespace Shop.Item.Runner.Battle
 
             for (int i = 0; i < units.Count; i++)
             {
-                RegisterUnit(units[i]);
+                StaticAICore unit = units[i];
+                if (!unit || !unit.IsInitialized) continue;
+                if (context.Registry.RegisterUnit(unit))
+                    dispatcher.RegisterReviveProviders(unit);
             }
         }
 
-        private void TrackObservedUnit(StaticAICore unit)
+        private void ApplyBattleEndEffects()
         {
-            if (!unit || observedUnits.Contains(unit)) return;
+            dispatcher.Dispatch(ItemEffectTrigger.BattleEnd);
+            ClearBattleState();
+            calculatedStatsReady = false;
+        }
 
-            observedUnits.Add(unit);
+        private void HandleCombatKill(DamageResult result)
+        {
+            // AI_Manager processes the death first. Only confirmed combat deaths trigger items.
+            if (!battleStartApplied || !result.Target || !result.Target.IsDead) return;
+
+            dispatcher.NotifyUnitDeath(result.Target, result.Attacker);
         }
 
         private void TryAutoStartBattle()
         {
-            if (battleStartApplied) return;
-            if (!TryResolveAiManager()) return;
-            if (aiManager.IsAlreadyDone) return;
+            if (!aiManager) aiManager = AI_Manager.Instance;
+            if (!aiManager || aiManager.Combat == null || aiManager.IsAlreadyDone) return;
+
             if (!HasInitializedUnits(aiManager.playerUnits) ||
                 !HasInitializedUnits(aiManager.enemyUnits))
             {
@@ -198,28 +141,16 @@ namespace Shop.Item.Runner.Battle
                 return;
             }
 
-            if (!CanApplyItemStatsAfterBaseStats())
-                return;
-
-            StartBattle(aiManager);
-        }
-
-        private bool TryResolveAiManager()
-        {
-            if (aiManager) return true;
-
-            aiManager = AI_Manager.Instance;
-            context.SetAiManager(aiManager);
-            return aiManager != null;
+            if (CanApplyItemStatsAfterBaseStats())
+                StartBattle();
         }
 
         private bool CanApplyItemStatsAfterBaseStats()
         {
-            if (!waitForCalculatedStats) return true;
-            if (calculatedStatsReady) return true;
+            if (!waitForCalculatedStats || calculatedStatsReady) return true;
 
             TrySubscribeToStatsReady();
-            if (!calculateManager) return true;
+            if (!subscribedCalculateManager) return true;
 
             if (autoStartReadyFrame < 0)
                 autoStartReadyFrame = Time.frameCount;
@@ -229,23 +160,15 @@ namespace Shop.Item.Runner.Battle
 
         private void TrySubscribeToStatsReady()
         {
-            if (subscribedToStatsReady) return;
+            if (!waitForCalculatedStats || subscribedCalculateManager) return;
 
             if (!calculateManager)
                 calculateManager = FindObjectOfType<CalculateManager>();
 
             if (!calculateManager) return;
 
-            calculateManager.OnStatsReady += HandleStatsReady;
-            subscribedToStatsReady = true;
-        }
-
-        private void UnsubscribeFromStatsReady()
-        {
-            if (!subscribedToStatsReady || !calculateManager) return;
-
-            calculateManager.OnStatsReady -= HandleStatsReady;
-            subscribedToStatsReady = false;
+            subscribedCalculateManager = calculateManager;
+            subscribedCalculateManager.OnStatsReady += HandleStatsReady;
         }
 
         private void HandleStatsReady()
@@ -255,7 +178,7 @@ namespace Shop.Item.Runner.Battle
 
         private static bool HasInitializedUnits(List<StaticAICore> units)
         {
-            if (units == null || units.Count <= 0) return false;
+            if (units == null || units.Count == 0) return false;
 
             for (int i = 0; i < units.Count; i++)
             {
@@ -267,36 +190,19 @@ namespace Shop.Item.Runner.Battle
             return true;
         }
 
-        private void RegisterEquippedItemsDuringBattle()
+        private void ClearBattleState()
         {
-            if (!TryResolveAiManager()) return;
-
-            RegisterUnits(aiManager.playerUnits);
-            RegisterUnits(aiManager.enemyUnits);
-        }
-
-        private void NotifyObservedUnitDeaths()
-        {
-            for (int i = 0; i < observedUnits.Count; i++)
-            {
-                StaticAICore deadUnit = observedUnits[i];
-                if (!deadUnit || !deadUnit.IsDead) continue;
-                if (!notifiedDeadUnits.Add(deadUnit)) continue;
-
-                lastDamageSources.TryGetValue(deadUnit, out StaticAICore killer);
-                dispatcher.NotifyUnitDeath(deadUnit, killer);
-            }
-        }
-
-        private void ClearRuntimeState()
-        {
-            registry.Clear();
-            context.StatApplier.ClearRecords();
-            observedUnits.Clear();
-            lastDamageSources.Clear();
-            notifiedDeadUnits.Clear();
             battleStartApplied = false;
-            calculatedStatsReady = false;
+
+            if (combatEvents != null)
+            {
+                combatEvents.Killed -= HandleCombatKill;
+                combatEvents = null;
+            }
+
+            dispatcher.RemoveReviveProviders();
+            context.StatApplier.RemoveAllAppliedEffects();
+            context.Registry.Clear();
             autoStartReadyFrame = -1;
         }
     }
