@@ -34,6 +34,7 @@ public static class PixelFxSkillSetup
         public float MaxTilt = 0f; // 스킬 모션은 옆으로 휘두르므로 기울이지 않음
         public float Fly; // 0보다 크면 시전자 앞에서 상대에게 날아감 (초)
         public bool AtTarget, Allies, Follow; // 스킬 대상(아군 포함) 발밑, 아군 전원 발밑, 붙은 유닛 따라다님
+        public bool NotSelf; // Allies일 때 시전자는 뺌
     }
 
     private class SkillFx
@@ -250,6 +251,69 @@ public static class PixelFxSkillSetup
         Debug.Log("pixelfx: 사제 스킬 이펙트 적용");
     }
 
+    // 방패병 모션 (유닛 ATTACK 목록 순서)
+    private const int ShieldRaise = 6;    // LongSpearAttack_1, 0.27초에 왼팔(방패)을 높이 듦
+    private const int JumpSlam = 1;       // 1_Skill_Normal, 뛰어올라 0.27초에 내려찍음
+    private const int OverheadSwing = 0;  // 0_Attack_Normal, 0.17초에 들고 0.25초에 내리침
+    private const int HeavyChop = 5;      // AxeAttack_1, 0.3초까지 크게 들고 0.47초쯤 내려침
+
+    // 방패병(군단병): 청동색으로 통일 (도발만 빨강). 타격은 1.5배(0.9), 몸에 붙는 표시는 유닛 키에 맞게(0.65)
+    private static readonly SkillFx[] LegionarySkills =
+    {
+        // 기절 (가까운 적): 크게 들었다 내려치면 대상에 강타 폭발, 2초 동안 머리 위에 별
+        new()
+        {
+            Prefab = "Legionary/Legionary_Tier2_1", Skill = "3_Legionary/LEG_T2_1_S", AnimationIndex = HeavyChop, Windup = 0.45f,
+            Effects = new[]
+            {
+                new Fx { Name = "leg-crit", FromOwner = false, Scale = PixelArt, AtTarget = true },
+                new Fx { Name = "leg-stunned", FromOwner = false, Scale = PixelArt, AtTarget = true, Follow = true, Delay = 0.1f, Lifetime = 2f, Fade = 0.3f },
+            },
+        },
+        // 강타 (가까운 적): 뛰어올라 내려찍기. 시트의 망치가 0.15초에 닿으므로 착지(0.27)보다 0.15 먼저 띄움
+        new()
+        {
+            Prefab = "Legionary/LEG_T2_2_P", Skill = "3_Legionary/LEG_T2_2_S", AnimationIndex = JumpSlam, Windup = 0.12f,
+            Effects = new[] { new Fx { Name = "leg-hammer", Scale = PixelArt, Fade = 0.3f } },
+        },
+        // 도발 (가까운 적 5초): 내리치는 순간 붉은 충격파, 3초 동안 분노 표시, 머리 위 느낌표
+        new()
+        {
+            Prefab = "Legionary/Legionary_Tier3_1", Skill = "3_Legionary/LEG_T3_1_S", AnimationIndex = OverheadSwing, Windup = 0.22f,
+            Effects = new[]
+            {
+                new Fx { Name = "leg-roar", Scale = PixelArt },
+                new Fx { Name = "leg-rage", Scale = PixelArt, Follow = true, Lifetime = 3f, Fade = 0.4f },
+                new Fx { Name = "leg-exclaim", FromOwner = false, Scale = PixelArt, AtTarget = true, Follow = true }, // 도발당한 상대 머리 위에
+            },
+        },
+        // 방패 들기 (자신 4초 방어력 +50%): 방패를 드는 순간 4초 동안 금빛 구슬 보호막
+        new()
+        {
+            Prefab = "Legionary/Legionary_Tier3_2", Skill = "3_Legionary/LEG_T3_2_S", AnimationIndex = ShieldRaise, Windup = 0.25f,
+            Effects = new[] { new Fx { Name = "leg-shield", Scale = PixelArt, Follow = true, Lifetime = 4f, Fade = 0.4f } },
+        },
+        // 궁극기 (아군 전원 2초 무적): 내리치는 순간 시전자 자리에 창, 방패 문장, 사슬, 돔. 다른 아군마다 금빛 보호막
+        new()
+        {
+            Prefab = "Legionary/Legionary_Ultimate", Skill = "3_Legionary/LEG_U_S", AnimationIndex = OverheadSwing, Windup = 0.22f,
+            Effects = new[]
+            {
+                new Fx { Name = "leg-aegis", Scale = PixelArt, Follow = true },
+                new Fx { Name = "leg-shield", FromOwner = false, Scale = PixelArt, Allies = true, NotSelf = true, Follow = true, Delay = 0.3f, Lifetime = 1.8f, Fade = 0.3f },
+            },
+        },
+    };
+
+    [MenuItem("Tools/pixelfx/스킬 이펙트 교체 (방패병)")]
+    public static void ApplyLegionary()
+    {
+        Import(LegionarySkills);
+        foreach (var s in LegionarySkills) Set(s);
+        AssetDatabase.SaveAssets();
+        Debug.Log("pixelfx: 방패병 스킬 이펙트 적용");
+    }
+
     // 쓰는 시트는 매번 다시 가져옴 (시트를 바꿔도 자르기와 프리팹이 따라오게)
     private static void Import(IEnumerable<SkillFx> list)
     {
@@ -426,7 +490,7 @@ public static class PixelFxSkillSetup
         {
             effect = fx, fromOwner = e.FromOwner, offset = new Vector2(e.X, e.Y), scale = e.Scale, delay = e.Delay,
             lifetime = e.Lifetime, fade = e.Fade, speed = e.Speed, sortingOrder = SortingOrder, maxTilt = e.MaxTilt, skip = e.Skip, fly = e.Fly,
-            atTarget = e.AtTarget, allies = e.Allies, follow = e.Follow,
+            atTarget = e.AtTarget, allies = e.Allies, follow = e.Follow, notSelf = e.NotSelf,
         };
     }
 

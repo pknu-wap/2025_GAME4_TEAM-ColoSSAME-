@@ -28,6 +28,7 @@ public class PixelFxStrike : MonoBehaviour
         public bool family;         // 켜면 시전자 가문 색으로 칠함 (PixelFxFamilyColors)
         public bool atTarget;       // 켜면 스킬 대상(아군 포함) 발밑 기준
         public bool allies;         // 켜면 시전자 편 전원 발밑에 하나씩
+        public bool notSelf;        // allies일 때 시전자는 뺌
         public bool follow;         // 켜면 기준이 된 유닛을 따라다님
     }
 
@@ -139,7 +140,8 @@ public class PixelFxStrike : MonoBehaviour
             var dest = victim ? victim.position : target;
             if (e.allies)
             {
-                foreach (var ally in Allies(owner)) SpawnOn(e, ally.transform, dir, owner);
+                foreach (var ally in Allies(owner))
+                    if (!e.notSelf || ally != owner) SpawnOn(e, ally.transform, dir, owner);
                 continue;
             }
             // 대상에 붙이거나, 시전자를 따라다니는 것만 유닛 기준 (나머지는 예전처럼 위치 기준)
