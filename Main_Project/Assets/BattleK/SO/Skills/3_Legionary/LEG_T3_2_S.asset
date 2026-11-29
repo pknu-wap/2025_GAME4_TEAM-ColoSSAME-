@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 118a914a25676ed4eb83b53cf6f25c75, type: 3}
   m_Name: LGN_T3_2_AttackBuff
   m_EditorClassIdentifier: 
-  TargetType: 0
+  TargetType: 2
   ExecutionCondition:
   - rid: 7300200000000000002
   SkillName: LEG_T3_2_S
@@ -33,17 +33,17 @@ MonoBehaviour:
   FadeWindupPrefab: 1
   WindupFadeInTime: 0.15
   WindupFadeOutTime: 0.15
-  Cooldown: 4
+  Cooldown: 10
   SkillArea: {x: 3, y: 3}
   MaxHitTargets: 0
   OwnerFrontDistance: 1
   SpawnAt: 1
-  WindupTime: 0
+  WindupTime: 0.25
   ActiveTime: 0.4
   RecoveryTime: 0
   SkillLogics:
   - rid: 8930349226388619300
-  AnimationIndex: 0
+  AnimationIndex: 6
   references:
     version: 2
     RefIds:
@@ -51,28 +51,21 @@ MonoBehaviour:
       type: {class: NearestTargetLogic, ns: BattleK.Scripts.AI.Skill.Base.Logic.VerdictLogic, asm: Assembly-CSharp}
       data: 
     - rid: 8930349226388619300
-      type: {class: DealDamageLogic, ns: BattleK.Scripts.AI.Skill.Base.Logic.AttackSkillLogics, asm: Assembly-CSharp}
+      type: {class: ApplyStatusLogic, ns: BattleK.Scripts.AI.Skill.Base.Logic.ExecuteLogic, asm: Assembly-CSharp}
       data:
         _spec:
-          Formula:
-            rid: 8930349226388619301
-          Type: 0
           Flags: 0
-          MinDamage: 0
-          Profile: {fileID: 0}
-        _checkTargetLayer: 1
+          DisplayName: ShieldUp
+          Tags: 1
+          Duration: 4
+          StackPolicy: 0
+          Visual: 0
+          HardCcAnim: 4
+          Modifiers:
+          - Stat: 4
+            Delta:
+              rid: 8930349226388619301
     - rid: 8930349226388619301
-      type: {class: SumFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
-      data:
-        Terms:
-        - rid: 8930349226388619302
-        - rid: 8930349226388619303
-    - rid: 8930349226388619302
-      type: {class: OwnerAttackFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
-      data:
-        Multiplier: 1
-        UseBaseAttack: 1
-    - rid: 8930349226388619303
       type: {class: FlatValueFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
       data:
-        Value: 0
+        Value: 0.5
