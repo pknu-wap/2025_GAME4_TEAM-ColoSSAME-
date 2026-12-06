@@ -7,6 +7,7 @@ public class PixelFxWindupPose : MonoBehaviour
     public float hold = 1f;            // 선딜 길이 (SO WindupTime)
     public float pauseAt = 0.17f;      // 모션에서 팔을 든 시점 (0_Attack_Magic)
     public float resumeBefore = 0.08f; // 내뻗기까지 걸리는 시간만큼 먼저 이어감
+    public bool slow; // 켜면 멈추지 않고 pauseAt까지를 선딜 내내 천천히 (멈추면 렉처럼 보이는 모션)
 
     private float _enabledAt, _animSpeed;
     private Animator _anim;
@@ -30,7 +31,14 @@ public class PixelFxWindupPose : MonoBehaviour
             _anim = FindOwnerAnimator();
             if (!_anim) { _done = true; return; }
         }
-        if (!_paused && age >= pauseAt && age < hold - resumeBefore)
+        var until = hold - resumeBefore;
+        if (slow && !_paused && age < until && pauseAt < until)
+        {
+            _animSpeed = _anim.speed;
+            _anim.speed = _animSpeed * Mathf.Max(0f, pauseAt - age) / Mathf.Max(0.05f, until - age);
+            _paused = true;
+        }
+        else if (!slow && !_paused && age >= pauseAt && age < until)
         {
             _animSpeed = _anim.speed;
             _anim.speed = 0f;

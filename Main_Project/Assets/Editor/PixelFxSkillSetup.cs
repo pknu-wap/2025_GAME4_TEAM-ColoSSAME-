@@ -63,6 +63,29 @@ public static class PixelFxSkillSetup
         public bool Dash;
         public Fx[] Start = { }, OnHit = { };
         public float HitTime, Freeze, Push;
+
+        // 투사체: 날아가는 그림을 자식으로 붙임 (X, Y는 월드 기준), 이 투사체가 맞힌 상대마다 ArtHit (PixelFxOnHit)
+        public Fx Art;
+        public Fx[] ArtHit = { };
+        public bool NoRotate; // 날아가는 방향으로 기울이지 않음
+
+        // 그림 없이 선딜 동안 시전 모션만 멈춰 둠 (WindupPrefab에 만듦). PoseAt은 멈추는 시점
+        public bool PoseOnly;
+        public float PoseAt = 0.17f, PoseResume = 0.08f;
+        public bool PoseSlow; // 멈추지 않고 선딜 내내 천천히 PoseAt까지 (PixelFxWindupPose.slow)
+
+        public string Shared; // 다른 스킬과 같이 쓰는 프리팹이면 Prefab 경로로 복사해서 씀
+
+        // 선딜 그림 더 (WindupFx와 같이 겹침), 오른쪽을 보는 선딜 그림을 시전자가 보는 쪽으로 돌림
+        public Fx[] WindupMore = { };
+        public bool FaceWindup;
+
+        public bool Afterimage; // 시전자 모습을 복사한 초록 잔상 (PixelFxAfterimage)
+
+        // 판정 프로세서가 없는 투사체 (PixelFxProjectileFx): 화살 끝에 감긴 회오리를 차례로 쏨. 충격파, 화살, 회오리, 닿은 적, 끝
+        public Fx VolleyShot, VolleyArrow, VolleyTornado, VolleyTouch;
+        public Fx[] VolleyEnd = { };
+        public float Lifetime = -1f, FrontDistance = -1f; // 0 이상이면 프리팹 ProjectileBase 수명, SO OwnerFrontDistance도 바꿈
     }
 
     // 검투사: 원래 크기(0.3~0.55배로 줄여 쓰던 원본)의 1.5배로, 캐릭터와 같은 픽셀 크기로 다시 뽑은 gld-* 시트 (궁극기 환영 검, 갈라짐은 그대로)
@@ -314,34 +337,134 @@ public static class PixelFxSkillSetup
         Debug.Log("pixelfx: 방패병 스킬 이펙트 적용");
     }
 
+    // 척후병 모션: 2_Attack_Bow (궁수 평타), 0.33초쯤 시위를 다 당기고 놓음
+    private const int Bow = 2;
+    private const float BowDrawn = 0.33f, BowLoose = 0.03f; // 시위를 다 당긴 시점, 선딜 끝보다 먼저 놓는 시간
+    private const float ArrowTip = 0.2f; // 화살 그림은 촉이 기준점이라 앞으로 당겨 판정 가운데에
+
+    // 척후병(궁수): pixelfx 원본을 바람 초록으로. 화살은 투사체 그림을 바꾸고, 맞힌 상대마다 타격 이펙트
+    private static readonly SkillFx[] SkirmisherSkills =
+    {
+        // 백스텝 사격 (가까운 적): 1초 동안 천천히 시위를 당겨 쏘고 뒤로 1.5칸, 물러나는 동안 속도선과 초록 잔상 4개
+        // 뛰어오른 자리에는 잎사귀가 튐 (feather-burst 절반 크기, 앞부분 흰 빛은 건너뜀). 당긴 채 모션을 멈추면 렉처럼 보여서 천천히 당김
+        new()
+        {
+            Prefab = "Skimisher/Ski_T2_1_ArrowBackStep", Skill = "4_Skimisher/SKM_T2_1_S", AnimationIndex = Bow,
+            PoseOnly = true, WindupPrefab = "Skimisher/SKM_T2_1_W", PoseAt = BowDrawn, PoseResume = BowLoose, PoseSlow = true,
+            Art = new Fx { Name = "skm-arrow", Scale = PixelArt, X = ArrowTip, Y = 0f },
+            ArtHit = new[] { new Fx { Name = "skm-spark", FromOwner = false, Scale = PixelArt } },
+            Effects = new[]
+            {
+                new Fx { Name = "skm-dash", Scale = PixelArt, Follow = true, Lifetime = 0.4f, Fade = 0.15f },
+                new Fx { Name = "skm-leafburst", Scale = PixelArt * 0.45f, Y = Feet + 0.175f, Skip = 0.35f, Speed = 1.6f, Lifetime = 0.8f, Fade = 0.5f },
+            },
+            Afterimage = true,
+        },
+        // 공속 버프 (아군 전원 5초): 아군마다 바람 띠와 잎사귀가 한 번 감고 올라감
+        new()
+        {
+            Prefab = "Skimisher/Skimisher_Tier2_2", Skill = "4_Skimisher/SKM_T2_2_S",
+            Effects = new[] { new Fx { Name = "skm-gust", FromOwner = false, Scale = PixelArt, Allies = true, Follow = true, Lifetime = 1.2f, Fade = 0.4f } },
+        },
+        // 연사 (가까운 적에게 2발): 한 발씩 맞을 때마다 타격 불꽃
+        new()
+        {
+            Prefab = "Skimisher/Ski_T3_2_Arrow", Skill = "4_Skimisher/SKM_T3_1_S", AnimationIndex = Bow,
+            PoseOnly = true, WindupPrefab = "Skimisher/SKM_T3_1_W", PoseAt = BowDrawn, PoseResume = BowLoose, PoseSlow = true,
+            Art = new Fx { Name = "skm-arrow", Scale = PixelArt, X = ArrowTip, Y = 0f },
+            ArtHit = new[] { new Fx { Name = "skm-spark", FromOwner = false, Scale = PixelArt } },
+        },
+        // 강사 (가까운 적): 1초 동안 활 끝에 바람을 모았다가 바람 창(ice-lance)을 쏘고, 맞으면 치명타 섬광. 연사와 같이 쓰던 화살 프리팹은 복사
+        new()
+        {
+            Prefab = "Skimisher/SKM_T3_2_P", Shared = "Skimisher/Ski_T3_2_Arrow", Skill = "4_Skimisher/SKM_T3_2_S", AnimationIndex = Bow,
+            WindupFx = new Fx { Name = "skm-charge", Scale = PixelArt }, WindupPrefab = "Skimisher/SKM_T3_2_W", PoseAt = BowDrawn, PoseResume = BowLoose, PoseSlow = true,
+            FaceWindup = true,
+            Art = new Fx { Name = "skm-lance", Scale = PixelArt, X = ArrowTip, Y = 0f },
+            ArtHit = new[] { new Fx { Name = "skm-crit", FromOwner = false, Scale = PixelArt } },
+        },
+        // 궁극기 (판정은 TornadoHitLogic 그대로): 1초 동안 몸에 잎사귀 폭풍이 감기고 활 끝에 바람을 모음
+        // 바람 화살을 0.45초 간격으로 3발, 화살 끝에 감긴 작은 회오리가 0.8초 동안 커지며 땅에 내려앉고, 2.2초 뒤 그 자리에서 바람 고리와 잎사귀로 터짐
+        // 판정은 첫 회오리와 같이 가게 속도 3.5, 수명 2.2, 활 앞 0.3에서 출발 (회오리 그림은 PixelFxProjectileFx가 따로 그림)
+        new()
+        {
+            Prefab = "Skimisher/Ski_U", Skill = "4_Skimisher/SKM_U_S", NoRotate = true, AnimationIndex = Bow, Windup = 1f,
+            WindupFx = new Fx { Name = "skm-charge", Scale = PixelArt }, WindupMore = new[] { new Fx { Name = "skm-gust", Scale = PixelArt } },
+            WindupPrefab = "Skimisher/SKM_U_W", PoseAt = BowDrawn, PoseResume = BowLoose, PoseSlow = true, FaceWindup = true,
+            Speed = 3.5f, Lifetime = 2.2f, ActiveTime = 2.2f, FrontDistance = 0.3f,
+            VolleyShot = new Fx { Name = "skm-blast", Scale = PixelArt },
+            VolleyArrow = new Fx { Name = "skm-lance", Scale = PixelArt },
+            VolleyTornado = new Fx { Name = "skm-tornado", Scale = PixelArt },
+            VolleyTouch = new Fx { Name = "skm-spark", FromOwner = false, Scale = PixelArt },
+            VolleyEnd = new[]
+            {
+                new Fx { Name = "skm-burst", FromOwner = false, Scale = PixelArt },
+                new Fx { Name = "skm-leafburst", FromOwner = false, Scale = PixelArt, Lifetime = 1.6f, Fade = 0.5f },
+            },
+            Shakes = new[] { new Vector3(0f, 0.06f, 0.2f), new Vector3(0.45f, 0.04f, 0.15f), new Vector3(0.9f, 0.04f, 0.15f) },
+        },
+    };
+
+    [MenuItem("Tools/pixelfx/스킬 이펙트 교체 (척후병)")]
+    public static void ApplySkirmisher()
+    {
+        Import(SkirmisherSkills);
+        foreach (var s in SkirmisherSkills.Where(s => s.Shared != null)) Detach(s.Skill, s.Shared, s.Prefab);
+        AssetDatabase.SaveAssets();
+        foreach (var s in SkirmisherSkills) Set(s);
+        AssetDatabase.SaveAssets();
+        Debug.Log("pixelfx: 척후병 스킬 이펙트 적용");
+    }
+
     // 쓰는 시트는 매번 다시 가져옴 (시트를 바꿔도 자르기와 프리팹이 따라오게)
     private static void Import(IEnumerable<SkillFx> list)
     {
-        foreach (var n in list.SelectMany(s => s.Effects.Concat(s.Start).Concat(s.OnHit).Append(s.Status).Append(s.WindupFx))
+        foreach (var n in list.SelectMany(s => s.Effects.Concat(s.Start).Concat(s.OnHit).Concat(s.ArtHit).Concat(s.WindupMore).Concat(s.VolleyEnd).Append(s.VolleyShot).Append(s.VolleyArrow).Append(s.VolleyTornado).Append(s.VolleyTouch).Append(s.Status).Append(s.WindupFx).Append(s.Art))
                      .Where(e => e != null).Select(e => e.Name).Distinct())
             PixelFxImporter.ImportSheet(n);
         AssetDatabase.SaveAssets();
     }
 
-    // 시트 하나로 선딜 프리팹 (풀에서 다시 쓰므로 스스로 삭제하지 않게 그림만 복사)
-    private static GameObject MakeWindup(Fx e, string prefab, float hold)
+    // 시트로 선딜 프리팹 (풀에서 다시 쓰므로 스스로 삭제하지 않게 그림만 복사). 그림이 없으면 모션만 멈춰 둠
+    // face: 루트가 시전자 방향으로 뒤집히므로(왼쪽 보는 그림 기준) 오른쪽 보는 그림은 미리 뒤집어 둠
+    private static GameObject MakeWindup(IEnumerable<Fx> arts, string prefab, float hold, float pauseAt = 0.17f, float resumeBefore = 0.08f, bool slow = false, bool face = false)
     {
-        var src = AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{e.Name}.prefab");
-        if (src == null) { Debug.LogWarning($"pixelfx: {e.Name} 프리팹 없음"); return null; }
         var path = $"{PrefabDir}/{prefab}.prefab";
         var root = new GameObject(Path.GetFileNameWithoutExtension(path));
-        var art = new GameObject(e.Name);
-        art.transform.SetParent(root.transform, false);
-        art.transform.localPosition = new Vector3(e.X, e.Y, 0f);
-        art.transform.localScale = new Vector3(e.Scale, e.Scale, 1f);
+        foreach (var e in arts)
+        {
+            if (!AddArt(root.transform, e, 1f)) { Object.DestroyImmediate(root); return null; }
+            if (!face) continue;
+            var art = root.transform.GetChild(root.transform.childCount - 1);
+            art.localScale = Vector3.Scale(art.localScale, new Vector3(-1f, 1f, 1f));
+            art.localPosition = Vector3.Scale(art.localPosition, new Vector3(-1f, 1f, 1f));
+        }
+        var pose = root.AddComponent<PixelFxWindupPose>(); // 시전 모션을 선딜 끝에 맞춤
+        pose.hold = hold;
+        pose.pauseAt = pauseAt;
+        pose.resumeBefore = resumeBefore;
+        pose.slow = slow;
+        var saved = PrefabUtility.SaveAsPrefabAsset(root, path);
+        Object.DestroyImmediate(root);
+        return saved;
+    }
+
+    private const string ArtName = "pixelfx-art";
+
+    // 시트 그림을 자식으로 (부모 크기는 상쇄해서 e.Scale, e.X, e.Y가 월드 기준)
+    private static bool AddArt(Transform parent, Fx e, float parentScale)
+    {
+        var src = AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{e.Name}.prefab");
+        if (src == null) { Debug.LogWarning($"pixelfx: {e.Name} 프리팹 없음"); return false; }
+        var art = new GameObject(ArtName);
+        art.transform.SetParent(parent, false);
+        art.transform.localPosition = new Vector3(e.X, e.Y, 0f) / parentScale;
+        art.transform.localScale = new Vector3(e.Scale / parentScale, e.Scale / parentScale, 1f);
         var sr = art.AddComponent<SpriteRenderer>();
         sr.sprite = src.GetComponent<SpriteRenderer>().sprite;
         sr.sortingOrder = SortingOrder;
         art.AddComponent<Animator>().runtimeAnimatorController = src.GetComponent<Animator>().runtimeAnimatorController;
-        root.AddComponent<PixelFxWindupPose>().hold = hold; // 시전 모션을 선딜 끝에 맞춤
-        var saved = PrefabUtility.SaveAsPrefabAsset(root, path);
-        Object.DestroyImmediate(root);
-        return saved;
+        return true;
     }
 
     // 가문 색 표 (런타임에 Resources에서 읽음). 없으면 기본값으로 만들고, 색은 에셋에서 고치면 됨
@@ -441,7 +564,43 @@ public static class PixelFxSkillSetup
             {
                 var so = new SerializedObject(move);
                 so.FindProperty("_speed").floatValue = s.Speed;
+                if (s.Lifetime >= 0f) so.FindProperty("_lifetime").floatValue = s.Lifetime;
                 so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // 투사체 그림: 지난번에 붙인 것은 지우고 다시
+            var oldArt = root.transform.Find(ArtName);
+            if (oldArt) Object.DestroyImmediate(oldArt.gameObject);
+            if (s.Art != null) AddArt(root.transform, s.Art, Mathf.Abs(root.transform.localScale.x));
+            if (s.NoRotate && root.TryGetComponent<BattleK.Scripts.AI.Attack.ProjectileBase>(out var fly))
+            {
+                var so = new SerializedObject(fly);
+                so.FindProperty("_useRotation").boolValue = false;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            if (s.Afterimage) { if (!root.TryGetComponent<PixelFxAfterimage>(out _)) root.AddComponent<PixelFxAfterimage>(); }
+            else if (root.TryGetComponent<PixelFxAfterimage>(out var oldGhost)) Object.DestroyImmediate(oldGhost);
+
+            if (s.VolleyTornado != null)
+            {
+                if (!root.TryGetComponent<PixelFxProjectileFx>(out var vol)) vol = root.AddComponent<PixelFxProjectileFx>();
+                Fx[] one(Fx e) => e == null ? new Fx[0] : new[] { e };
+                vol.shot = s.VolleyShot != null ? ToEntry(s.VolleyShot) : null;
+                vol.arrow = s.VolleyArrow != null ? ToEntry(s.VolleyArrow) : null;
+                vol.tornado = ToEntry(s.VolleyTornado);
+                vol.touch = s.VolleyTouch != null ? ToEntry(s.VolleyTouch) : null;
+                vol.end = s.VolleyEnd.Select(ToEntry).ToArray();
+                vol.react = one(s.VolleyTouch).SelectMany(ReadHits).FirstOrDefault() ?? new PixelFxStrike.Hit { flash = 0.06f, freeze = 0.06f, push = 0.02f };
+                vol.flashMaterial = flash;
+                if (s.Speed >= 0f) vol.speed = s.Speed;
+            }
+            else if (root.TryGetComponent<PixelFxProjectileFx>(out var oldVol)) Object.DestroyImmediate(oldVol);
+            if (s.ArtHit.Length > 0)
+            {
+                if (!root.TryGetComponent<PixelFxOnHit>(out var onHit)) onHit = root.AddComponent<PixelFxOnHit>();
+                onHit.effects = s.ArtHit.Select(ToEntry).ToArray();
+                onHit.react = s.ArtHit.SelectMany(ReadHits).FirstOrDefault() ?? new PixelFxStrike.Hit { flash = 0.06f, freeze = 0.06f, push = 0.02f };
+                onHit.flashMaterial = flash;
             }
 
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
@@ -451,24 +610,27 @@ public static class PixelFxSkillSetup
             PrefabUtility.UnloadPrefabContents(root);
         }
 
-        if (s.Windup < 0f && s.AnimationIndex < 0 && s.ActiveTime < 0f && s.WindupFx == null && s.DotVisual < 0 && !s.ClearWindup) return;
+        if (s.Windup < 0f && s.AnimationIndex < 0 && s.ActiveTime < 0f && s.FrontDistance < 0f && s.WindupFx == null && !s.PoseOnly && s.DotVisual < 0 && !s.ClearWindup) return;
         var skill = AssetDatabase.LoadAssetAtPath<SkillSO>($"{SkillDir}/{s.Skill}.asset");
         if (skill == null) return;
         if (s.Windup >= 0f) skill.WindupTime = s.Windup;
-        if (s.WindupFx != null)
+        if (s.WindupFx != null || s.PoseOnly)
         {
-            var w = MakeWindup(s.WindupFx, s.WindupPrefab, skill.WindupTime);
+            var arts = s.WindupMore.Prepend(s.WindupFx).Where(e => e != null);
+            var w = MakeWindup(arts, s.WindupPrefab, skill.WindupTime, s.PoseAt, s.PoseResume, s.PoseSlow, s.FaceWindup);
             if (w)
             {
                 skill.WindupPrefab = w;
                 skill.WindupPrefabScale = 1f;
                 skill.FadeWindupPrefab = false; // 시트가 알아서 나타나고 사라짐
+                if (s.FaceWindup) skill.FlipWindupPrefabByOwnerFacing = true;
             }
         }
         else if (s.ClearWindup) skill.WindupPrefab = null;
         if (s.DotVisual >= 0) SetDotVisual(skill, s.DotVisual);
         if (s.AnimationIndex >= 0) skill.AnimationIndex = s.AnimationIndex;
         if (s.ActiveTime >= 0f) skill.ActiveTime = s.ActiveTime;
+        if (s.FrontDistance >= 0f) skill.OwnerFrontDistance = s.FrontDistance;
         EditorUtility.SetDirty(skill);
     }
 

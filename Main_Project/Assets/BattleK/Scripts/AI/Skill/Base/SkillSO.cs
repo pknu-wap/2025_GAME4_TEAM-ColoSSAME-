@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using BattleK.Scripts.AI.Skill.Base.Logic.LogicBase;
+using BattleK.Scripts.AI.Skill.Base.Logic.Ski;
 using BattleK.Scripts.AI.Attack;
 using BattleK.Scripts.Manager;
 using BattleK.Scripts.Utils;
@@ -107,6 +108,12 @@ namespace BattleK.Scripts.AI.Skill.Base
             if (movement)
             {
                 movement.Init(direction);
+            }
+
+            // 프로세서 없이 직접 맞히는 회오리(척후병 궁극기)는 시전자를 알아야 데미지를 줌
+            if (instance.TryGetComponent<TornadoHitLogic>(out var tornado))
+            {
+                tornado.Init(owner);
             }
 
             ApplyOwnerFacingFlip(instance, owner, FlipSkillPrefabByOwnerFacing);
