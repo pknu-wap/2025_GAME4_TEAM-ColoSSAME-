@@ -48,6 +48,7 @@ public class RecruitUI : MonoBehaviour
 
     [Header("뽑기 비용")]
     [SerializeField] private int recruitCost;
+    public int RecruitCost => recruitCost;
 
     private readonly AddressableAssetLoader<Sprite> portraitLoader = new AddressableAssetLoader<Sprite>();
 
