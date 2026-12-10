@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using BattleK.Scripts.AI;
+using BattleK.Scripts.Combat.Revive;
 using Shop.Item;
 using Shop.Item.Runner.Battle.Handlers;
 
@@ -7,7 +8,7 @@ internal sealed class BattleItemEffectDispatcher
 {
     private readonly BattleItemEffectContext context;
     private readonly Dictionary<ItemEffectKind, IBattleItemEffectHandler> handlers = new();
-    private readonly BattleReviveOnceHandler reviveOnceHandler;
+    private readonly List<(ReviveController Controller, IReviveProvider Provider)> reviveProviders = new();
     private readonly BattlePeriodicHealMaxHpPercentHandler periodicHealHandler;
     private readonly BattleLowHpStatPercentBonusHandler lowHpHandler;
     private readonly BattleKillStackingStatPercentHandler killStackingHandler;
@@ -18,7 +19,6 @@ internal sealed class BattleItemEffectDispatcher
     {
         this.context = context;
 
-        reviveOnceHandler = new BattleReviveOnceHandler();
         periodicHealHandler = new BattlePeriodicHealMaxHpPercentHandler();
         lowHpHandler = new BattleLowHpStatPercentBonusHandler();
         killStackingHandler = new BattleKillStackingStatPercentHandler();
@@ -29,7 +29,7 @@ internal sealed class BattleItemEffectDispatcher
         RegisterHandler(new BattleStatPercentBonusHandler());
     }
 
-    public void RegisterHandler(IBattleItemEffectHandler handler)
+    private void RegisterHandler(IBattleItemEffectHandler handler)
     {
         if (handler == null) return;
 
@@ -75,22 +75,29 @@ internal sealed class BattleItemEffectDispatcher
         }
     }
 
-    public bool TryReviveOnDeath(StaticAICore owner)
+    public void RegisterReviveProviders(StaticAICore owner)
     {
-        if (!owner || !context.Registry.TryGetOwnerEffects(owner, out List<BattleItemEffectRuntime> ownerEffects))
-            return false;
+        if (!context.Registry.TryGetOwnerEffects(owner, out List<BattleItemEffectRuntime> ownerEffects))
+            return;
 
-        for (int i = 0; i < ownerEffects.Count; i++)
+        foreach (BattleItemEffectRuntime runtime in ownerEffects)
         {
-            BattleItemEffectRuntime runtime = ownerEffects[i];
             if (!BattleItemEffectRules.IsBattleTrigger(runtime, ItemEffectTrigger.Death)) continue;
             if (runtime.Effect.effectKind != ItemEffectKind.ReviveOnce) continue;
 
-            if (reviveOnceHandler.TryRevive(runtime, context))
-                return true;
+            ReviveController controller = owner.Revive;
+            IReviveProvider provider = new BattleReviveOnceHandler(runtime);
+            controller.Add(provider);
+            reviveProviders.Add((controller, provider));
         }
+    }
 
-        return false;
+    public void RemoveReviveProviders()
+    {
+        foreach (var (controller, provider) in reviveProviders)
+            controller.Remove(provider);
+
+        reviveProviders.Clear();
     }
 
     public void NotifyUnitDeath(StaticAICore deadUnit, StaticAICore killer)
@@ -102,13 +109,12 @@ internal sealed class BattleItemEffectDispatcher
 
         if (killer && killer != deadUnit)
         {
-            NotifyUnitKill(killer, deadUnit);
+            ApplyKillEffects(killer);
         }
     }
 
-    public void NotifyUnitKill(StaticAICore killer, StaticAICore victim)
+    private void ApplyKillEffects(StaticAICore killer)
     {
-        if (!killer || !victim) return;
         if (!context.Registry.TryGetOwnerEffects(killer, out List<BattleItemEffectRuntime> ownerEffects))
             return;
 
