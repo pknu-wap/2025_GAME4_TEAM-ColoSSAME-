@@ -38,6 +38,9 @@ namespace BattleK.Test
         [Header("기본값")]
         [SerializeField] private Vector2 _casterPosition = new(-2f, 0f);
         [SerializeField] private int _testHp = 99999;
+        // 캐릭터 프리팹은 공격력, 스킬 포인트가 0으로 저장돼 있음 (실전에서는 데이터로 채움). 0이면 이 값으로
+        [SerializeField] private int _testAttack = 20;
+        [SerializeField] private int _testSkillPoint = 10;
 
         private static readonly string[] SpeedLabels = { "0.1x", "0.25x", "0.5x", "1x" };
         private static readonly float[] Speeds = { 0.1f, 0.25f, 0.5f, 1f };
@@ -52,6 +55,7 @@ namespace BattleK.Test
         private float _distance = 2f;
         private float _angle; // 적 방향 (0 오른쪽, 양수 위, 음수 아래)
         private bool _fitRange = true;
+        private bool _resetBeforeCast = true; // 접근, 후퇴, 순간이동, 넉백으로 바뀐 자리를 쓸 때마다 되돌림
         private bool _repeat;
         private float _interval = 1.5f;
         private bool _autoHeal = true;
@@ -138,6 +142,8 @@ namespace BattleK.Test
             _manager.RegisterUnit(unit, side);
             unit.runtimeStat.MaxHP = _testHp;
             unit.runtimeStat.CurrentHP = _testHp;
+            if (unit.runtimeStat.AttackDamage <= 0) unit.runtimeStat.AttackDamage = _testAttack;
+            if (unit.runtimeStat.SkillPoint <= 0) unit.runtimeStat.SkillPoint = _testSkillPoint;
             if (dummy)
             {
                 unit.runtimeStat.Defense = 0;
@@ -219,7 +225,9 @@ namespace BattleK.Test
         private static void Place(StaticAICore unit, Vector3 position)
         {
             unit.transform.position = position;
-            if (unit.Rigidbody) unit.Rigidbody.position = position;
+            if (!unit.Rigidbody) return;
+            unit.Rigidbody.position = position;
+            unit.Rigidbody.velocity = Vector2.zero; // 넉백으로 밀리던 것 멈춤
         }
 
         private void FitCamera()
@@ -416,6 +424,7 @@ namespace BattleK.Test
                 var caster = CurrentActor;
                 var skill = CurrentSkill;
                 if (!caster || !skill) break;
+                if (_resetBeforeCast) Layout();
 
                 var target = ResolveTarget(caster, skill);
                 if (target && target != caster.transform) caster.LookAt(target.position);
@@ -576,12 +585,13 @@ namespace BattleK.Test
                 case KeyCode.R: if (_castRoutine != null && _repeat) StopCast(); else Cast(true); e.Use(); break;
                 case KeyCode.P: _paused = !_paused; ApplyTime(); e.Use(); break;
                 case KeyCode.Period: if (_paused) StartCoroutine(StepFrame()); e.Use(); break;
+                case KeyCode.B: Layout(); e.Use(); break;
             }
         }
 
         private void DrawControls()
         {
-            GUILayout.Label("<b>전투 테스트</b>   Space 사용 / R 반복 / P 정지 / . 한 프레임", Rich());
+            GUILayout.Label("<b>전투 테스트</b>   Space 사용 / R 반복 / P 정지 / . 한 프레임 / B 자리 되돌리기", Rich());
             if (!_ready)
             {
                 GUILayout.Label(string.IsNullOrEmpty(_status) ? "준비 중..." : _status);
@@ -614,7 +624,9 @@ namespace BattleK.Test
             var repeating = _castRoutine != null && _repeat;
             if (GUILayout.Button(repeating ? "반복 정지" : "반복")) { if (repeating) StopCast(); else Cast(true); }
             if (GUILayout.Button("정지")) StopCast();
+            if (GUILayout.Button("자리 되돌리기")) Layout();
             GUILayout.EndHorizontal();
+            _resetBeforeCast = GUILayout.Toggle(_resetBeforeCast, "쓸 때마다 자리 되돌리기 (접근, 후퇴, 순간이동 스킬)");
             GUILayout.Label($"반복 간격 {_interval:0.0}초");
             _interval = GUILayout.HorizontalSlider(_interval, 0.3f, 5f);
 
@@ -675,7 +687,7 @@ namespace BattleK.Test
             if (!unit) return;
             var state = unit.OverrideMachine?.CurrentState?.GetType().Name ?? "-";
             state = state.Replace("Static", "").Replace("State", "");
-            GUILayout.Label($"{label}  HP {unit.Health.Current}/{unit.Health.Max}  상태 {state}");
+            GUILayout.Label($"{label}  HP {unit.Health.Current}/{unit.Health.Max}  공격력 {unit.runtimeStat.AttackDamage}  스킬 포인트 {unit.runtimeStat.SkillPoint}  상태 {state}");
         }
 
         private void DrawLog()

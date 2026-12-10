@@ -11,6 +11,8 @@ GameObject:
   - component: {fileID: 7401851210445349508}
   - component: {fileID: 8798343225051544795}
   - component: {fileID: 2372773481728001198}
+  - component: {fileID: 8567142179715749655}
+  - component: {fileID: 4425066234279293280}
   m_Layer: 0
   m_Name: Assasin_Tier2_Bleeding
   m_TagString: Untagged
@@ -91,6 +93,85 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 57697020ecd435b4ebe36b7930b22d39, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &8567142179715749655
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295864181276554417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf7138c6872ce3d4cb74a99fbc1877fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  effects:
+  - effect: {fileID: 686637734941952930, guid: 03336d20ed4ea6447a35deea2603cd82, type: 3}
+    fromOwner: 1
+    offset: {x: -0.13, y: -0.25}
+    scale: 0.945
+    delay: 0
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+  - effect: {fileID: 1154923616131762881, guid: 5fa6a13d4de893947aed6e03ada65a71, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.25}
+    scale: 0.84000003
+    delay: 0.12
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+  onHit: []
+  hits:
+  - time: 0.12
+    flash: 0.06
+    freeze: 0.06
+    push: 0.02
+  flashMaterial: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
+  maxTilt: 45
+  reactAll: 0
+--- !u!114 &4425066234279293280
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 295864181276554417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5133516394c70dd4db08bb12ed7716fd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  effect: {fileID: 3114773471442669689, guid: ecc0a41bfd9c3864486aada0fd79595e, type: 3}
+  delay: 0.2
+  duration: 3
+  scale: 0.84000003
+  offset: {x: 0, y: -0.25}
+  fade: 0.3
+  sortingOrder: 61
 --- !u!1001 &1581450531332092832
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -99,10 +180,34 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 7401851210445349508}
     m_Modifications:
+    - target: {fileID: 6518963365243243289, guid: 90891583ef5f0384bbcc2cb091a736b0, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6518963365243243294, guid: 90891583ef5f0384bbcc2cb091a736b0, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6518963365434011972, guid: 90891583ef5f0384bbcc2cb091a736b0, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6518963365434011975, guid: 90891583ef5f0384bbcc2cb091a736b0, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6518963365732895852, guid: 90891583ef5f0384bbcc2cb091a736b0, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6518963365732895852, guid: 90891583ef5f0384bbcc2cb091a736b0, type: 3}
       propertyPath: m_Controller
       value: 
       objectReference: {fileID: 9100000, guid: 2de9e3743dd835040b47aef0558f5fb8, type: 2}
+    - target: {fileID: 6518963365732895853, guid: 90891583ef5f0384bbcc2cb091a736b0, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6518963365732895854, guid: 90891583ef5f0384bbcc2cb091a736b0, type: 3}
       propertyPath: m_Name
       value: Flash_04

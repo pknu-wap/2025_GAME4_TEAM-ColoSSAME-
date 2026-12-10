@@ -13,6 +13,7 @@ public class PixelFxImpact : MonoBehaviour
     public int sortingOrder = 60;
     public float depth = 0.4f;  // 닿은 지점에서 몸 안쪽으로 (월드)
     public float height = 0.4f; // 발밑에서 몸통 높이 (월드)
+    public float skip;          // 이펙트 앞부분을 이만큼 건너뜀 (초)
 
     [Header("맞는 반응 (PixelFxHitReact)")]
     public Material flashMaterial;
@@ -63,7 +64,8 @@ public class PixelFxImpact : MonoBehaviour
             pos = transform.position + fwd * (head + depth) + Vector3.up * height;
         }
 
-        Spawn(effect, pos, scale, dir, sortingOrder, lifetime, fade);
+        var fx = Spawn(effect, pos, scale, dir, sortingOrder, lifetime, fade);
+        if (skip > 0f && fx.TryGetComponent<Animator>(out var anim)) anim.Update(skip);
         React(fwd);
     }
 

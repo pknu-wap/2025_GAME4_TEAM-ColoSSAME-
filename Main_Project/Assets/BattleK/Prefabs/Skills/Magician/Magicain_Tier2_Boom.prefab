@@ -118,6 +118,67 @@ MonoBehaviour:
     maxTilt: 90
     skip: 0
     fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor: []
+    skipFor:
+    - Astra
+    - Nox
+    grow: 0
+    growCenter: 0
+  - effect: {fileID: 925360945975680793, guid: 31f77efda55b3d4459c0b44b5f419b97, type: 3}
+    fromOwner: 1
+    offset: {x: 0.24, y: -0.04}
+    scale: 0.56
+    delay: 0
+    lifetime: 1.8
+    fade: 0.3
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 90
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Astra
+    skipFor: []
+    grow: 0
+    growCenter: 0
+  - effect: {fileID: 1609535373077663175, guid: d1d5b36699b47db419a812299c1ec5b1, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.25}
+    scale: 0.84000003
+    delay: 0
+    lifetime: 1.2
+    fade: 0.4
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Nox
+    skipFor: []
+    grow: 0
+    growCenter: 0
   onHit: []
   hits: []
   flashMaterial: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
@@ -142,6 +203,15 @@ MonoBehaviour:
   offset: {x: 0, y: -0.25}
   fade: 0.3
   sortingOrder: 61
+  variants:
+  - family: Astra
+    effect: {fileID: 9172999355890714004, guid: 90fce27dedcc5124691bb91034520c92, type: 3}
+    scale: 0.7
+    offset: {x: 0, y: -0.25}
+  - family: Nox
+    effect: {fileID: 1609535373077663175, guid: d1d5b36699b47db419a812299c1ec5b1, type: 3}
+    scale: 0.525
+    offset: {x: 0, y: -0.25}
 --- !u!1001 &1909223540415430258
 PrefabInstance:
   m_ObjectHideFlags: 0

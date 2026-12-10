@@ -11,7 +11,7 @@ public static class PixelFxSkillSetup
     private const string PrefabDir = "Assets/BattleK/Prefabs/Skills";
     private const string SkillDir = "Assets/BattleK/SO/Skills";
     private const string FxDir = "Assets/BattleK/Packages/pixelfx";
-    private static readonly bool FamilyColors = false; // 검투사 이펙트 가문별 색 (PixelFxFamilyColors)
+    private static readonly bool FamilyColors = true; // 검투사 이펙트 가문별 색 (PixelFxFamilyColors)
     private const int SortingOrder = 60;
 
     // pixelfx 기준점은 캐릭터 발밑, 유닛 루트 기준 발밑은 Y -0.25
@@ -35,6 +35,18 @@ public static class PixelFxSkillSetup
         public float Fly; // 0보다 크면 시전자 앞에서 상대에게 날아감 (초)
         public bool AtTarget, Allies, Follow; // 스킬 대상(아군 포함) 발밑, 아군 전원 발밑, 붙은 유닛 따라다님
         public bool NotSelf; // Allies일 때 시전자는 뺌
+        public bool Flip; // 좌우를 뒤집어 반대쪽에서
+        public bool BigRamp; // 가문 색을 넓은 그림용으로 (PixelFxFamilyColors.big)
+        public float Grow, GrowCenter; // 이만큼 걸려 점에서 커짐, 중심 높이 (PixelFxStrike.Grow)
+    }
+
+    // 시전자 가문이 Key면 기본 그림 대신 이 그림 (선딜, 이펙트, 지속 피해)
+    private class FamilyFx
+    {
+        public string Key;
+        public Fx Windup;
+        public Fx[] Effects = { };
+        public Fx Status;
     }
 
     private class SkillFx
@@ -63,6 +75,7 @@ public static class PixelFxSkillSetup
         public bool Dash;
         public Fx[] Start = { }, OnHit = { };
         public float HitTime, Freeze, Push;
+        public Vector3[] MoreHits = { }; // 맞는 반응 더 (시점, 멈춤, 밀림)
 
         // 투사체: 날아가는 그림을 자식으로 붙임 (X, Y는 월드 기준), 이 투사체가 맞힌 상대마다 ArtHit (PixelFxOnHit)
         public Fx Art;
@@ -80,12 +93,29 @@ public static class PixelFxSkillSetup
         public Fx[] WindupMore = { };
         public bool FaceWindup;
 
-        public bool Afterimage; // 시전자 모습을 복사한 초록 잔상 (PixelFxAfterimage)
+        public bool Afterimage; // 시전자 모습을 복사한 잔상 (PixelFxAfterimage)
+        public int GhostCount = 4;
+        public float GhostInterval = 0.05f, GhostFade = 0.3f;
+        public Color GhostTint = new(0.45f, 1f, 0.62f, 0.55f); // 원래 색에 곱함 (기본 초록), a는 처음 투명도
 
         // 판정 프로세서가 없는 투사체 (PixelFxProjectileFx): 화살 끝에 감긴 회오리를 차례로 쏨. 충격파, 화살, 회오리, 닿은 적, 끝
         public Fx VolleyShot, VolleyArrow, VolleyTornado, VolleyTouch;
         public Fx[] VolleyEnd = { };
         public float Lifetime = -1f, FrontDistance = -1f; // 0 이상이면 프리팹 ProjectileBase 수명, SO OwnerFrontDistance도 바꿈
+
+        // 대상이 이 거리보다 가까우면 선딜 동안 BackStepDistance만큼 물러난 뒤 시전 (SO BackStep*), 물러나는 동안 잔상
+        public float BackStepIfCloser = -1f, BackStepDistance = 1.2f;
+        public string BackStepPrefab; // 잔상 프리팹 (Prefabs/Skills 아래 경로)
+        public Color BackStepTint = new(0.62f, 0.45f, 1f, 0.6f);
+
+        // 나온 뒤 이 시점마다 시전자 공격 모션을 RepeatFrom초부터 다시 (PixelFxMotionRepeat)
+        public float[] Repeat = { };
+        public float RepeatFrom = 0.18f;
+
+        // 순간이동 (TeleportToTargetProcessor): 대상 뒤로 이만큼, TeleportFrontAfter초 뒤 대상 앞으로 다시
+        public float TeleportBehind = -1f, TeleportFrontAfter;
+
+        public FamilyFx[] Families = { };
     }
 
     // 검투사: 원래 크기(0.3~0.55배로 줄여 쓰던 원본)의 1.5배로, 캐릭터와 같은 픽셀 크기로 다시 뽑은 gld-* 시트 (궁극기 환영 검, 갈라짐은 그대로)
@@ -132,8 +162,8 @@ public static class PixelFxSkillSetup
             Effects = new[]
             {
                 // 캐릭터와 같은 픽셀 크기로 그린 시트라 0.7 (SPUM 유닛 스케일)
-                new Fx { Name = "phantom-sword", Scale = PixelArt, Lifetime = 1.45f, Fade = 0.15f },
-                new Fx { Name = "ground-split", Scale = PixelArt, Delay = 0.7f, Lifetime = 1.35f, Fade = 0.2f, MaxTilt = 90f },
+                new Fx { Name = "phantom-sword", Scale = PixelArt, Lifetime = 1.45f, Fade = 0.15f, BigRamp = true },
+                new Fx { Name = "ground-split", Scale = PixelArt, Delay = 0.7f, Lifetime = 1.35f, Fade = 0.2f, MaxTilt = 90f, BigRamp = true },
             },
             OnHit = new[] { new Fx { Name = "gld-crit-u", FromOwner = false, Scale = PixelArt, Lifetime = 0.6f, Fade = 0.25f } }, // 맞은 상대마다
             // 내려찍는 순간 크게, 불꽃이 번지는 동안 잔잔하게, 끝 불기둥에서 한 번 더
@@ -148,6 +178,63 @@ public static class PixelFxSkillSetup
     };
 
     private const int MagicCast = 4; // 0_Attack_Magic (마법사 평타 모션), 0.17초에 팔을 들고 0.25초에 내뻗음
+
+    // 가문별 마법사 그림 (pixelfx 원본을 가문 색으로 다시 뽑은 ast-*, nox-* 시트). 위치는 불 그림과 같은 기준
+    // 지팡이 끝 (0.24, -0.04), 상대 발밑 Y -0.25, 상대 몸 가운데 Y 0.1
+    private const float Mid = 0.1f;
+    private static Fx AstSigil(float s) => new() { Name = "ast-sigil", Scale = PixelArt * s };
+    private static Fx NoxSigil(float s) => new() { Name = "nox-sigil", Scale = PixelArt * s };
+    private static Fx AtFeet(string name, float scale = 1f, float life = 2f, float fade = 0.3f, float skip = 0f, float delay = 0f) =>
+        new() { Name = name, FromOwner = false, Scale = PixelArt * scale, Lifetime = life, Fade = fade, Skip = skip, Delay = delay };
+
+    // 아스트라 (별): 별빛 화살과 불운, 운명의 시계, 별똥별, 마법진 빛기둥, 유성우
+    private static FamilyFx Astra(int skill) => skill switch
+    {
+        0 => new FamilyFx
+        {
+            Key = "Astra", Windup = AstSigil(0.9f),
+            Effects = new[] { new Fx { Name = "ast-bolts", Scale = PixelArt * 0.8f, X = 0.24f, Y = -0.04f, Lifetime = 1.8f, Fade = 0.3f, MaxTilt = 90f } },
+            Status = new Fx { Name = "ast-curse", Scale = PixelArt, Delay = 0.55f },
+        },
+        1 => new FamilyFx { Key = "Astra", Windup = AstSigil(0.9f), Effects = new[] { AtFeet("ast-clock", life: 1.8f, fade: 0.4f) } },
+        2 => new FamilyFx { Key = "Astra", Windup = AstSigil(1.1f), Effects = new[] { AtFeet("ast-ult", 0.9f, 1.8f, skip: 0.3f) } },
+        3 => new FamilyFx { Key = "Astra", Windup = AstSigil(1.1f), Effects = new[] { AtFeet("ast-pillar", 0.9f, 2.2f, skip: 0.9f) } },
+        _ => new FamilyFx
+        {
+            Key = "Astra", Windup = AstSigil(1.1f),
+            Effects = new[] { AtFeet("ast-sky", 1f, 2.6f, 0.6f), AtFeet("ast-ult", 1.6f, 2.4f, 0.5f, 0.3f, 0.2f) },
+        },
+    };
+
+    // 녹스 (어둠과 달): 그림자 불꽃, 그림자 촉수, 공허 구체, 어둠 폭발, 블랙홀
+    private static FamilyFx Nox(int skill) => skill switch
+    {
+        // 그림자 불꽃: 상대 발밑에서 크게 한 번 타오르고, 지속 피해 동안 작게 계속 탐
+        0 => new FamilyFx
+        {
+            Key = "Nox", Windup = NoxSigil(0.9f),
+            Effects = new[] { AtFeet("nox-pillar", 1.2f, 1.2f, 0.4f) },
+            Status = new Fx { Name = "nox-pillar", Scale = PixelArt * 0.75f, Delay = 0.5f },
+        },
+        1 => new FamilyFx { Key = "Nox", Windup = NoxSigil(0.9f), Effects = new[] { AtFeet("nox-ring", life: 1.6f, skip: 0.2f) } },
+        2 => new FamilyFx
+        {
+            Key = "Nox", Windup = NoxSigil(1.1f),
+            Effects = new[] { new Fx { Name = "nox-orb", X = 0.35f, Scale = PixelArt * 0.8f, Fly = 1f, Lifetime = 2.2f, Fade = 0.4f } },
+        },
+        // 어둠 폭발 (pixelfx dark-explosion 원본 색): 모이는 앞 0.3초는 건너뛰고, 뒤에 남는 연기 전에 흐려짐
+        3 => new FamilyFx { Key = "Nox", Windup = NoxSigil(1.1f), Effects = new[] { AtFeet("nox-burst", 0.8f, 2f, 0.5f, 0.3f) } },
+        // 상대 바로 위(유닛 기준 0.6)로 빛이 한 점에 빨려 들고, 그 점에서 블랙홀이 1.5초 동안 커짐 (구멍 중심은 기준점 위 56px, 1.84)
+        _ => new FamilyFx
+        {
+            Key = "Nox", Windup = NoxSigil(1.1f),
+            Effects = new[]
+            {
+                new Fx { Name = "nox-implode", FromOwner = false, Scale = PixelArt * 1.2f, Y = 0.6f, Lifetime = 1.1f, Fade = 0.05f },
+                new Fx { Name = "nox-ult", FromOwner = false, Scale = PixelArt * 1.5f, Y = 0.6f - 56f * PixelArt * 1.5f / 32f, Delay = 0.95f, Lifetime = 2.7f, Fade = 0.5f, Grow = 1.5f, GrowCenter = 56f * PixelArt * 1.5f / 32f },
+            },
+        },
+    };
 
     // 마법사: 불 속성. 시트는 캐릭터와 같은 픽셀 크기로 뽑아 0.7
     private static readonly SkillFx[] MageSkills =
@@ -200,7 +287,7 @@ public static class PixelFxSkillSetup
         // 군단병 T2_2도 검투사 T2_2 프리팹을 같이 쓰고 있어서 군단병 쪽은 복사본으로 분리 (그림 그대로)
         Detach("3_Legionary/LEG_T2_2_S", "Gladiator/GLD_T2_2_P", "Legionary/LEG_T2_2_P");
 
-        // 검투사 시트는 파란 기준색. FamilyColors를 켜면 게임에서 시전자 가문 색으로 바꿔 칠함 (지금은 파란색 하나로)
+        // 검투사 시트는 파란 기준색. FamilyColors를 켜면 게임에서 시전자 가문 색으로 바꿔 칠함
         if (FamilyColors) EnsureFamilyColors();
         foreach (var s in Skills)
         {
@@ -215,6 +302,7 @@ public static class PixelFxSkillSetup
     [MenuItem("Tools/pixelfx/스킬 이펙트 교체 (마법사)")]
     public static void ApplyMage()
     {
+        for (var i = 0; i < MageSkills.Length; i++) MageSkills[i].Families = new[] { Astra(i), Nox(i) }; // 아스트라, 녹스만 가문 그림
         Import(MageSkills);
         foreach (var s in MageSkills) Set(s);
         AssetDatabase.SaveAssets();
@@ -405,6 +493,100 @@ public static class PixelFxSkillSetup
         },
     };
 
+    // 암살자: pixelfx 원본을 밝은 그림자 보라로 (출혈만 진홍). 처음 것이 약해 보여서 크기를 1.2~1.35배로 키우고 타격 이펙트를 더함
+    private const int ShortSword = 7; // ShotSwordAttack_1 (암살자 평타), 0.17초에 팔을 당기고 0.25초에 찌름
+    private static readonly SkillFx[] AssassinSkills =
+    {
+        // 출혈 (가까운 적 3초 도트): 진홍 손톱 자국 3줄과 타격 불꽃, 3초 동안 몸에서 피가 맺혀 떨어짐
+        new()
+        {
+            // 내려치기 모션(0)은 0.25초에 팔이 내려옴. 손톱 자국이 0.1초에 가장 크므로 0.15초에 나오게
+            Prefab = "Assasin/Assasin_Tier2_Bleeding", Skill = "5_Assasin/ASN_T2_1_S", Windup = 0.15f,
+            Effects = new[]
+            {
+                new Fx { Name = "asn-claw", Scale = PixelArt * 1.35f, X = -0.13f },
+                new Fx { Name = "asn-bspark", FromOwner = false, Scale = PixelArt * 1.2f, AtTarget = true, Delay = 0.12f },
+            },
+            Status = new Fx { Name = "asn-bleed", Scale = PixelArt * 1.2f, Delay = 0.2f }, StatusTime = 3f,
+            HitTime = 0.12f, Freeze = 0.06f, Push = 0.02f,
+        },
+        // 수리검: 보라 칼날 원반(energy-disc)이 돌며 날아가고, 맞힌 상대에게 보라 타격 불꽃. 예전 선딜 그림은 뺌
+        // 대상이 1.5 안이면 선딜 동안 1.2 뒤로 물러나며 보라 잔상, 그 뒤 던짐
+        new()
+        {
+            // 단검 모션으로 선딜 내내 천천히 팔을 당겼다가, 선딜이 끝나는 순간 뿌리며 던짐
+            Prefab = "Assasin/Assasin_Tier2_Suri", Skill = "5_Assasin/ASN_T2_2_S", AnimationIndex = ShortSword,
+            PoseOnly = true, WindupPrefab = "Assasin/ASN_T2_2_W", PoseAt = 0.17f, PoseResume = 0.08f, PoseSlow = true,
+            Art = new Fx { Name = "asn-shuriken", Scale = PixelArt * 1.05f, Y = 0f },
+            ArtHit = new[] { new Fx { Name = "asn-spark", FromOwner = false, Scale = PixelArt * 1.1f } },
+            BackStepIfCloser = 1.5f, BackStepDistance = 1.2f, BackStepPrefab = "Assasin/ASN_T2_2_B",
+        },
+        // 이속 버프 (2초): 발밑에서 보라 고리가 터지며 출발, 달리는 동안 0.1초마다 보라 잔상과 속도선
+        new()
+        {
+            Prefab = "Assasin/Assasin_Tier2_Speed", Skill = "5_Assasin/ASN_T3_1_S",
+            Effects = new[]
+            {
+                new Fx { Name = "asn-blink-in", Scale = PixelArt, Skip = 0.45f },
+                new Fx { Name = "asn-haste", Scale = PixelArt * 1.2f, Follow = true, Lifetime = 2f, Fade = 0.3f },
+            },
+            Afterimage = true, GhostCount = 20, GhostInterval = 0.1f, GhostFade = 0.35f, GhostTint = new Color(0.62f, 0.45f, 1f, 0.7f),
+        },
+        // 찌르기 (가까운 적): 단검 길이의 작은 찌르기 3번을 0.11초 간격으로 (높이를 조금씩 바꿔), 찌를 때마다 작은 불꽃과 움찔
+        // 0.36초에 조금 큰 마무리 찌르기, 상대 뒤로 진홍 피와 작은 치명타 섬광. 데미지는 그대로 한 번
+        new()
+        {
+            // 단검 모션의 찌르는 구간(0.18~0.25초)을 찌를 때마다 다시 재생해서 팔도 같이 찌름
+            Prefab = "Assasin/Assasin_Tier3_Sting", Skill = "5_Assasin/ASN_T3_2_S", AnimationIndex = ShortSword,
+            Repeat = new[] { 0f, 0.11f, 0.22f, 0.36f },
+            Effects = new[]
+            {
+                new Fx { Name = "asn-stab", Scale = PixelArt * 0.75f, X = 0.35f, Y = Feet + 0.066f },
+                new Fx { Name = "asn-stab", Scale = PixelArt * 0.75f, X = 0.35f, Y = Feet - 0.066f, Delay = 0.11f },
+                new Fx { Name = "asn-stab", Scale = PixelArt * 0.75f, X = 0.35f, Y = Feet + 0.022f, Delay = 0.22f },
+                new Fx { Name = "asn-stab", Scale = PixelArt * 0.95f, X = 0.35f, Delay = 0.36f },
+                new Fx { Name = "asn-spark", FromOwner = false, Scale = PixelArt, AtTarget = true, Y = Feet + 0.066f, Delay = 0.05f },
+                new Fx { Name = "asn-spark", FromOwner = false, Scale = PixelArt, AtTarget = true, Y = Feet - 0.066f, Delay = 0.16f },
+                new Fx { Name = "asn-spark", FromOwner = false, Scale = PixelArt, AtTarget = true, Y = Feet + 0.022f, Delay = 0.27f },
+                new Fx { Name = "asn-crit", FromOwner = false, Scale = PixelArt * 0.7f, AtTarget = true, Delay = 0.42f },
+                new Fx { Name = "asn-bspark", FromOwner = false, Scale = PixelArt * 1.2f, AtTarget = true, X = 0.13f, Delay = 0.42f },
+            },
+            HitTime = 0.42f, Freeze = 0.1f, Push = 0.03f,
+            MoreHits = new[] { new Vector3(0.05f, 0.03f, 0.01f), new Vector3(0.16f, 0.03f, 0.01f), new Vector3(0.27f, 0.03f, 0.01f) },
+        },
+        // 궁극기 (후열에게 순간이동): 0.5초 동안 제자리에서 보라 빛으로 흩어지고, 대상 뒤 0.55에 나타나 대상을 보고 난도질
+        // 0.5초에 다시 흩어져 0.6초에 대상 앞(온 쪽)에 나타나 한 번 더 난도질, 1.3초에 치명타. 앞뒤에서 두 번씩, 치명타에 한 번 휘두름
+        // 앞쪽 이펙트는 시전자 위치가 바뀌므로 대상 기준 (Flip으로 앞에서 대상 쪽을 보게, X는 뒤집힌 쪽 기준)
+        new()
+        {
+            Prefab = "Assasin/UltimateAssasinSkill", Skill = "5_Assasin/ASN_U_S", Windup = 0.5f, ActiveTime = 1.6f,
+            TeleportBehind = 0.55f, TeleportFrontAfter = 0.6f,
+            Repeat = new[] { 0.05f, 0.3f, 0.65f, 0.9f, 1.22f }, RepeatFrom = 0.17f, // 내려치기 모션(0)을 벨 때마다 다시 (0.08초 뒤 내려침)
+            WindupFx = new Fx { Name = "asn-blink-out", Scale = PixelArt * 1.25f }, WindupPrefab = "Assasin/ASN_U_W", PoseSlow = true,
+            Effects = new[]
+            {
+                new Fx { Name = "asn-blink-in", Scale = PixelArt * 1.25f, Skip = 0.4f },
+                new Fx { Name = "asn-flurry", Scale = PixelArt * 1.35f, Delay = 0.1f },
+                new Fx { Name = "asn-blink-out", Scale = PixelArt, Delay = 0.5f },
+                new Fx { Name = "asn-blink-in", FromOwner = false, AtTarget = true, Flip = true, X = -0.55f, Scale = PixelArt * 1.1f, Skip = 0.4f, Delay = 0.6f },
+                new Fx { Name = "asn-flurry", FromOwner = false, AtTarget = true, Flip = true, X = -0.55f, Scale = PixelArt * 1.35f, Delay = 0.7f },
+                new Fx { Name = "asn-crit", FromOwner = false, Scale = PixelArt * 1.25f, AtTarget = true, Delay = 1.3f },
+            },
+            HitTime = 1.3f, Freeze = 0.12f, Push = 0.05f,
+            MoreHits = new[] { new Vector3(0.2f, 0.05f, 0.02f), new Vector3(0.8f, 0.05f, 0.02f) },
+            Shakes = new[] { new Vector3(0.8f, 0.04f, 0.15f), new Vector3(1.3f, 0.1f, 0.3f) },
+        },
+    };
+
+    [MenuItem("Tools/pixelfx/스킬 이펙트 교체 (암살자)")]
+    public static void ApplyAssassin()
+    {
+        Import(AssassinSkills);
+        foreach (var s in AssassinSkills) Set(s);
+        AssetDatabase.SaveAssets();
+        Debug.Log("pixelfx: 암살자 스킬 이펙트 적용");
+    }
+
     [MenuItem("Tools/pixelfx/스킬 이펙트 교체 (척후병)")]
     public static void ApplySkirmisher()
     {
@@ -419,7 +601,8 @@ public static class PixelFxSkillSetup
     // 쓰는 시트는 매번 다시 가져옴 (시트를 바꿔도 자르기와 프리팹이 따라오게)
     private static void Import(IEnumerable<SkillFx> list)
     {
-        foreach (var n in list.SelectMany(s => s.Effects.Concat(s.Start).Concat(s.OnHit).Concat(s.ArtHit).Concat(s.WindupMore).Concat(s.VolleyEnd).Append(s.VolleyShot).Append(s.VolleyArrow).Append(s.VolleyTornado).Append(s.VolleyTouch).Append(s.Status).Append(s.WindupFx).Append(s.Art))
+        foreach (var n in list.SelectMany(s => s.Effects.Concat(s.Start).Concat(s.OnHit).Concat(s.ArtHit).Concat(s.WindupMore).Concat(s.VolleyEnd).Append(s.VolleyShot).Append(s.VolleyArrow).Append(s.VolleyTornado).Append(s.VolleyTouch).Append(s.Status).Append(s.WindupFx).Append(s.Art)
+                         .Concat(s.Families.SelectMany(f => f.Effects.Append(f.Windup).Append(f.Status))))
                      .Where(e => e != null).Select(e => e.Name).Distinct())
             PixelFxImporter.ImportSheet(n);
         AssetDatabase.SaveAssets();
@@ -427,10 +610,12 @@ public static class PixelFxSkillSetup
 
     // 시트로 선딜 프리팹 (풀에서 다시 쓰므로 스스로 삭제하지 않게 그림만 복사). 그림이 없으면 모션만 멈춰 둠
     // face: 루트가 시전자 방향으로 뒤집히므로(왼쪽 보는 그림 기준) 오른쪽 보는 그림은 미리 뒤집어 둠
-    private static GameObject MakeWindup(IEnumerable<Fx> arts, string prefab, float hold, float pauseAt = 0.17f, float resumeBefore = 0.08f, bool slow = false, bool face = false)
+    // keys: 가문별 그림이 있으면 그림마다 가문 키 (빈 칸은 기본 그림), 시전자 가문 것만 켬
+    private static GameObject MakeWindup(IEnumerable<Fx> arts, string prefab, float hold, float pauseAt = 0.17f, float resumeBefore = 0.08f, bool slow = false, bool face = false, string[] keys = null)
     {
         var path = $"{PrefabDir}/{prefab}.prefab";
         var root = new GameObject(Path.GetFileNameWithoutExtension(path));
+        if (keys != null && keys.Any(k => !string.IsNullOrEmpty(k))) root.AddComponent<PixelFxFamilyPick>().keys = keys;
         foreach (var e in arts)
         {
             if (!AddArt(root.transform, e, 1f)) { Object.DestroyImmediate(root); return null; }
@@ -444,6 +629,22 @@ public static class PixelFxSkillSetup
         pose.pauseAt = pauseAt;
         pose.resumeBefore = resumeBefore;
         pose.slow = slow;
+        var saved = PrefabUtility.SaveAsPrefabAsset(root, path);
+        Object.DestroyImmediate(root);
+        return saved;
+    }
+
+    // 물러나는 동안 시전자에게 붙어 잔상만 찍는 프리팹 (SO BackStepPrefab)
+    private static GameObject MakeBackStep(string prefab, Color tint)
+    {
+        var path = $"{PrefabDir}/{prefab}.prefab";
+        var root = new GameObject(Path.GetFileNameWithoutExtension(path));
+        var ghost = root.AddComponent<PixelFxAfterimage>();
+        ghost.count = 5;
+        ghost.delay = 0f;
+        ghost.interval = 0.04f;
+        ghost.fade = 0.3f;
+        ghost.tint = tint;
         var saved = PrefabUtility.SaveAsPrefabAsset(root, path);
         Object.DestroyImmediate(root);
         return saved;
@@ -530,10 +731,25 @@ public static class PixelFxSkillSetup
                 if (!root.TryGetComponent<PixelFxStrike>(out var strike)) strike = root.AddComponent<PixelFxStrike>();
                 strike.effects = s.Effects.Select(ToEntry).ToArray();
                 strike.hits = s.Effects.SelectMany(ReadHits).ToArray();
+                if (s.Freeze > 0f) // 시트에 타격 시점이 없으면 직접 (HitTime, Freeze, Push)
+                    strike.hits = strike.hits.Append(new PixelFxStrike.Hit { time = s.HitTime, flash = 0.06f, freeze = s.Freeze, push = s.Push }).ToArray();
+                strike.hits = strike.hits.Concat(s.MoreHits.Select(v => new PixelFxStrike.Hit { time = v.x, flash = 0.06f, freeze = v.y, push = v.z })).ToArray();
                 strike.flashMaterial = flash;
                 strike.reactAll = s.ReactAll;
                 strike.onHit = s.OnHit.Select(ToEntry).ToArray();
                 foreach (var e in strike.effects.Concat(strike.onHit)) e.family = s.Family;
+
+                // 가문별 그림: 기본 그림은 그 가문이면 빼고, 가문 그림은 그 가문일 때만
+                var keys = s.Families.Select(f => f.Key).ToArray();
+                if (keys.Length > 0)
+                {
+                    foreach (var e in strike.effects) e.skipFor = keys;
+                    strike.effects = strike.effects.Concat(s.Families.SelectMany(f => f.Effects.Select(ToEntry).Select(e =>
+                    {
+                        e.onlyFor = new[] { f.Key };
+                        return e;
+                    }))).ToArray();
+                }
             }
 
             if (s.Hold > 0f)
@@ -552,6 +768,10 @@ public static class PixelFxSkillSetup
                 status.duration = s.StatusTime;
                 status.scale = s.Status.Scale;
                 status.offset = new Vector2(s.Status.X, s.Status.Y);
+                status.variants = s.Families.Where(f => f.Status != null).Select(f => new PixelFxStatus.Variant
+                {
+                    family = f.Key, effect = ToEntry(f.Status).effect, scale = f.Status.Scale, offset = new Vector2(f.Status.X, f.Status.Y),
+                }).ToArray();
             }
 
             if (s.Shakes.Length > 0)
@@ -571,15 +791,42 @@ public static class PixelFxSkillSetup
             // 투사체 그림: 지난번에 붙인 것은 지우고 다시
             var oldArt = root.transform.Find(ArtName);
             if (oldArt) Object.DestroyImmediate(oldArt.gameObject);
-            if (s.Art != null) AddArt(root.transform, s.Art, Mathf.Abs(root.transform.localScale.x));
+            if (s.Art != null)
+            {
+                // SO가 생성할 때 SkillPrefabScale을 곱하므로 그것까지 상쇄 (수리검 0.4)
+                var so = AssetDatabase.LoadAssetAtPath<SkillSO>($"{SkillDir}/{s.Skill}.asset");
+                var soScale = so && so.SkillPrefabScale > 0f ? so.SkillPrefabScale : 1f;
+                AddArt(root.transform, s.Art, Mathf.Abs(root.transform.localScale.x) * soScale);
+            }
             if (s.NoRotate && root.TryGetComponent<BattleK.Scripts.AI.Attack.ProjectileBase>(out var fly))
             {
                 var so = new SerializedObject(fly);
                 so.FindProperty("_useRotation").boolValue = false;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
-            if (s.Afterimage) { if (!root.TryGetComponent<PixelFxAfterimage>(out _)) root.AddComponent<PixelFxAfterimage>(); }
+            if (s.Afterimage)
+            {
+                if (!root.TryGetComponent<PixelFxAfterimage>(out var ghost)) ghost = root.AddComponent<PixelFxAfterimage>();
+                ghost.count = s.GhostCount;
+                ghost.interval = s.GhostInterval;
+                ghost.fade = s.GhostFade;
+                ghost.tint = s.GhostTint;
+            }
             else if (root.TryGetComponent<PixelFxAfterimage>(out var oldGhost)) Object.DestroyImmediate(oldGhost);
+            if (s.TeleportBehind >= 0f && root.TryGetComponent<BattleK.Scripts.AI.Skill.Base.Logic.ExecuteLogic.TeleportToTargetProcessor>(out var tp))
+            {
+                var so = new SerializedObject(tp);
+                so.FindProperty("_behindDistance").floatValue = s.TeleportBehind;
+                so.FindProperty("_toFrontAfter").floatValue = s.TeleportFrontAfter;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            if (s.Repeat.Length > 0)
+            {
+                if (!root.TryGetComponent<PixelFxMotionRepeat>(out var rep)) rep = root.AddComponent<PixelFxMotionRepeat>();
+                rep.at = s.Repeat;
+                rep.from = s.RepeatFrom;
+            }
+            else if (root.TryGetComponent<PixelFxMotionRepeat>(out var oldRep)) Object.DestroyImmediate(oldRep);
 
             if (s.VolleyTornado != null)
             {
@@ -610,19 +857,25 @@ public static class PixelFxSkillSetup
             PrefabUtility.UnloadPrefabContents(root);
         }
 
-        if (s.Windup < 0f && s.AnimationIndex < 0 && s.ActiveTime < 0f && s.FrontDistance < 0f && s.WindupFx == null && !s.PoseOnly && s.DotVisual < 0 && !s.ClearWindup) return;
+        if (s.Windup < 0f && s.AnimationIndex < 0 && s.ActiveTime < 0f && s.FrontDistance < 0f && s.WindupFx == null && !s.PoseOnly && s.DotVisual < 0 && !s.ClearWindup && s.BackStepIfCloser < 0f) return;
         var skill = AssetDatabase.LoadAssetAtPath<SkillSO>($"{SkillDir}/{s.Skill}.asset");
         if (skill == null) return;
         if (s.Windup >= 0f) skill.WindupTime = s.Windup;
         if (s.WindupFx != null || s.PoseOnly)
         {
-            var arts = s.WindupMore.Prepend(s.WindupFx).Where(e => e != null);
-            var w = MakeWindup(arts, s.WindupPrefab, skill.WindupTime, s.PoseAt, s.PoseResume, s.PoseSlow, s.FaceWindup);
+            var arts = s.WindupMore.Prepend(s.WindupFx).Where(e => e != null).ToList();
+            var keys = arts.Select(_ => "").ToList();
+            foreach (var f in s.Families.Where(f => f.Windup != null))
+            {
+                arts.Add(f.Windup);
+                keys.Add(f.Key);
+            }
+            var w = MakeWindup(arts, s.WindupPrefab, skill.WindupTime, s.PoseAt, s.PoseResume, s.PoseSlow, s.FaceWindup, keys.ToArray());
             if (w)
             {
                 skill.WindupPrefab = w;
                 skill.WindupPrefabScale = 1f;
-                skill.FadeWindupPrefab = false; // 시트가 알아서 나타나고 사라짐
+                SetWindupFade(skill);
                 if (s.FaceWindup) skill.FlipWindupPrefabByOwnerFacing = true;
             }
         }
@@ -631,7 +884,39 @@ public static class PixelFxSkillSetup
         if (s.AnimationIndex >= 0) skill.AnimationIndex = s.AnimationIndex;
         if (s.ActiveTime >= 0f) skill.ActiveTime = s.ActiveTime;
         if (s.FrontDistance >= 0f) skill.OwnerFrontDistance = s.FrontDistance;
+        if (s.BackStepIfCloser >= 0f)
+        {
+            skill.BackStepIfCloserThan = s.BackStepIfCloser;
+            skill.BackStepDistance = s.BackStepDistance;
+            skill.BackStepPrefab = s.BackStepPrefab != null ? MakeBackStep(s.BackStepPrefab, s.BackStepTint) : null;
+        }
         EditorUtility.SetDirty(skill);
+    }
+
+    // 마법진은 시트가 알아서 나타나지만 반복 그림이라 끝에 확 사라지므로, 선딜 끝 0.3초 동안 흐려지게
+    private static void SetWindupFade(SkillSO skill)
+    {
+        skill.FadeWindupPrefab = true;
+        skill.WindupFadeInTime = 0f;
+        skill.WindupFadeOutTime = Mathf.Min(0.3f, skill.WindupTime * 0.3f);
+    }
+
+    // 이미 만든 선딜 그림 전부에 적용 (스킬 메뉴를 다시 돌리지 않아도 되게)
+    [MenuItem("Tools/pixelfx/마법진 서서히 사라지게 (전 직업)")]
+    public static void FadeAllWindups()
+    {
+        var count = 0;
+        foreach (var guid in AssetDatabase.FindAssets("t:SkillSO", new[] { SkillDir }))
+        {
+            var skill = AssetDatabase.LoadAssetAtPath<SkillSO>(AssetDatabase.GUIDToAssetPath(guid));
+            var w = skill ? skill.WindupPrefab : null;
+            if (!w || !w.GetComponent<PixelFxWindupPose>() || !w.GetComponentInChildren<SpriteRenderer>(true)) continue;
+            SetWindupFade(skill);
+            EditorUtility.SetDirty(skill);
+            count++;
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log($"pixelfx: 선딜 그림 {count}개 서서히 사라지게");
     }
 
     // DealDotDamageLogic의 체력바 색 (SerializeReference 안이라 SerializedObject로)
@@ -652,7 +937,8 @@ public static class PixelFxSkillSetup
         {
             effect = fx, fromOwner = e.FromOwner, offset = new Vector2(e.X, e.Y), scale = e.Scale, delay = e.Delay,
             lifetime = e.Lifetime, fade = e.Fade, speed = e.Speed, sortingOrder = SortingOrder, maxTilt = e.MaxTilt, skip = e.Skip, fly = e.Fly,
-            atTarget = e.AtTarget, allies = e.Allies, follow = e.Follow, notSelf = e.NotSelf,
+            atTarget = e.AtTarget, allies = e.Allies, follow = e.Follow, notSelf = e.NotSelf, flip = e.Flip, familyBig = e.BigRamp,
+            grow = e.Grow, growCenter = e.GrowCenter,
         };
     }
 

@@ -11,22 +11,29 @@ public class PixelFxFamilyColors : ScriptableObject
     {
         public string key;       // FamilyID.FamilyKey
         public Color[] ramp;     // 어두운 쪽부터 8단계 (기준색 순서대로 바뀜)
+        public Color[] big;      // 넓은 그림(검투사 궁극기)용 8단계. 비어 있으면 ramp
+
+        public Family Big(params string[] hex)
+        {
+            big = Ramp(hex);
+            return this;
+        }
     }
 
     public Shader shader;
     public Color[] from = Ramp("#0f1638", "#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#b8c9e8", "#e8f1ff", "#ffffff");
     public Family[] families =
     {
-        F("Astra", "#170524", "#2a0a40", "#5a1a7a", "#8e2ab8", "#c24ae6", "#e68aff", "#f8d0ff", "#ffffff"),
-        F("Caelus", "#0f1638", "#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#b8c9e8", "#e8f1ff", "#ffffff"),
-        F("Flora", "#29091a", "#4a1030", "#8a2257", "#c9437f", "#f07aa8", "#ffb3cf", "#ffe3ee", "#ffffff"),
-        F("Fulger", "#171703", "#2a2a05", "#6a6010", "#b8a812", "#f2e23a", "#fff27a", "#fffcc8", "#ffffff"),
-        F("Ignis", "#200503", "#3a0a05", "#7a1a0a", "#c93a12", "#f26a2a", "#ffa64d", "#ffe0a0", "#ffffff"),
-        F("Lumen", "#201709", "#3a2a10", "#6b4a10", "#b8862a", "#f2c94c", "#fff3b0", "#fffbe6", "#ffffff"),
-        F("Mare", "#031a20", "#05303a", "#0a5a6b", "#128a9a", "#2ac0c4", "#7ae8e0", "#d0fff8", "#ffffff"),
-        F("Mors", "#050e05", "#0a1a0a", "#1a3a1a", "#2e6a2a", "#4fa040", "#8ad870", "#d0ffc0", "#ffffff"),
-        F("Nox", "#050308", "#0a0510", "#1e1030", "#3a2058", "#5a3a88", "#8a70b8", "#c8bde0", "#ffffff"),
-        F("Terra", "#170e05", "#2a1a0a", "#5a3a14", "#8a5a22", "#b8863a", "#e0b870", "#f5e2c0", "#ffffff"),
+        F("Astra", "#0a0a2a", "#1a1a52", "#2e2e8a", "#4a4ac8", "#7a7af0", "#e8c870", "#fff2c0", "#ffffff").Big("#0a0a2a", "#1a1a52", "#2e2e8a", "#4a4ac8", "#7a7af0", "#c4beff", "#fff2c0", "#ffffff"), // 별: 남색, 밝은 곳은 금빛 별빛 (궁극기: 금빛은 가장 밝은 곳만)
+        F("Caelus", "#0f1638", "#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#b8c9e8", "#e8f1ff", "#ffffff"), // 하늘: 하늘색
+        F("Flora", "#081a08", "#12340e", "#1f5e18", "#3a9228", "#6cc83a", "#b8ec7a", "#eaffd0", "#ffffff"), // 숲: 잎사귀 초록
+        F("Fulger", "#120a24", "#2a1a50", "#4a3a8a", "#8a6ae8", "#f8f040", "#fffaa0", "#fffde0", "#ffffff").Big("#1a1408", "#3a2a10", "#a88a10", "#d8c020", "#f8f040", "#fffaa0", "#fffde0", "#ffffff"), // 천둥: 노란 번개, 가장자리 보라 (궁극기: 보라 없이 노랑)
+        F("Ignis", "#200503", "#3a0a05", "#7a1a0a", "#c93a12", "#f26a2a", "#ffa64d", "#ffe0a0", "#ffffff"), // 불: 주황 빨강
+        F("Lumen", "#14161c", "#2a2e38", "#5a6070", "#c8a860", "#f0dc90", "#fff8d8", "#fffbe8", "#ffffff"), // 빛과 철: 연한 백금, 어두운 곳은 강철 회색
+        F("Mare", "#031a20", "#05303a", "#0a5a6b", "#128a9a", "#2ac0c4", "#7ae8e0", "#d0fff8", "#ffffff"), // 바다: 청록
+        F("Mors", "#000000", "#060606", "#0e0e10", "#18181c", "#26262c", "#b8b4ac", "#e8e4dc", "#ffffff").Big("#000000", "#08080a", "#141416", "#26262c", "#3e3c44", "#b8b4ac", "#e8e4dc", "#ffffff"), // 죽음: 검정, 테두리는 뼈 같은 회백 (궁극기: 검정에서 회색, 회백으로)
+        F("Nox", "#050308", "#0a0510", "#1e1030", "#3a2058", "#5a3a88", "#8a70b8", "#c8bde0", "#ffffff"), // 어둠과 달: 어두운 보라
+        F("Terra", "#170e05", "#2a1a0a", "#5a3a14", "#8a5a22", "#b8863a", "#e0b870", "#f5e2c0", "#ffffff"), // 대지: 황토
     };
 
     private static PixelFxFamilyColors _data;
@@ -39,37 +46,51 @@ public class PixelFxFamilyColors : ScriptableObject
         Cache.Clear();
     }
 
-    // 시전자 가문 색으로 이펙트 그림을 칠함 (가문이 없거나 표에 없으면 그대로)
-    public static void Apply(GameObject fx, Component owner)
+    // 시전자 가문 색으로 이펙트 그림을 칠함 (가문이 없거나 표에 없으면 그대로). big이면 넓은 그림용 색
+    public static void Apply(GameObject fx, Component owner, bool big = false)
     {
-        if (!fx || !owner) return;
-        var id = owner.GetComponentInParent<FamilyID>();
-        if (!id) id = owner.GetComponentInChildren<FamilyID>();
-        if (!id || string.IsNullOrWhiteSpace(id.FamilyKey)) return;
+        if (!fx) return;
+        var key = KeyOf(owner);
+        if (key == null) return;
 
-        var mat = MaterialFor(id.FamilyKey.Trim());
+        var mat = MaterialFor(key, big);
         if (!mat) return;
         foreach (var sr in fx.GetComponentsInChildren<SpriteRenderer>()) sr.sharedMaterial = mat;
     }
 
-    private static Material MaterialFor(string key)
+    // 시전자 가문 키 (없으면 null)
+    public static string KeyOf(Component owner)
     {
-        if (Cache.TryGetValue(key, out var cached)) return cached;
+        if (!owner) return null;
+        var id = owner.GetComponentInParent<FamilyID>();
+        if (!id) id = owner.GetComponentInChildren<FamilyID>();
+        return id && !string.IsNullOrWhiteSpace(id.FamilyKey) ? id.FamilyKey.Trim() : null;
+    }
+
+    // 가문 키 목록에 있는지 (대소문자 무시)
+    public static bool Has(string[] keys, string key) =>
+        key != null && keys != null && System.Array.Exists(keys, k => string.Equals(k, key, System.StringComparison.OrdinalIgnoreCase));
+
+    private static Material MaterialFor(string key, bool big)
+    {
+        var cacheKey = big ? key + "#big" : key;
+        if (Cache.TryGetValue(cacheKey, out var cached)) return cached;
         if (!_data) _data = Resources.Load<PixelFxFamilyColors>("PixelFxFamilyColors");
 
         Material mat = null;
         var family = _data ? System.Array.Find(_data.families, f => string.Equals(f.key, key, System.StringComparison.OrdinalIgnoreCase)) : null;
-        if (family != null && _data.shader && family.ramp.Length == 8 && _data.from.Length == 8)
+        var ramp = family == null ? null : big && family.big != null && family.big.Length == 8 ? family.big : family.ramp;
+        if (ramp != null && _data.shader && ramp.Length == 8 && _data.from.Length == 8)
         {
-            mat = new Material(_data.shader) { name = $"PixelFxFamily_{key}" };
+            mat = new Material(_data.shader) { name = $"PixelFxFamily_{cacheKey}" };
             mat.SetVectorArray("_From", System.Array.ConvertAll(_data.from, c => (Vector4)c));
-            mat.SetVectorArray("_To", System.Array.ConvertAll(family.ramp, c => (Vector4)c));
+            mat.SetVectorArray("_To", System.Array.ConvertAll(ramp, c => (Vector4)c));
         }
-        Cache[key] = mat;
+        Cache[cacheKey] = mat;
         return mat;
     }
 
-    private static Family F(string key, params string[] hex) => new() { key = key, ramp = Ramp(hex) };
+    private static Family F(string key, params string[] hex) => new() { key = key, ramp = Ramp(hex), big = new Color[0] };
 
     private static Color[] Ramp(params string[] hex) =>
         System.Array.ConvertAll(hex, h => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.magenta);

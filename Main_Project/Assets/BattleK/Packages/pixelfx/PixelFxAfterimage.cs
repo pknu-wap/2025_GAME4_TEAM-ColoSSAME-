@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using System.Reflection;
+using BattleK.Scripts.AI;
 using BattleK.Scripts.AI.Skill.Base.Logic.LogicBase;
 using UnityEngine;
 
 // 스킬 프리팹에 붙임: 나온 뒤 delay초부터 interval초마다 시전자 모습을 그대로 복사해 색을 입힌 잔상을 남김 (fade초 동안 사라짐)
 // 투사체가 먼저 없어져도 끝까지 남도록 따로 만든 오브젝트가 찍음
+// 판정 프로세서가 없으면 붙어 있는 유닛이 시전자 (SkillSO BackStepPrefab)
 public class PixelFxAfterimage : MonoBehaviour
 {
     public int count = 4;
@@ -23,8 +25,10 @@ public class PixelFxAfterimage : MonoBehaviour
     {
         if (_started) return;
         _started = true;
-        var logic = GetComponent<LogicProcessor>();
-        if (!logic || OwnerField?.GetValue(logic) is not Component owner || !owner) return;
+        Component owner = null;
+        if (TryGetComponent<LogicProcessor>(out var logic)) owner = OwnerField?.GetValue(logic) as Component;
+        else owner = GetComponentInParent<StaticAICore>();
+        if (!owner) return;
         new GameObject("pixelfx-afterimage").AddComponent<Stamper>().Begin(this, owner.transform);
     }
 

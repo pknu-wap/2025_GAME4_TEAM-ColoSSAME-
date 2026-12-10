@@ -78,6 +78,12 @@ namespace BattleK.Scripts.AI.Skill.Base
         [Header("Animation Config")]
         public int AnimationIndex;
 
+        [Header("Close BackStep")]
+        [Min(0f)] public float BackStepIfCloserThan; // 0이면 안 씀. 대상이 이 거리보다 가까우면 선딜 동안 한 번 뒤로 물러난 뒤 시전
+        [Min(0f)] public float BackStepDistance = 1.2f;
+        [Min(0.01f)] public float BackStepDuration = 0.2f;
+        public GameObject BackStepPrefab; // 물러나는 동안 시전자에게 붙는 연출
+
         public void ExecuteSkill(StaticAICore owner, Transform target)
         {
             var activeTime = GetSkillActiveTime();
@@ -142,11 +148,49 @@ namespace BattleK.Scripts.AI.Skill.Base
         
         public IEnumerator ExecuteSkillRoutine(StaticAICore owner, Transform target)
         {
+            var stepEnd = StartBackStep(owner, target);
+
             if (WindupTime > 0f)
                 yield return PlayWindup(owner, target, WindupTime);
 
+            if (Time.time < stepEnd)
+                yield return new WaitForSeconds(stepEnd - Time.time);
+
             yield return SpawnSkillPrefabsRoutine(owner, target);
             yield return new WaitForSeconds(RecoveryTime);
+        }
+
+        // 대상이 가까우면 선딜과 같이 뒤로 물러남 (시전마다 한 번). 끝나는 시각을 돌려줌
+        private float StartBackStep(StaticAICore owner, Transform target)
+        {
+            if (BackStepIfCloserThan <= 0f || !owner || !target) return 0f;
+            Vector2 away = owner.transform.position - target.position;
+            if (away.magnitude >= BackStepIfCloserThan) return 0f;
+            if (away.sqrMagnitude < 0.0001f) away = owner.transform.localScale.x < 0f ? Vector2.left : Vector2.right;
+
+            if (BackStepPrefab)
+            {
+                var fx = Instantiate(BackStepPrefab, owner.transform.position, Quaternion.identity, owner.transform);
+                Destroy(fx, BackStepDuration + 1f);
+            }
+            owner.StartCoroutine(BackStepRoutine(owner, away.normalized * BackStepDistance));
+            return Time.time + BackStepDuration;
+        }
+
+        private IEnumerator BackStepRoutine(StaticAICore owner, Vector2 offset)
+        {
+            var from = owner.transform.position;
+            var to = from + (Vector3)offset;
+            for (var t = 0f; t < BackStepDuration && owner; t += Time.deltaTime)
+            {
+                var k = t / BackStepDuration;
+                owner.transform.position = Vector3.Lerp(from, to, 1f - (1f - k) * (1f - k));
+                if (owner.Rigidbody) owner.Rigidbody.velocity = Vector2.zero;
+                yield return null;
+            }
+            if (!owner) yield break;
+            owner.transform.position = to;
+            if (owner.Rigidbody) owner.Rigidbody.velocity = Vector2.zero;
         }
 
         private IEnumerator PlayWindup(StaticAICore owner, Transform target, float duration)

@@ -26,10 +26,23 @@ public class PixelFxStrike : MonoBehaviour
         public float skip;          // 이펙트 앞부분을 이만큼 건너뛰고 시작 (초)
         public float fly;           // 0보다 크면 시전자 쪽에서 상대 발밑 쪽으로 이만큼 걸려 날아감 (초)
         public bool family;         // 켜면 시전자 가문 색으로 칠함 (PixelFxFamilyColors)
+        public bool familyBig;      // 넓은 그림용 가문 색으로 (검투사 궁극기)
         public bool atTarget;       // 켜면 스킬 대상(아군 포함) 발밑 기준
         public bool allies;         // 켜면 시전자 편 전원 발밑에 하나씩
         public bool notSelf;        // allies일 때 시전자는 뺌
         public bool follow;         // 켜면 기준이 된 유닛을 따라다님
+        public bool flip;           // 켜면 좌우를 뒤집어 반대쪽에서 (offset x도 반대로)
+        public string[] onlyFor;    // 비어 있지 않으면 시전자 가문이 이 중 하나일 때만
+        public string[] skipFor;    // 시전자 가문이 이 중 하나면 안 띄움 (가문 그림이 따로 있을 때)
+        public float grow;          // 0보다 크면 이만큼 걸려 점에서 커짐 (블랙홀)
+        public float growCenter;    // 커지는 중심의 높이 (기준점 위, 다 컸을 때 월드)
+    }
+
+    // 시전자 가문에 맞는 그림인지
+    public static bool Allowed(Entry e, string family)
+    {
+        if (e.onlyFor != null && e.onlyFor.Length > 0 && !PixelFxFamilyColors.Has(e.onlyFor, family)) return false;
+        return !PixelFxFamilyColors.Has(e.skipFor, family);
     }
 
     // 맞는 반응 (PixelFxHitReact). time은 이펙트 시작부터, push는 월드 거리
@@ -97,9 +110,10 @@ public class PixelFxStrike : MonoBehaviour
         if (onHit == null || onHit.Length == 0) return;
         var wait = hits.Length > 0 ? Mathf.Max(0f, hits[0].time - age) : 0f;
         var dir = push.x < 0f ? -1f : 1f;
+        var family = PixelFxFamilyColors.KeyOf(owner);
         foreach (var e in onHit)
         {
-            if (!e.effect) continue;
+            if (!e.effect || !Allowed(e, family)) continue;
             var at = e.fromOwner ? owner.transform : r.Target.transform;
             if (wait + e.delay <= 0f) Spawn(e, at.position, dir, 0f, null, owner);
             else StartCoroutine(SpawnAt(e, at, wait + e.delay, dir, owner));
@@ -130,11 +144,14 @@ public class PixelFxStrike : MonoBehaviour
         // 스킬은 시전자 자리에서 생기므로 방향은 상대 기준
         var to = (Vector2)((victim ? victim.position : target) - self);
         var dir = to.x < 0f ? -1f : 1f;
+        // 상대가 없거나 같은 자리(자기 버프, 순간이동)면 시전자가 보는 쪽 (유닛은 x 스케일이 음수면 오른쪽을 봄)
+        if (Mathf.Abs(to.x) < 0.01f && owner) dir = owner.transform.localScale.x < 0f ? 1f : -1f;
         var aim = to.sqrMagnitude > 0.0001f ? Mathf.Atan2(to.y, Mathf.Abs(to.x)) * Mathf.Rad2Deg : 0f;
+        var family = PixelFxFamilyColors.KeyOf(owner);
 
         foreach (var e in effects)
         {
-            if (!e.effect) continue;
+            if (!e.effect || !Allowed(e, family)) continue;
             var limit = e.maxTilt >= 0f ? e.maxTilt : maxTilt;
             var tilt = Mathf.Clamp(aim, -limit, limit);
             var dest = victim ? victim.position : target;
@@ -198,12 +215,19 @@ public class PixelFxStrike : MonoBehaviour
 
     public static GameObject Spawn(Entry e, Vector3 origin, float dir, float tilt, Vector3? dest = null, Component owner = null)
     {
+        if (e.flip) dir = -dir;
         // 좌우 반전된 그림은 반대로 돌려야 같은 쪽으로 기울어짐
         var angle = tilt * dir;
         var pos = origin + Quaternion.Euler(0f, 0f, angle) * new Vector3(e.offset.x * dir, e.offset.y, 0f);
         var fx = PixelFxImpact.Spawn(e.effect, pos, e.scale, dir, e.sortingOrder, e.lifetime, e.fade, e.speed, angle);
         if (e.skip > 0f && fx.TryGetComponent<Animator>(out var anim)) anim.Update(e.skip / Mathf.Max(0.01f, e.speed));
-        if (e.family) PixelFxFamilyColors.Apply(fx, owner);
+        if (e.family) PixelFxFamilyColors.Apply(fx, owner, e.familyBig);
+        if (e.grow > 0f)
+        {
+            var grow = fx.AddComponent<Grow>();
+            grow.time = e.grow;
+            grow.center = new Vector3(0f, e.growCenter, 0f);
+        }
         if (e.fly > 0f && dest.HasValue)
         {
             var fly = fx.AddComponent<Fly>();
@@ -223,6 +247,36 @@ public class PixelFxStrike : MonoBehaviour
         private void LateUpdate()
         {
             if (target && target.gameObject.activeInHierarchy) transform.position = target.position + offset;
+        }
+    }
+
+    // 중심의 한 점에서 천천히 커짐 (빠르게 시작해서 느려짐)
+    public class Grow : MonoBehaviour
+    {
+        public float time = 1f;
+        public Vector3 center; // 기준점에서 중심까지 (다 컸을 때)
+        private Vector3 _scale, _pos;
+        private float _t;
+
+        private void Start()
+        {
+            _scale = transform.localScale;
+            _pos = transform.position;
+            Apply();
+        }
+
+        private void Update()
+        {
+            _t += Time.deltaTime;
+            Apply();
+        }
+
+        private void Apply()
+        {
+            var k = 1f - Mathf.Pow(1f - Mathf.Clamp01(_t / time), 2f);
+            var s = 0.08f + 0.92f * k;
+            transform.localScale = _scale * s;
+            transform.position = _pos + center * (1f - s); // 중심은 제자리
         }
     }
 

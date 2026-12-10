@@ -16,6 +16,19 @@ public class PixelFxStatus : MonoBehaviour
     public float fade = 0.3f;
     public int sortingOrder = 61;
 
+    // 시전자 가문별 다른 그림 (없으면 effect)
+    [System.Serializable]
+    public class Variant
+    {
+        public string family;
+        public GameObject effect;
+        public float scale = 0.7f;
+        public Vector2 offset;
+    }
+    public Variant[] variants;
+
+    private static readonly FieldInfo OwnerField =
+        typeof(LogicProcessor).GetField("_owner", BindingFlags.NonPublic | BindingFlags.Instance);
     private static readonly FieldInfo TargetField =
         typeof(LogicProcessor).GetField("_targetTransform", BindingFlags.NonPublic | BindingFlags.Instance);
     private static readonly Dictionary<Transform, Follow> Active = new();
@@ -29,20 +42,30 @@ public class PixelFxStatus : MonoBehaviour
     {
         if (_played) return;
         _played = true;
-        if (!effect || TargetField == null || !TryGetComponent<LogicProcessor>(out var logic)) return;
+        if (TargetField == null || !TryGetComponent<LogicProcessor>(out var logic)) return;
         var victim = TargetField.GetValue(logic) as Transform;
         if (!victim) return;
-        if (delay > 0f) StartCoroutine(AttachLater(victim));
-        else Attach(victim);
+
+        var owner = OwnerField != null ? OwnerField.GetValue(logic) as Component : null;
+        var family = PixelFxFamilyColors.KeyOf(owner);
+        var v = variants == null || family == null ? null
+            : System.Array.Find(variants, x => string.Equals(x.family, family, System.StringComparison.OrdinalIgnoreCase));
+        var fx = v != null ? v.effect : effect;
+        var size = v != null ? v.scale : scale;
+        var at = v != null ? v.offset : offset;
+        if (!fx) return;
+
+        if (delay > 0f) StartCoroutine(AttachLater(victim, fx, size, at));
+        else Attach(victim, fx, size, at);
     }
 
-    private IEnumerator AttachLater(Transform victim)
+    private IEnumerator AttachLater(Transform victim, GameObject fx, float size, Vector2 at)
     {
         yield return new WaitForSeconds(delay);
-        if (victim) Attach(victim);
+        if (victim) Attach(victim, fx, size, at);
     }
 
-    private void Attach(Transform victim)
+    private void Attach(Transform victim, GameObject effect, float scale, Vector2 offset)
     {
         if (Active.TryGetValue(victim, out var on) && on)
         {
