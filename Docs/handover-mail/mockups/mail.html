@@ -130,42 +130,20 @@ function draw(){
       T(full(i)?L1-34:L1,y+6,`${nm[mm[0]]} vs ${nm[mm[1]]}`,7.14,cur?'ink':'ink2','rm','background:#fcd5a9;padding-left:2px');
       if(full(i))T(L1,y+6,draft[i].stake+' G',7.14,confirmed?'win':'ink','rm');
       H+=`<div class="hit" data-i="${i}" style="left:${L0}px;top:${y}px;width:222px;height:13px"></div>`;});
-  } else if(LAY=='S'){ // S. 스크랩북 조각
-    [0,1,2,3].forEach(i=>{const mm=M[i],cur=i==mi,w=cur?56:50,x=L0+2+i*55-(cur?3:0),y=cur?110:114,r=[-3,2,-1.5,3][i];
-      N('COLLO:02_panels/tooltip',x,y,w,38,5,`transform:rotate(${cur?0:r}deg);box-shadow:0 ${cur?3:1}px 0 rgba(62,17,9,${cur?.4:.25})`+(cur?';outline:1.5px solid #592a16':''));
-      H+=`<div style="left:${x+w/2-9}px;top:${y-4}px;width:18px;height:7px;background:rgba(240,225,190,.75);border:1px solid rgba(160,130,90,.5);transform:rotate(${r*2}deg)"></div>`;
-      T(x+w/2,y+9,(EN_?'Match ':'경기 ')+(i+1),7.14,'ink','mm');
-      P(TEAM(mm[0]),x+8,y+15,10,14,'object-fit:contain');T(x+w/2,y+22,'vs',7.14,'ink2','mm');P(TEAM(mm[1]),x+w-18,y+15,10,14,'object-fit:contain');
-      if(full(i))T(x+w/2,y+33,draft[i].stake+' G',7.14,confirmed?'win':'ink','mm');
-      H+=`<div class="hit" data-i="${i}" style="left:${x}px;top:${y}px;width:${w}px;height:38px"></div>`;});
+  } else if(LAY=='S'){ // S. 스크랩북 조각 (2×2, 고른 경기 카드 삭제 후 왼쪽 페이지를 채움)
+    [0,1,2,3].forEach(i=>{const mm=M[i],cur=i==mi,w=cur?110:106,h=cur?70:66,x=L0+(i%2)*116-(cur?2:0),y=112+Math.floor(i/2)*80-(cur?2:0),r=[-2,1.5,-1,2][i];
+      N('COLLO:02_panels/tooltip',x,y,w,h,5,`transform:rotate(${cur?0:r}deg);box-shadow:0 ${cur?3:1}px 0 rgba(62,17,9,${cur?.4:.25})`+(cur?';outline:1.5px solid #592a16':''));
+      H+=`<div style="left:${x+w/2-11}px;top:${y-4}px;width:22px;height:8px;background:rgba(240,225,190,.75);border:1px solid rgba(160,130,90,.5);transform:rotate(${r*2}deg)"></div>`;
+      T(x+w/2,y+10,(EN_?'Match ':'경기 ')+(i+1),7.14,'ink','mm');
+      const c1=x+w*0.26,c2=x+w*0.74;
+      P(TEAM(mm[0]),c1-7.5,y+16,15,21,'object-fit:contain');P(TEAM(mm[1]),c2-7.5,y+16,15,21,'object-fit:contain');T(x+w/2,y+27,'vs',7.14,'ink2','mm');
+      T(c1,y+44,nm[mm[0]],7.14,'ink','mm');T(c2,y+44,nm[mm[1]],7.14,'ink','mm');
+      T(x+w/2,y+57,full(i)?draft[i].stake+' G':(EN_?'no bet':'베팅 안 함'),7.14,full(i)?(confirmed?'win':'ink'):'gray','mm');
+      H+=`<div class="hit" data-i="${i}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`;});
   }
-  CL=anim=='card'?'cardin':'';
-  const cy={A:154,B:177,P:162,T:166,S:160}[LAY];N('COLLO:02_panels/tooltip',L0,cy,222,LAY=='B'?128:130,6,'filter:brightness(1.07);outline:1px solid rgba(89,42,22,.55);box-shadow:0 4px 0 rgba(62,17,9,.35),0 -2px 0 rgba(89,42,22,.18)');
-  const DV=y=>BOX(L0+12,y,198,1,'#c49a68');
-  const RC={"승":"win","무":"ink","패":"lose"},EK={"승":"W","무":"D","패":"L"};
-  const streak=f=>{let k=0;while(k<f.length&&f[k]==f[0]&&f[0]!='무')k++;return k>=2?(EN_?`${k}${f[0]=='승'?'W':'L'} run`:`${k}연${f[0]}`):'';};
-  // 1. 가문 vs 가문 (순위)
-  P(TEAM(a),L0+10,cy+8,20,28,'object-fit:contain');T(L0+34,cy+16,nm[a],9,'ink','lm');T(L0+34,cy+30,EN_?'#'+m[8]:m[8]+'위',7.14,'ink2','lm');
-  P(TEAM(b),L1-30,cy+8,20,28,'object-fit:contain');T(L1-34,cy+16,nm[b],9,'ink','rm');T(L1-34,cy+30,EN_?'#'+m[9]:m[9]+'위',7.14,'ink2','rm');T(155,cy+22,'vs',8,'ink2','mm');
-  DV(cy+42);
-  // 2. 최근 5경기 + 연승/연패 (왼쪽이 최근)
-  T(L0+12,cy+49,EN_?'Last 5':'최근 5경기',7.6,'ink2');
-  [[a,m[5],cy+61],[b,m[6],cy+77]].forEach(([tm,f,y])=>{T(L0+12,y+6,nm[tm],7.14,'ink','lm');[...f].forEach((r,k)=>{const x=L0+60+k*26;N('02_panels/tag_result',x,y,24,15,4);T(x+12,y+7.5,EN_?EK[r]:r,7.14,RC[r],'mm');});});
-  DV(cy+93);
-  // 3. 최근 맞대결 (이번 리그)
-  // 3칸 일정 칩: [라운드, 결과(a/b/d) 또는 'now' 또는 '']
-  // 같은 두 가문은 9라운드 간격으로 3번 만남(라운드 n, n+9, n+18). 이번 라운드 = 14
-  const H2H=[[5,['b','a','a','d'][mi]],[14,'now'],[23,'']];
-  T(L0+12,cy+99,EN_?'Head-to-head (this league)':'최근 맞대결 (이번 리그)',7.6,'ink2');
-  H2H.forEach(([rd,res],k)=>{const x=L0+12+k*67,y=cy+109,w=62;
-    const now=res=='now',bg=now?'#fff3dc':res?'rgba(252,213,169,.6)':'transparent',bd=now?'#7a4a12':res?'#c49a68':'#c9a476';
-    BOX(x,y,w,15,bg,`border:1px ${res?'solid':'dashed'} ${bd};box-sizing:border-box;border-radius:3px`);
-    const lab=res=='a'?`${nm[a]} ${EN_?'W':'승'}`:res=='b'?`${nm[b]} ${EN_?'W':'승'}`:res=='d'?(EN_?'Draw':'무'):now?(EN_?'Today':'오늘'):'—';
-    const col=res=='a'||res=='b'?'win':res=='d'?'ink2':now?'ink':'gray';
-    T(x+4,y+7.5,(EN_?'R':'')+rd+(EN_?'':'R'),7.14,'ink2','lm');T(x+w-4,y+7.5,lab,7.14,col,'rm');});
   CL='';
   // 투기장 소식 (라운드 공통, 기존 ArenaNewsUI 그대로) — 버튼 위
-  const NB=LAY=='B'?[310,320,329,346,363]:LAY=='T'?[302,312,322,340,358]:[299,309,320,339,358];N('02_panels/header_ornament',L0,NB[1],222,7,[0,12,0,10]);T(L0+10,NB[0],EN_?'This Round · Arena News':'이번 라운드 투기장 소식',7.6,'ink2');
+  const NB=LAY=='S'?[276,286,300,324,348]:LAY=='B'?[310,320,329,346,363]:LAY=='T'?[302,312,322,340,358]:[299,309,320,339,358];N('02_panels/header_ornament',L0,NB[1],222,7,[0,12,0,10]);T(L0+10,NB[0],EN_?'This Round · Arena News':'이번 라운드 투기장 소식',7.6,'ink2');
   PC('07_icons_color/stat_agility',L0,NB[2],12,12);TW(L0+16,NB[2],206,`<span class="ink2" style="position:static">${EN_?'League':'리그'}</span> `+(EN_?LEAGUE_NEWS[1]:LEAGUE_NEWS[0]),7.14,'ink',1.1);
   PC('07_icons_color/fac_mail',L0,NB[3],12,12);TW(L0+16,NB[3],206,`<span class="ink2" style="position:static">${EN_?'Rumor':'소문'}</span> `+(EN_?ROUND_RUMOR[1]:ROUND_RUMOR[0]),7.14,'ink',1.1);
   PC('07_icons_color/menu_team',L0,NB[4],12,12);TW(L0+16,NB[4],206,`<span class="ink2" style="position:static">${EN_?'Crowd':'여론'}</span> `+(EN_?OPINION[1]:OPINION[0]),7.14,'ink',1.1);
