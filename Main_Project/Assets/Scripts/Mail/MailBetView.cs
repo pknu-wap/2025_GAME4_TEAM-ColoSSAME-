@@ -45,6 +45,9 @@ public class MailBetView : MonoBehaviour
     [SerializeField] private Scrap[] scraps = new Scrap[4];
     [SerializeField] private TMP_Text leftTitle;
     [SerializeField] private TMP_Text newsTitle;
+    [SerializeField] private TMP_Text[] newsLabels = new TMP_Text[3];   // 리그 / 소문 / 여론 (본문은 ArenaNewsUI)
+    [SerializeField] private RectTransform[] newsBodies = new RectTransform[3]; // 라벨 길이(한·영)에 맞춰 본문 시작 위치 조정
+    private float[] newsRight;
     [SerializeField] private TMP_Text leagueButtonLabel;
 
     [Header("오른쪽 · 안내 / 지난 라운드 결과")]
@@ -77,8 +80,8 @@ public class MailBetView : MonoBehaviour
     [SerializeField] private Button dialogCancel, dialogOk;
     [SerializeField] private TMP_Text dialogCancelLabel, dialogOkLabel;
 
-    static readonly Color Ink = Hex("#592A16"), Ink2 = Hex("#8A5A2B"), Gray = Hex("#A08A70"),
-                          Win = Hex("#3F7A1F"), Lose = Hex("#9B2D20"), Cream = Hex("#FFF3DC"), OddsInk = Hex("#7A4A12"),
+    static readonly Color Ink = Hex("#592A16"), Ink2 = Hex("#754B22"), Gray = Hex("#6E6052"),
+                          Win = Hex("#2E5E22"), Lose = Hex("#7E2020"), Cream = Hex("#FCD5A9"), OddsInk = Hex("#7A4A12"),
                           OddsSel = Hex("#FFD98A"), CellBg = new Color(0.988f, 0.835f, 0.663f, 0.55f), CellSel = Hex("#7A4A12");
     static readonly int[] Adds = { 10, 50, 100 };
 
@@ -89,6 +92,9 @@ public class MailBetView : MonoBehaviour
     private void Awake()
     {
         manager = new PredictionManager(roundLimit: roundLimit);
+        newsRight = new float[newsBodies.Length];
+        for (int i = 0; i < newsBodies.Length; i++)
+            if (newsBodies[i] != null) newsRight[i] = newsBodies[i].anchoredPosition.x + newsBodies[i].sizeDelta.x;
 
         for (int i = 0; i < scraps.Length; i++)
         {
@@ -148,6 +154,16 @@ public class MailBetView : MonoBehaviour
         Set(leftTitle, Loc.Get("mailbet_title_left"));
         Set(newsTitle, Loc.Get("mailbet_news_title"));
         Set(leagueButtonLabel, Loc.Get("mailbet_more_league"));
+        string[] newsKeys = { "mailbet_news_league", "mailbet_news_rumor", "mailbet_news_crowd" };
+        for (int i = 0; i < newsLabels.Length && i < newsKeys.Length; i++)
+        {
+            Set(newsLabels[i], Loc.Get(newsKeys[i]));
+            if (newsLabels[i] == null || i >= newsBodies.Length || newsBodies[i] == null) continue;
+            var lr = newsLabels[i].rectTransform;
+            float x = lr.anchoredPosition.x + newsLabels[i].preferredWidth + 6f;
+            newsBodies[i].anchoredPosition = new Vector2(x, newsBodies[i].anchoredPosition.y);
+            newsBodies[i].sizeDelta = new Vector2(newsRight[i] - x, newsBodies[i].sizeDelta.y);
+        }
         Set(rightTitle, Loc.Get("mailbet_title_right"));
         Set(slipTitle, Loc.Get("mailbet_slip"));
         Set(pickLabel, Loc.Get("mailbet_step_pick"));
@@ -200,6 +216,13 @@ public class MailBetView : MonoBehaviour
             Set(guide, Loc.Get("mailbet_last_round", bets, hits, payout), Win);
         else
             Set(guide, Loc.Get("mailbet_guide"), Ink2);
+        if (settle && guideBg != null && guide != null)   // 연두 바탕은 글자 길이에 맞춤
+        {
+            var r = guideBg.rectTransform;
+            float w = guide.preferredWidth + 24f, cx = guide.rectTransform.anchoredPosition.x;
+            r.sizeDelta = new Vector2(w, r.sizeDelta.y);
+            r.anchoredPosition = new Vector2(cx + w * (r.pivot.x - 0.5f), r.anchoredPosition.y);
+        }
     }
 
     private void DrawSlip(League league, bool locked)
@@ -233,7 +256,7 @@ public class MailBetView : MonoBehaviour
             if (g != null) g.alpha = (locked && !on) || !can ? 0.5f : 1f;
             Set(c.label, i == 1 ? Loc.Get("mailbet_draw") : Loc.Get("mailbet_win", TeamName(league, pick)), on ? Cream : Ink);
             float odds = on && p.oddsX100 > 0 ? p.oddsX100 / 100f : manager.BetOdds(p, pick);
-            Set(c.odds, "×" + odds.ToString("0.00"), on ? OddsSel : OddsInk);
+            Set(c.odds, "x" + odds.ToString("0.00"), on ? OddsSel : OddsInk);
         }
 
         int room = manager.MaxStakeFor(league, p, Gold);
