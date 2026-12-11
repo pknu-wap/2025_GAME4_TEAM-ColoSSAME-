@@ -257,7 +257,7 @@ public class Carousel : MonoBehaviour
         string family = Loc.TeamName(team);
         int houseIndex = System.Array.FindIndex(houseColors, house => house.familyId == team.fid);
         int crestSlot = houseIndex >= 0 ? houseColors[houseIndex].crestSlot : -1;
-        confirmPopup.Show(family, crestSlot, ConfirmTeamSelect);
+        confirmPopup.Show(family, crestSlot, team.fid, ConfirmTeamSelect);
     }
 
     private void ConfirmTeamSelect()
