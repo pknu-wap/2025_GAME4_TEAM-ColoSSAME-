@@ -164,7 +164,8 @@ public class PredictionManager
         Save(league);
     }
 
-    // 정산 (확정하지 않은 전표는 돈을 걸지 않았으므로 보상 없이 닫음)
+    // 정산: 확정한 베팅만 금액 × 배당 지급 (확정 안 한 전표는 돈을 걸지 않았으므로 보상 없이 닫음)
+    // LeagueManager.ProcessRoundResult 끝에서 호출되고, 소식통을 열 때도 한 번 더 확인함
     public string Resolve(League league)
     {
         string msg = null;
@@ -178,7 +179,7 @@ public class PredictionManager
 
             p.resolved = true;
             changed = true;
-            if (p.stake > 0 && !p.confirmed) continue;
+            if (!p.confirmed) continue;            // 확정한 베팅만 정산 (결과만 고르고 확정 안 한 전표는 보상 없음)
 
             if (IsHit(league, p))
             {
@@ -206,7 +207,7 @@ public class PredictionManager
         foreach (var p in league.predictions)
         {
             if (p.round != round || !p.resolved || p.pickedTeamId == 0) continue;
-            if (p.stake > 0 && !p.confirmed) continue;
+            if (!p.confirmed) continue;            // 확정한 베팅만 정산 (결과만 고르고 확정 안 한 전표는 보상 없음)
             bets++;
             if (IsHit(league, p)) { hits++; payout += RewardStored(p); }
         }
