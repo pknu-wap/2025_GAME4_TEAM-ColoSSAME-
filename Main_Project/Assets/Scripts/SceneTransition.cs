@@ -54,12 +54,15 @@ public class SceneTransition : MonoBehaviour
         loadingScreen.Begin(overCurrentScene: true);
         fade.blocksRaycasts = true;
         fade.alpha = 1f;
+        var sound = SoundManager.Instance;
+        sound?.BeginSceneFade();
         double earliestActivation = Time.realtimeSinceStartupAsDouble + minimumWait;
 
         while (true)
         {
             loadingScreen.SetProgress(operation.progress / 0.9f);
-            if (operation.progress >= 0.9f && Time.realtimeSinceStartupAsDouble >= earliestActivation && loadingScreen.IsCaughtUp)
+            if (operation.progress >= 0.9f && Time.realtimeSinceStartupAsDouble >= earliestActivation &&
+                loadingScreen.IsCaughtUp && (sound == null || !sound.IsFading))
                 break;
             yield return null;
         }
@@ -79,8 +82,11 @@ public class SceneTransition : MonoBehaviour
         var progressScreen = showProgress ? loadingScreen : null;
         if (progressScreen != null) progressScreen.Begin();
         else if (loadingScreen != null) loadingScreen.ShowBackdropOnly();
+        var sound = SoundManager.Instance;
+        sound?.BeginSceneFade();
         yield return Fade(0f, 1f);                        // 검게
 
+        while (sound != null && sound.IsFading) yield return null;
         var op = SceneManager.LoadSceneAsync(sceneName);  // 비동기 로드
         while (!op.isDone)
         {
