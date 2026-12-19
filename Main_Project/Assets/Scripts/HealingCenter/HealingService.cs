@@ -21,6 +21,10 @@ namespace Colosseum.HealingCenter
         public bool HasEnoughGold(Unit unit) =>
             UserManager.Instance.user.money >= GetHealingCost(unit);
 
+        /// <summary>치료비에서 모자란 골드 (넉넉하면 0)</summary>
+        public int GetGoldShortfall(Unit unit) =>
+            System.Math.Max(0, GetHealingCost(unit) - UserManager.Instance.user.money);
+
         public HealingResult TryHeal(Unit unit)
         {
             if (!IsInjured(unit))
