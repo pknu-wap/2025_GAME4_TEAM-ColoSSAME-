@@ -19,7 +19,7 @@ namespace Colosseum.Character
 
         [Header("Optional - 치유소 명부 줄 (비워두면 표시하지 않음)")]
         [SerializeField] private TMP_Text nameText;
-        [Tooltip("★ · Lv.n")]
+        [Tooltip("★ Lv.n")]
         [SerializeField] private TMP_Text tierLevelText;
         [SerializeField] private Image statusTagImage;
         [Tooltip("Healthy, Injury, FatalInjury 순서")]
@@ -46,7 +46,7 @@ namespace Colosseum.Character
 
             if (statusText != null) statusText.SetText(InjuryStatusLocalization.GetDisplayName(unit.currentInjury));
             if (nameText != null) nameText.SetText(Loc.UnitName(data.Unit_ID, data.Unit_Name));
-            if (tierLevelText != null) tierLevelText.SetText($"{CharacterBookFormat.Stars(unit.Tier)} · Lv.{unit.Level}");
+            if (tierLevelText != null) tierLevelText.SetText($"{CharacterBookFormat.Stars(unit.Tier)} Lv.{unit.Level}");
             CharacterBookFormat.ApplyStatusTag(statusTagImage, statusTagSprites, unit.currentInjury);
 
             gameObject.SetActive(true);
