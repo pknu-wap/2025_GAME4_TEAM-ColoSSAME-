@@ -17,6 +17,16 @@ namespace Colosseum.Character
         [SerializeField] private Button selectButton;
         [SerializeField] private GameObject selectedHighlight;
 
+        [Header("Optional - 치유소 명부 줄 (비워두면 표시하지 않음)")]
+        [SerializeField] private TMP_Text nameText;
+        [Tooltip("★ · Lv.n")]
+        [SerializeField] private TMP_Text tierLevelText;
+        [SerializeField] private Image statusTagImage;
+        [Tooltip("Healthy, Injury, FatalInjury 순서")]
+        [SerializeField] private Sprite[] statusTagSprites;
+        [Tooltip("슬롯이 비었을 때 보일 칸 (슬롯 바깥 형제 오브젝트)")]
+        [SerializeField] private GameObject emptyView;
+
         private Unit _unit;
         private Action<Unit> _onSelected;
         private int _portraitRequestVersion;
@@ -35,8 +45,12 @@ namespace Colosseum.Character
             _onSelected = onSelected;
 
             if (statusText != null) statusText.SetText(InjuryStatusLocalization.GetDisplayName(unit.currentInjury));
+            if (nameText != null) nameText.SetText(Loc.UnitName(data.Unit_ID, data.Unit_Name));
+            if (tierLevelText != null) tierLevelText.SetText($"{CharacterBookFormat.Stars(unit.Tier)} · Lv.{unit.Level}");
+            CharacterBookFormat.ApplyStatusTag(statusTagImage, statusTagSprites, unit.currentInjury);
 
             gameObject.SetActive(true);
+            if (emptyView != null) emptyView.SetActive(false);
 
             LoadPortrait(data, portraitLoader, coroutineHost);
         }
@@ -46,6 +60,7 @@ namespace Colosseum.Character
             _unit = null;
             _portraitRequestVersion++;
             gameObject.SetActive(false);
+            if (emptyView != null) emptyView.SetActive(true);
         }
 
         public void SetSelected(bool isSelected)
@@ -59,7 +74,7 @@ namespace Colosseum.Character
         private void LoadPortrait(CharacterData data, AddressableAssetLoader<Sprite> portraitLoader, MonoBehaviour coroutineHost)
         {
             int requestVersion = ++_portraitRequestVersion;
-            portraitImage.sprite = null;
+            SetPortrait(null);
 
             MonoBehaviour host = coroutineHost != null ? coroutineHost : this;
             host.StartCoroutine(CharacterInfoProvider.LoadPortraitAsync(
@@ -67,11 +82,11 @@ namespace Colosseum.Character
                 data,
                 sprite =>
                 {
-                    if (requestVersion == _portraitRequestVersion) portraitImage.sprite = sprite;
+                    if (requestVersion == _portraitRequestVersion) SetPortrait(sprite);
                 },
                 () =>
                 {
-                    if (requestVersion == _portraitRequestVersion) portraitImage.sprite = null;
+                    if (requestVersion == _portraitRequestVersion) SetPortrait(null);
                     Debug.LogWarning($"[CharacterItem] 포트레이트 로드 실패: {data?.Unit_ID}");
                 }
             ));
@@ -83,6 +98,14 @@ namespace Colosseum.Character
             {
                 _onSelected?.Invoke(_unit);
             }
+        }
+
+        // 초상화가 없을 때(불러오는 중·실패) 흰 칸 대신 비워 둔다.
+        private void SetPortrait(Sprite sprite)
+        {
+            if (portraitImage == null) return;
+            portraitImage.sprite = sprite;
+            portraitImage.enabled = sprite != null;
         }
     }
 }
