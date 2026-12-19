@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 3282742035265122146}
   - component: {fileID: 5151401708803899835}
   - component: {fileID: 1055569363506092445}
+  - component: {fileID: 3368715660594240953}
+  - component: {fileID: 2608150965529016852}
   m_Layer: 0
   m_Name: Magician_Tier2_ImBoom
   m_TagString: Untagged
@@ -128,8 +130,16 @@ MonoBehaviour:
     skipFor:
     - Astra
     - Nox
+    - Fulger
+    - Flora
+    - Mare
+    - Terra
     grow: 0
+    shrink: 0
     growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
   - effect: {fileID: 9127508608201682415, guid: 79e1f9405872c7841b74ccff2246ad6c, type: 3}
     fromOwner: 0
     offset: {x: 0, y: -0.25}
@@ -153,7 +163,11 @@ MonoBehaviour:
     - Astra
     skipFor: []
     grow: 0
+    shrink: 0
     growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
   - effect: {fileID: 6164591372146471604, guid: c42ecfb0f9fe7ab4a807a52450311fbb, type: 3}
     fromOwner: 0
     offset: {x: 0, y: -0.25}
@@ -177,12 +191,376 @@ MonoBehaviour:
     - Nox
     skipFor: []
     grow: 0
+    shrink: 0
     growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 4292844713176692769, guid: eac0e9fcbcdc42b46ab3858ef7e26f98, type: 3}
+    fromOwner: 0
+    offset: {x: -0.3609375, y: -0.4353125}
+    scale: 0.77
+    delay: 0
+    lifetime: 2.4
+    fade: 0.4
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Fulger
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 8403162596318272508, guid: 89034b819342a534e94d43d004ec7288, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.25}
+    scale: 0.80499995
+    delay: 0
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 1
+    flip: 0
+    onlyFor:
+    - Flora
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 6351274100094072698, guid: a4dd456011ec55d438e05b88b60279cd, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.3921875}
+    scale: 0.525
+    delay: 0.62
+    lifetime: 0.9
+    fade: 0.3
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Flora
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 6351274100094072698, guid: a4dd456011ec55d438e05b88b60279cd, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.534375}
+    scale: 0.7
+    delay: 1.75
+    lifetime: 0.9
+    fade: 0.3
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Flora
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 5340713765544320644, guid: 4bd684cd498551145be4e55111547628, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.25}
+    scale: 0.66499996
+    delay: 1.75
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Flora
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 1752553517378103601, guid: 92abd4d5c86ed8149adfc1f4118cd1c2, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.25}
+    scale: 0.7
+    delay: 0
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Mare
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 2998090338975139371, guid: 3bc50146547697a43b461ba0c7f91c86, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.53218746}
+    scale: 0.80499995
+    delay: 1.15
+    lifetime: 0.9
+    fade: 0.3
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Mare
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 2998090338975139371, guid: 3bc50146547697a43b461ba0c7f91c86, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.08812501}
+    scale: 0.42000002
+    delay: 1.55
+    lifetime: 0.9
+    fade: 0.3
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Mare
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 2998090338975139371, guid: 3bc50146547697a43b461ba0c7f91c86, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: 0.086874984}
+    scale: 0.42000002
+    delay: 1.95
+    lifetime: 0.9
+    fade: 0.3
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Mare
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+  - effect: {fileID: 8085200991458023563, guid: 60de08957226d144687e9fda712ece2a, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.25}
+    scale: 1.05
+    delay: 0
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Terra
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
   onHit: []
-  hits: []
+  hits:
+  - time: 0.62
+    flash: 0.06
+    freeze: 0.05
+    push: 0.015
+    onlyFor:
+    - Flora
+  - time: 1.75
+    flash: 0.06
+    freeze: 0.12
+    push: 0.035
+    onlyFor:
+    - Flora
+  - time: 1.15
+    flash: 0.06
+    freeze: 0.12
+    push: 0.035
+    onlyFor:
+    - Mare
+  - time: 1.55
+    flash: 0.06
+    freeze: 0.04
+    push: 0.01
+    onlyFor:
+    - Mare
+  - time: 1.95
+    flash: 0.06
+    freeze: 0.04
+    push: 0.01
+    onlyFor:
+    - Mare
+  - time: 0.16
+    flash: 0.06
+    freeze: 0.12
+    push: 0.04
+    onlyFor:
+    - Terra
   flashMaterial: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
   maxTilt: 45
   reactAll: 0
+--- !u!114 &3368715660594240953
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4275725633186373945}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75a16bb27bf98e946989442bc563f740, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  delays:
+  - family: Flora
+    time: 1.75
+  - family: Mare
+    time: 1.15
+  - family: Terra
+    time: 0.16
+--- !u!114 &2608150965529016852
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4275725633186373945}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fec963109fb6d924ca0da18b26e6f01f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  shakes:
+  - time: 1.15
+    strength: 0.06
+    duration: 0.3
+    onlyFor:
+    - Mare
+    skipFor: []
+  - time: 0.16
+    strength: 0.1
+    duration: 0.32
+    onlyFor:
+    - Terra
+    skipFor: []
 --- !u!1001 &7448113110818589204
 PrefabInstance:
   m_ObjectHideFlags: 0

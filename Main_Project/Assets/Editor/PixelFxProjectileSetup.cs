@@ -93,6 +93,11 @@ public static class PixelFxProjectileSetup
                 Key = "Mare", Fx = "mar-drop", FxScale = 0.8f, Impact = "mar-hit", ImpactScale = PixelArt * 0.45f, ImpactHeight = -0.2f, ImpactLifetime = 0.9f, ImpactFade = 0.3f,
                 Extra = "mar-splash", ExtraScale = PixelArt * 0.45f, ExtraHeight = -0.12f,
             },
+            // 테라: 회전하는 각진 암석 탄, 맞으면 황금 균열 섬광과 바위 조각 파편 (시트 점이 1.5배라 그만큼 키움)
+            new FamilyShot
+            {
+                Key = "Terra", Fx = "ter-shot", FxScale = 0.95f * 1.5f, Impact = "ter-hit", ImpactScale = PixelArt * 0.55f * 1.5f, ImpactHeight = -0.2f, ImpactLifetime = 0.9f, ImpactFade = 0.3f,
+            },
         },
     };
 

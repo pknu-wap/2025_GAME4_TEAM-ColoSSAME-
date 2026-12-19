@@ -469,6 +469,75 @@ public static class PixelFxSkillSetup
         },
     };
 
+    // 테라 (대지·바위): 석화 파쇄와 돌조각 저주, 땅 강타, 바위 던지기, 지진과 바위 가시, 전·후경 분리 대지 분쇄 첨탑
+    private const float Coarse = 1.5f; // 테라 시트는 굵은 점(1.5배)으로 뽑아서 그만큼 키움 (마법진만 1배)
+    private static Fx TerSigil(float s) => new() { Name = "ter-sigil", Scale = PixelArt * s };
+    private static Fx Ter(string name, float delay = 0f, float x = 0f, float y = 0f, float k = 1f, float life = 0f, float fade = 0f, bool follow = false, bool behind = false)
+    {
+        var fx = Flo(name, delay, x, y, k, life, fade, follow: follow, behind: behind);
+        fx.Name = "ter-" + name;
+        fx.Scale *= Coarse;
+        return fx;
+    }
+    private static Fx TerHit(float delay, float k, float y = 0f, float x = 0f) => Ter("hit", delay, x, y + 13f - 26f * k, k, 0.9f, 0.3f);
+
+    private const float TerFly = 0.45f, PetrifyBreak = TerFly + 0.80f;
+    private const float SlamHit = 0.16f, BoulderHit = 0.44f, SpikeHit = 0.34f, SpikeSplit = 1.18f;
+    private const float SpireCage = 0.20f, SpireRise = 0.33f, SpireBurst = 1.5f;
+
+    private static FamilyFx Terra(int skill) => skill switch
+    {
+        // 석화 파쇄: 암석 탄이 날아가 적을 돌 껍질로 굳힌 뒤 금이 가며 산산조각 나고, 지속 피해 동안 돌조각과 모래가 맴돌며 깎음
+        0 => new FamilyFx
+        {
+            Key = "Terra", Windup = TerSigil(0.9f), DamageAt = PetrifyBreak,
+            Effects = new[]
+            {
+                new Fx { Name = "ter-shot", X = 0.24f, Y = -0.04f, Scale = PixelArt * 0.9f * Coarse, Fly = TerFly, Arc = 20f * Px, SpanHeight = Feet + 13f * Px, Lifetime = TerFly + 0.02f },
+                TerHit(TerFly, 0.6f), Ter("petrify", TerFly, follow: true),
+            },
+            Status = new Fx { Name = "ter-curse", Scale = PixelArt * Coarse }, StatusDelay = PetrifyBreak + 0.05f,
+            Hits = new[] { new Vector3(TerFly, 0.04f, 0.015f), new Vector3(PetrifyBreak, 0.11f, 0.035f) },
+            Shakes = new[] { new Vector3(PetrifyBreak, 0.06f, 0.25f) },
+        },
+        // 땅 강타: 발밑에 황금 마력이 응축됐다가 바닥을 강타해 양옆 초승달 충격파와 바위 덩어리들이 솟구침
+        1 => new FamilyFx
+        {
+            Key = "Terra", Windup = TerSigil(0.9f), DamageAt = SlamHit,
+            Effects = new[] { Ter("slam") },
+            Hits = new[] { new Vector3(SlamHit, 0.12f, 0.04f) },
+            Shakes = new[] { new Vector3(SlamHit, 0.10f, 0.32f) },
+        },
+        // 바위 던지기: 시전자 쪽에서 거대한 회전 바위가 날아와 상대 발밑에 정면 충돌해 암석 파편으로 폭발
+        2 => new FamilyFx
+        {
+            Key = "Terra", Windup = TerSigil(1.1f), DamageAt = BoulderHit,
+            Effects = new[] { Ter("boulder") },
+            Hits = new[] { new Vector3(BoulderHit, 0.13f, 0.045f) },
+            Shakes = new[] { new Vector3(BoulderHit, 0.12f, 0.35f) },
+        },
+        // 지진과 바위 가시: 시전자 쪽에서 바위들이 물결처럼 솟으며 달려와 상대 발밑에서 3연장 바위 가시가 솟구쳐 꿰뚫음
+        3 => new FamilyFx
+        {
+            Key = "Terra", Windup = TerSigil(1.1f), DamageAt = SpikeHit,
+            Effects = new[] { Ter("quake", behind: true), Ter("spike") },
+            Hits = new[] { new Vector3(SpikeHit, 0.12f, 0.045f), new Vector3(SpikeSplit, 0.04f, 0.015f) },
+            Shakes = new[] { new Vector3(SpikeHit, 0.09f, 0.3f) },
+        },
+        // 대지 분쇄 첨탑 (궁극기): 전·후경 바위 송곳니가 상대를 한가운데 가두고, 뒤에서 테라 문장 거대 첨탑이 솟아 진동하다 대폭발
+        _ => new FamilyFx
+        {
+            Key = "Terra", Windup = TerSigil(1.1f), DamageAt = SpireBurst,
+            Effects = new[] { Ter("ult-back", behind: true), Ter("ult-front") },
+            Hits = new[]
+            {
+                new Vector3(SpireCage, 0.03f, 0.01f), new Vector3(SpireRise, 0.07f, 0.025f),
+                new Vector3(SpireBurst, 0.16f, 0.06f),
+            },
+            Shakes = new[] { new Vector3(SpireRise, 0.10f, 0.28f), new Vector3(SpireBurst, 0.24f, 0.52f) },
+        },
+    };
+
     // 마법사: 불 속성. 시트는 캐릭터와 같은 픽셀 크기로 뽑아 0.7
     private static readonly SkillFx[] MageSkills =
     {
@@ -535,7 +604,7 @@ public static class PixelFxSkillSetup
     [MenuItem("Tools/pixelfx/스킬 이펙트 교체 (마법사)")]
     public static void ApplyMage()
     {
-        for (var i = 0; i < MageSkills.Length; i++) MageSkills[i].Families = new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i) }; // 아스트라, 녹스, 풀게르, 플로라, 마레만 가문 그림
+        for (var i = 0; i < MageSkills.Length; i++) MageSkills[i].Families = new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i) };
         Import(MageSkills);
         foreach (var s in MageSkills) Set(s);
         AssetDatabase.SaveAssets();
