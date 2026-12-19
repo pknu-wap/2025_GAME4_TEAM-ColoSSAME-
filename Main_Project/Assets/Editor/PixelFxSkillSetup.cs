@@ -13,6 +13,7 @@ public static class PixelFxSkillSetup
     private const string FxDir = "Assets/BattleK/Packages/pixelfx";
     private static readonly bool FamilyColors = true; // 검투사 이펙트 가문별 색 (PixelFxFamilyColors)
     private const int SortingOrder = 60;
+    private const int BehindOrder = 3; // 유닛(SortingGroup 5) 바로 뒤
 
     // pixelfx 기준점은 캐릭터 발밑, 유닛 루트 기준 발밑은 Y -0.25
     // 크기 0.42면 pixelfx 캐릭터(38px)가 우리 캐릭터 키(약 0.5)와 비슷
@@ -38,6 +39,11 @@ public static class PixelFxSkillSetup
         public bool Flip; // 좌우를 뒤집어 반대쪽에서
         public bool BigRamp; // 가문 색을 넓은 그림용으로 (PixelFxFamilyColors.big)
         public float Grow, GrowCenter; // 이만큼 걸려 점에서 커짐, 중심 높이 (PixelFxStrike.Grow)
+        public Vector2 Span; public float SpanHeight; // 기준점에서 Span(시트 px) 떨어진 끝점이 상대 SpanHeight 높이에 닿게 늘임
+        public float Arc; // Fly와 같이 쓰면 이만큼 위로 포물선을 그려 상대 SpanHeight 높이에 떨어짐
+        public bool Behind; // 캐릭터 뒤에 그림
+        public int Order; // 0보다 크면 이 순서에 그림 (뒤에 여러 겹 깔 때: 유닛은 5)
+        public float Shrink; // Lifetime이 끝나기 전 이만큼 동안 한 점으로 빨려듦
     }
 
     // 시전자 가문이 Key면 기본 그림 대신 이 그림 (선딜, 이펙트, 지속 피해)
@@ -47,6 +53,10 @@ public static class PixelFxSkillSetup
         public Fx Windup;
         public Fx[] Effects = { };
         public Fx Status;
+        public Vector3[] Hits = { }; // 이 가문일 때만 맞는 반응 (시점, 멈춤, 밀림)
+        public Vector3[] Shakes = { }; // 있으면 기본 화면 흔들림 대신 (시점, 세기, 길이)
+        public float StatusDelay = -1f; // 0 이상이면 이 가문의 지속 피해 그림만 이만큼 늦게
+        public float DamageAt; // 0보다 크면 데미지도 이만큼 늦게, 그림이 닿는 순간에 (PixelFxHitDelay)
     }
 
     private class SkillFx
@@ -184,6 +194,10 @@ public static class PixelFxSkillSetup
     private const float Mid = 0.1f;
     private static Fx AstSigil(float s) => new() { Name = "ast-sigil", Scale = PixelArt * s };
     private static Fx NoxSigil(float s) => new() { Name = "nox-sigil", Scale = PixelArt * s };
+    private static Fx FulSigil(float s) => new() { Name = "ful-sigil", Scale = PixelArt * s };
+    // 상대 발밑에서 x만큼 옆에 떨어지는 작은 낙뢰
+    private static Fx Bolt(float x, float scale, float delay) =>
+        new() { Name = "ful-pillar", FromOwner = false, X = x, Scale = PixelArt * scale, Lifetime = 1.3f, Fade = 0.3f, Skip = 0.45f, Delay = delay };
     private static Fx AtFeet(string name, float scale = 1f, float life = 2f, float fade = 0.3f, float skip = 0f, float delay = 0f) =>
         new() { Name = name, FromOwner = false, Scale = PixelArt * scale, Lifetime = life, Fade = fade, Skip = skip, Delay = delay };
 
@@ -194,7 +208,8 @@ public static class PixelFxSkillSetup
         {
             Key = "Astra", Windup = AstSigil(0.9f),
             Effects = new[] { new Fx { Name = "ast-bolts", Scale = PixelArt * 0.8f, X = 0.24f, Y = -0.04f, Lifetime = 1.8f, Fade = 0.3f, MaxTilt = 90f } },
-            Status = new Fx { Name = "ast-curse", Scale = PixelArt, Delay = 0.55f },
+            // 원본 저주 그림은 기준점보다 12.5px 왼쪽에 그려져 있어 몸 가운데로 옮김 (상태 이펙트는 좌우로 안 뒤집힘)
+            Status = new Fx { Name = "ast-curse", Scale = PixelArt, X = 12.5f * PixelArt / 32f, Delay = 0.55f },
         },
         1 => new FamilyFx { Key = "Astra", Windup = AstSigil(0.9f), Effects = new[] { AtFeet("ast-clock", life: 1.8f, fade: 0.4f) } },
         2 => new FamilyFx { Key = "Astra", Windup = AstSigil(1.1f), Effects = new[] { AtFeet("ast-ult", 0.9f, 1.8f, skip: 0.3f) } },
@@ -233,6 +248,224 @@ public static class PixelFxSkillSetup
                 new Fx { Name = "nox-implode", FromOwner = false, Scale = PixelArt * 1.2f, Y = 0.6f, Lifetime = 1.1f, Fade = 0.05f },
                 new Fx { Name = "nox-ult", FromOwner = false, Scale = PixelArt * 1.5f, Y = 0.6f - 56f * PixelArt * 1.5f / 32f, Delay = 0.95f, Lifetime = 2.7f, Fade = 0.5f, Grow = 1.5f, GrowCenter = 56f * PixelArt * 1.5f / 32f },
             },
+        },
+    };
+
+    // 풀게르 (번개): 감전 일격, 방전 폭발, 구전, 낙뢰, 낙뢰 난사. 원본의 연기와 먼지, 낙뢰 전 어두워짐은 뺀 시트
+    private static FamilyFx Fulger(int skill) => skill switch
+    {
+        0 => new FamilyFx
+        {
+            Key = "Fulger", Windup = FulSigil(0.9f),
+            // 감전 일격: 지팡이 끝에서 번개 줄기가 상대 몸 가운데까지 늘어나 꽂히고 지직 터짐 (zap-hit을 줄기와 터짐으로 나눈 시트)
+            Effects = new[]
+            {
+                new Fx { Name = "ful-arc", X = 0.24f, Y = -0.04f, Scale = PixelArt, Span = new Vector2(66f, 13f), SpanHeight = Mid, Lifetime = 0.34f, Fade = 0.05f },
+                new Fx { Name = "ful-burst", FromOwner = false, Y = Mid, Scale = PixelArt * 1.3f, Lifetime = 0.9f, Fade = 0.3f },
+            },
+            Status = new Fx { Name = "ful-shock", Scale = PixelArt, Delay = 0.3f },
+        },
+        // 방전 폭발: 기가 모이는 점(시트 기준점 오른쪽 15, 위 21px)이 상대 몸 가운데 오게
+        1 => new FamilyFx
+        {
+            Key = "Fulger", Windup = FulSigil(0.9f),
+            Effects = new[] { new Fx { Name = "ful-charge", FromOwner = false, Scale = PixelArt * 1.1f, X = -15f * PixelArt * 1.1f / 32f, Y = Feet + 0.32f - 21f * PixelArt * 1.1f / 32f, Lifetime = 2.4f, Fade = 0.4f } },
+        },
+        // 구전: 데미지는 시전 순간 들어가므로 번개 구슬이 0.25초 만에 빠르게 날아가 맞고 지직
+        2 => new FamilyFx
+        {
+            Key = "Fulger", Windup = FulSigil(1.1f),
+            Effects = new[]
+            {
+                new Fx { Name = "ful-shot", X = 0.35f, Y = Mid, Scale = PixelArt * 1.4f, Fly = 0.25f, Lifetime = 0.25f, Fade = 0.03f },
+                new Fx { Name = "ful-burst", FromOwner = false, Y = Mid, Scale = PixelArt * 1.3f, Delay = 0.22f, Lifetime = 0.9f, Fade = 0.3f },
+            },
+            Hits = new[] { new Vector3(0.3f, 0.08f, 0.03f) }, // 구슬이 닿아 지직하는 순간
+        },
+        3 => new FamilyFx { Key = "Fulger", Windup = FulSigil(1.1f), Effects = new[] { AtFeet("ful-pillar", 1f, 2.2f, skip: 0.45f) } },
+        // 낙뢰 난사: 상대 주변 네 군데에 작은 낙뢰가 0.18초 간격으로 좌우를 오가며 떨어지고, 가운데 거대 낙뢰와 큰 충격파, 양옆 작은 충격파
+        _ => new FamilyFx
+        {
+            Key = "Fulger", Windup = FulSigil(1.1f),
+            Effects = new[]
+            {
+                Bolt(-1f, 0.6f, 0f), Bolt(0.9f, 0.6f, 0.18f), Bolt(-0.45f, 0.65f, 0.36f), Bolt(0.5f, 0.65f, 0.54f),
+                AtFeet("ful-pillar", 1f, 2.2f, skip: 0.45f, delay: 0.95f), // 1.5배는 번개가 뭉툭하게 굵어져 원본 크기
+                AtFeet("ful-ring", 1.7f, 1.3f, 0.4f, delay: 1f),
+                new Fx { Name = "ful-ring", FromOwner = false, X = -0.9f, Scale = PixelArt * 0.8f, Lifetime = 1f, Fade = 0.3f, Delay = 1.15f },
+                new Fx { Name = "ful-ring", FromOwner = false, X = 0.9f, Scale = PixelArt * 0.8f, Lifetime = 1f, Fade = 0.3f, Delay = 1.25f },
+            },
+        },
+    };
+
+    // 플로라 (숲): 독 열매, 뿌리 속박, 칼날 잎 폭풍, 가시밭, 덩굴 감옥. 원본 재생 속도 그대로, 데미지는 그림이 닿는 순간
+    // 시안 좌표 그대로: x(시전자 반대쪽이 +), y(발밑 위)는 시트 px, k는 크기. 나올 때 상대가 있는 자리에 나옴
+    private const float Px = PixelArt / 32f;
+    private static Fx FloSigil(float s) => new() { Name = "flo-sigil", Scale = PixelArt * s };
+    private static Fx Flo(string name, float delay, float x = 0f, float y = 0f, float k = 1f, float life = 0f, float fade = 0f, float skip = 0f, bool flip = false, bool follow = false, bool behind = false) => new()
+    {
+        Name = "flo-" + name, FromOwner = false, AtTarget = true, X = x * Px, Y = Feet + y * Px, Scale = PixelArt * k,
+        Delay = delay, Lifetime = life, Fade = fade, Skip = skip, Flip = flip, Follow = follow, Behind = behind,
+    };
+    // 타격 섬광: 그림 중심이 기준점 위 26px이라 크기가 달라도 몸 가운데(13px)에 오게
+    private static Fx FloHit(float delay, float k, float y = 0f) => Flo("hit", delay, 0f, y + 13f - 26f * k, k, 0.9f, 0.3f);
+    // 감옥 덩굴: 상대 옆에서 천천히 솟아 젖혀졌다가 1.71초에 내리침. flip이면 반대쪽에서
+    private const float StalkHit = 1.71f;
+    private static Fx Stalk(float delay, float k, float gap = 0f, bool flip = false, bool behind = false) =>
+        Flo("stalk", delay, -62f * k - gap, 0f, k, flip: flip, behind: behind);
+    // 거대 덩굴이 바닥에 닿는 시점 (솟기 시작해서 1.07초)
+    private const float TitanHit = 1.07f, VineFinish = 2.75f;
+
+    private static FamilyFx Flora(int skill) => skill switch
+    {
+        // 독 열매: 지팡이에서 포물선으로 0.9초 날아가 터지고, 발밑에 독 웅덩이
+        0 => new FamilyFx
+        {
+            Key = "Flora", Windup = FloSigil(0.9f), DamageAt = 0.9f,
+            Effects = new[]
+            {
+                new Fx { Name = "flo-berry", X = 0.24f, Y = -0.04f, Scale = PixelArt * 0.8f, Fly = 0.9f, Arc = 52f * Px, SpanHeight = Feet + 13f * Px, Lifetime = 0.9f },
+                FloHit(0.9f, 0.7f), Flo("splash", 0.9f, k: 0.85f, skip: 0.28f), Flo("tear", 0.9f, y: 14f, k: 0.6f),
+            },
+            Status = new Fx { Name = "flo-poison", Scale = PixelArt * 0.65f }, StatusDelay = 1.2f,
+            Hits = new[] { new Vector3(0.9f, 0.08f, 0.035f) },
+        },
+        // 뿌리 속박: 0.62초에 조이고 1.75초에 으스러뜨림
+        1 => new FamilyFx
+        {
+            Key = "Flora", Windup = FloSigil(0.9f), DamageAt = 1.75f,
+            Effects = new[] { Flo("snare", 0f, k: 1.15f, follow: true), FloHit(0.62f, 0.75f), FloHit(1.75f, 1f), Flo("fount", 1.75f, k: 0.95f) },
+            Hits = new[] { new Vector3(0.62f, 0.05f, 0.015f), new Vector3(1.75f, 0.12f, 0.035f) },
+        },
+        // 칼날 잎 폭풍: 회오리 안에서 양쪽으로 베고 2초에 크게
+        2 => new FamilyFx
+        {
+            Key = "Flora", Windup = FloSigil(1.1f), DamageAt = 2f,
+            Effects = new[]
+            {
+                new Fx { Name = "flo-storm", FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt * 1.1f, Lifetime = 2.4f, Fade = 0.4f, Grow = 0.4f },
+                Flo("cuts", 0.4f, x: -26f), Flo("cuts", 1.2f, x: -26f, k: 1.1f, flip: true), FloHit(2f, 0.9f), Flo("whirl", 2.05f, y: 26f),
+            },
+            Hits = new[]
+            {
+                new Vector3(0.45f, 0.02f, 0.01f), new Vector3(0.6f, 0.02f, 0.01f), new Vector3(0.82f, 0.05f, 0.015f),
+                new Vector3(1.25f, 0.02f, 0.01f), new Vector3(1.4f, 0.02f, 0.01f), new Vector3(1.62f, 0.05f, 0.015f), new Vector3(2f, 0.1f, 0.035f),
+            },
+        },
+        // 가시밭: 시전자 쪽에서 상대 뒤까지 차례로 솟고 0.52초에 꿰뚫음. 가시는 캐릭터 뒤에 그려서 상대가 가시 사이에 있게
+        3 => new FamilyFx
+        {
+            Key = "Flora", Windup = FloSigil(1.1f), DamageAt = 0.52f,
+            Effects = new[]
+            {
+                new Fx { Name = "flo-ridge", FromOwner = false, AtTarget = true, X = -115f * Px, Scale = PixelArt, Behind = true },
+                FloHit(0.52f, 1.05f, 4f), Flo("row", 0.05f, x: 20f, k: 0.95f),
+            },
+            Hits = new[] { new Vector3(0.52f, 0.12f, 0.045f) },
+            Shakes = new[] { new Vector3(0.52f, 0.06f, 0.3f) },
+        },
+        // 덩굴 감옥: 덩굴 4개가 에워싸고 1.7초부터 연달아 내리친 뒤, 상대 뒤에서 솟은 거대 덩굴이 2.75초에 내려찍음
+        _ => new FamilyFx
+        {
+            Key = "Flora", Windup = FloSigil(1.1f), DamageAt = VineFinish,
+            Effects = new[]
+            {
+                Stalk(0f, 1.35f, 6f, behind: true), Stalk(0.12f, 1.35f, 6f, flip: true, behind: true), Stalk(0.26f, 1.15f), Stalk(0.4f, 1.15f, flip: true),
+                FloHit(StalkHit, 0.6f, 6f), FloHit(0.12f + StalkHit, 0.7f, 6f), FloHit(0.26f + StalkHit, 0.8f, 6f), FloHit(0.4f + StalkHit, 0.9f, 6f),
+                Flo("slam", VineFinish, behind: true), Flo("titan", VineFinish - TitanHit, x: -122f, flip: true), FloHit(VineFinish, 1.5f, 2f),
+                Flo("tear", VineFinish, y: 16f, k: 1.1f), Flo("tear", VineFinish, y: 16f, k: 1.1f, flip: true),
+                Flo("fount", VineFinish + 0.02f, y: 4f, k: 1.2f), Flo("rain", VineFinish + 0.3f, k: 1.05f, life: 3f, fade: 0.4f),
+            },
+            Hits = new[]
+            {
+                new Vector3(StalkHit, 0.04f, 0.02f), new Vector3(0.12f + StalkHit, 0.04f, 0.02f), new Vector3(0.26f + StalkHit, 0.05f, 0.025f), new Vector3(0.4f + StalkHit, 0.06f, 0.025f),
+                new Vector3(VineFinish, 0.15f, 0.06f),
+            },
+            Shakes = new[] { new Vector3(VineFinish, 0.22f, 0.5f) },
+        },
+    };
+
+    // 마레 (바다): 물 감옥, 간헐천, 파도, 심해의 촉수, 심해 소용돌이. 원본 pixelfx 속도 그대로, 데미지는 그림이 닿는 순간에
+    private static Fx MarSigil(float s) => new() { Name = "mar-sigil", Scale = PixelArt * s };
+    private static Fx Mar(string name, float delay, float x = 0f, float y = 0f, float k = 1f, float life = 0f, float fade = 0f, bool follow = false, bool behind = false)
+    {
+        var fx = Flo(name, delay, x, y, k, life, fade, follow: follow, behind: behind);
+        fx.Name = "mar-" + name;
+        return fx;
+    }
+    private static Fx MarHit(float delay, float k, float y = 0f, float x = 0f) => Mar("hit", delay, x, y + 13f - 26f * k, k, 0.9f, 0.3f);
+    // 물방울: 지팡이 앞에서 커지고(0.45초) 날아가(0.55초) 상대를 가둔 뒤 1.15초 만에 터짐
+    private const float OrbGrow = 0.45f, OrbFly = 0.55f, OrbPop = OrbGrow + OrbFly + 1.15f;
+    // 소용돌이가 한 점으로 꺼지며 터지는 시점
+    private const float SeaBurst = 2.5f;
+    private static Fx Spout(string name, int order) => new()
+    {
+        Name = name, FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt * 0.72f, Order = order,
+        Delay = 0.65f, Lifetime = SeaBurst - 0.6f, Grow = 0.7f, Shrink = 0.12f,
+    };
+
+    private static FamilyFx Mare(int skill) => skill switch
+    {
+        // 물 감옥: 물방울에 가두고 터뜨림, 지속 피해 동안 머리 위로 물거품
+        0 => new FamilyFx
+        {
+            Key = "Mare", Windup = MarSigil(0.9f), DamageAt = OrbPop,
+            Effects = new[]
+            {
+                new Fx { Name = "mar-orb", X = 0.24f, Y = 0.05f, Scale = PixelArt * 0.5f, Grow = OrbGrow, Lifetime = OrbGrow + 0.02f },
+                new Fx { Name = "mar-orb", X = 0.24f, Y = 0.05f, Scale = PixelArt * 0.5f, Delay = OrbGrow, Skip = OrbGrow, Fly = OrbFly, Arc = 3f * Px, SpanHeight = Feet + 13f * Px, Lifetime = OrbFly + 0.02f },
+                Mar("prison", OrbGrow + OrbFly, y: 13f, k: 0.92f, follow: true), Mar("bubbles", OrbGrow + OrbFly + 0.15f, k: 0.55f, life: 1f, fade: 0.1f, follow: true),
+                Mar("splash", OrbPop), MarHit(OrbPop, 0.95f),
+            },
+            Status = new Fx { Name = "mar-bubbles", Scale = PixelArt * 0.7f, Y = Feet + 12f * Px }, StatusDelay = OrbPop + 0.35f,
+            Hits = new[] { new Vector3(OrbGrow + OrbFly, 0.03f, 0.01f), new Vector3(OrbPop, 0.1f, 0.035f) },
+        },
+        // 간헐천: 발밑이 끓다가 1.15초에 솟구침
+        1 => new FamilyFx
+        {
+            Key = "Mare", Windup = MarSigil(0.9f), DamageAt = 1.15f,
+            Effects = new[] { Mar("geyser", 0f), MarHit(1.15f, 1.15f, 4f), MarHit(1.55f, 0.6f, 10f), MarHit(1.95f, 0.6f, 18f) },
+            Hits = new[] { new Vector3(1.15f, 0.12f, 0.035f), new Vector3(1.55f, 0.04f, 0.01f), new Vector3(1.95f, 0.04f, 0.01f) },
+            Shakes = new[] { new Vector3(1.15f, 0.06f, 0.3f) },
+        },
+        // 파도: pixelfx wave-crash 그대로. 물마루가 1.2초에 기준점 앞 23px에 떨어지므로 그만큼 당김
+        2 => new FamilyFx
+        {
+            Key = "Mare", Windup = MarSigil(1.1f), DamageAt = 1.2f,
+            Effects = new[] { Mar("wave", 0f, x: -23f, behind: true), MarHit(1.2f, 1f, 2f) },
+            Hits = new[] { new Vector3(1.2f, 0.12f, 0.045f) },
+            Shakes = new[] { new Vector3(1.2f, 0.06f, 0.3f) },
+        },
+        // 심해의 촉수: 상대 앞뒤로 솟아 에워쌈
+        3 => new FamilyFx
+        {
+            Key = "Mare", Windup = MarSigil(1.1f), DamageAt = 0.66f,
+            Effects = new[]
+            {
+                Mar("kraken-back", 0f, k: 0.8f, behind: true), Mar("kraken-front", 0f, k: 0.8f),
+                MarHit(0.36f, 0.6f, 2f, -8f), MarHit(0.5f, 0.7f, 8f, 8f), MarHit(0.66f, 1.15f, 4f), Mar("splash", 2.75f, k: 0.8f),
+            },
+            Hits = new[] { new Vector3(0.36f, 0.03f, 0.015f), new Vector3(0.5f, 0.03f, 0.015f), new Vector3(0.66f, 0.12f, 0.04f) },
+            Shakes = new[] { new Vector3(0.66f, 0.08f, 0.3f) },
+        },
+        // 심해 소용돌이: 커다란 물방울이 상대를 감싸고 그 안에서 소용돌이와 용오름이 휘감다가 2.5초에 한 점으로 꺼지며 터짐
+        _ => new FamilyFx
+        {
+            Key = "Mare", Windup = MarSigil(1.1f), DamageAt = SeaBurst,
+            Effects = new[]
+            {
+                new Fx { Name = "mar-deep", FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt, Order = 1 },
+                new Fx { Name = "mar-maelstrom", FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt * 0.52f, Order = 2, Delay = 0.2f, Lifetime = SeaBurst, Grow = 0.9f, Shrink = 0.35f },
+                Spout("mar-spout-back", BehindOrder), Spout("mar-spout-front", SortingOrder),
+                MarHit(1f, 0.55f, 6f, -5f), MarHit(1.35f, 0.61f, 10f, 6f), MarHit(1.7f, 0.67f, 14f, -4f), MarHit(2f, 0.73f, 8f, 5f),
+                Mar("burst", SeaBurst, k: 0.7f), Mar("splash", SeaBurst, k: 1.2f), MarHit(SeaBurst, 1.4f, 4f),
+            },
+            Hits = new[]
+            {
+                new Vector3(1f, 0.04f, 0.015f), new Vector3(1.35f, 0.04f, 0.015f), new Vector3(1.7f, 0.04f, 0.015f), new Vector3(2f, 0.05f, 0.02f),
+                new Vector3(SeaBurst, 0.15f, 0.06f),
+            },
+            Shakes = new[] { new Vector3(SeaBurst, 0.22f, 0.5f) },
         },
     };
 
@@ -302,7 +535,7 @@ public static class PixelFxSkillSetup
     [MenuItem("Tools/pixelfx/스킬 이펙트 교체 (마법사)")]
     public static void ApplyMage()
     {
-        for (var i = 0; i < MageSkills.Length; i++) MageSkills[i].Families = new[] { Astra(i), Nox(i) }; // 아스트라, 녹스만 가문 그림
+        for (var i = 0; i < MageSkills.Length; i++) MageSkills[i].Families = new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i) }; // 아스트라, 녹스, 풀게르, 플로라, 마레만 가문 그림
         Import(MageSkills);
         foreach (var s in MageSkills) Set(s);
         AssetDatabase.SaveAssets();
@@ -734,6 +967,7 @@ public static class PixelFxSkillSetup
                 if (s.Freeze > 0f) // 시트에 타격 시점이 없으면 직접 (HitTime, Freeze, Push)
                     strike.hits = strike.hits.Append(new PixelFxStrike.Hit { time = s.HitTime, flash = 0.06f, freeze = s.Freeze, push = s.Push }).ToArray();
                 strike.hits = strike.hits.Concat(s.MoreHits.Select(v => new PixelFxStrike.Hit { time = v.x, flash = 0.06f, freeze = v.y, push = v.z })).ToArray();
+                strike.hits = strike.hits.Concat(s.Families.SelectMany(f => f.Hits.Select(v => new PixelFxStrike.Hit { time = v.x, flash = 0.06f, freeze = v.y, push = v.z, onlyFor = new[] { f.Key } }))).ToArray();
                 strike.flashMaterial = flash;
                 strike.reactAll = s.ReactAll;
                 strike.onHit = s.OnHit.Select(ToEntry).ToArray();
@@ -770,14 +1004,25 @@ public static class PixelFxSkillSetup
                 status.offset = new Vector2(s.Status.X, s.Status.Y);
                 status.variants = s.Families.Where(f => f.Status != null).Select(f => new PixelFxStatus.Variant
                 {
-                    family = f.Key, effect = ToEntry(f.Status).effect, scale = f.Status.Scale, offset = new Vector2(f.Status.X, f.Status.Y),
+                    family = f.Key, effect = ToEntry(f.Status).effect, scale = f.Status.Scale, offset = new Vector2(f.Status.X, f.Status.Y), delay = f.StatusDelay,
                 }).ToArray();
             }
 
-            if (s.Shakes.Length > 0)
+            // 가문마다 데미지를 그림이 닿는 순간으로 미룸
+            var delays = s.Families.Where(f => f.DamageAt > 0f).Select(f => new PixelFxHitDelay.Delay { family = f.Key, time = f.DamageAt }).ToArray();
+            if (delays.Length > 0)
+            {
+                if (!root.TryGetComponent<PixelFxHitDelay>(out var late)) late = root.AddComponent<PixelFxHitDelay>();
+                late.delays = delays;
+            }
+            else if (root.TryGetComponent<PixelFxHitDelay>(out var oldLate)) Object.DestroyImmediate(oldLate);
+
+            if (s.Shakes.Length > 0 || s.Families.Any(f => f.Shakes.Length > 0))
             {
                 if (!root.TryGetComponent<PixelFxShake>(out var shake)) shake = root.AddComponent<PixelFxShake>();
-                shake.shakes = s.Shakes.Select(v => new PixelFxShake.Shake { time = v.x, strength = v.y, duration = v.z }).ToArray();
+                var own = s.Families.Where(f => f.Shakes.Length > 0).Select(f => f.Key).ToArray();
+                shake.shakes = s.Shakes.Select(v => new PixelFxShake.Shake { time = v.x, strength = v.y, duration = v.z, skipFor = own })
+                    .Concat(s.Families.SelectMany(f => f.Shakes.Select(v => new PixelFxShake.Shake { time = v.x, strength = v.y, duration = v.z, onlyFor = new[] { f.Key } }))).ToArray();
             }
 
             if (s.Speed >= 0f && root.TryGetComponent<BattleK.Scripts.AI.Attack.ProjectileBase>(out var move))
@@ -936,9 +1181,9 @@ public static class PixelFxSkillSetup
         return new PixelFxStrike.Entry
         {
             effect = fx, fromOwner = e.FromOwner, offset = new Vector2(e.X, e.Y), scale = e.Scale, delay = e.Delay,
-            lifetime = e.Lifetime, fade = e.Fade, speed = e.Speed, sortingOrder = SortingOrder, maxTilt = e.MaxTilt, skip = e.Skip, fly = e.Fly,
-            atTarget = e.AtTarget, allies = e.Allies, follow = e.Follow, notSelf = e.NotSelf, flip = e.Flip, familyBig = e.BigRamp,
-            grow = e.Grow, growCenter = e.GrowCenter,
+            lifetime = e.Lifetime, fade = e.Fade, speed = e.Speed, sortingOrder = e.Order > 0 ? e.Order : e.Behind ? BehindOrder : SortingOrder, maxTilt = e.MaxTilt, skip = e.Skip, fly = e.Fly, arc = e.Arc,
+            atTarget = e.AtTarget, allies = e.Allies, follow = e.Follow, notSelf = e.NotSelf, flip = e.Flip, familyBig = e.BigRamp, span = e.Span, spanHeight = e.SpanHeight,
+            grow = e.Grow, growCenter = e.GrowCenter, shrink = e.Shrink,
         };
     }
 

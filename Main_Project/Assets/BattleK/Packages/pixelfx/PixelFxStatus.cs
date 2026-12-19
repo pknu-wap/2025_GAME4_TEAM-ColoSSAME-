@@ -24,6 +24,7 @@ public class PixelFxStatus : MonoBehaviour
         public GameObject effect;
         public float scale = 0.7f;
         public Vector2 offset;
+        public float delay = -1f; // 0 이상이면 이 가문만 이만큼 늦게
     }
     public Variant[] variants;
 
@@ -55,13 +56,14 @@ public class PixelFxStatus : MonoBehaviour
         var at = v != null ? v.offset : offset;
         if (!fx) return;
 
-        if (delay > 0f) StartCoroutine(AttachLater(victim, fx, size, at));
+        var wait = v != null && v.delay >= 0f ? v.delay : delay;
+        if (wait > 0f) StartCoroutine(AttachLater(victim, fx, size, at, wait));
         else Attach(victim, fx, size, at);
     }
 
-    private IEnumerator AttachLater(Transform victim, GameObject fx, float size, Vector2 at)
+    private IEnumerator AttachLater(Transform victim, GameObject fx, float size, Vector2 at, float wait)
     {
-        yield return new WaitForSeconds(delay);
+        yield return new WaitForSeconds(wait);
         if (victim) Attach(victim, fx, size, at);
     }
 

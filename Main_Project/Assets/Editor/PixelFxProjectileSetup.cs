@@ -52,6 +52,9 @@ public static class PixelFxProjectileSetup
     {
         public string Key, Fx, Impact, Cast;
         public float ImpactScale, ImpactHeight, ImpactLifetime, ImpactFade, ImpactSkip, CastScale;
+        public float FxScale = 1f; // 날아가는 그림 크기 (기본 그림의 몇 배)
+        public string Extra; // 맞을 때 같이 띄울 이펙트
+        public float ExtraScale, ExtraHeight;
     }
 
     // 원거리 맞는 반응: 근접보다 짧게 멈춤
@@ -76,6 +79,20 @@ public static class PixelFxProjectileSetup
             new FamilyShot { Key = "Astra", Fx = "ast-shot", Impact = "ast-hit", ImpactScale = PixelArt * 0.55f, ImpactHeight = -0.25f, ImpactLifetime = 0.9f, ImpactFade = 0.3f },
             // 녹스: 어둠 구체 (plasma-shot 보라), 맞으면 작은 어둠 폭발 (dark-explosion 0.35배, 터지는 순간부터)
             new FamilyShot { Key = "Nox", Fx = "nox-shot", Impact = "nox-burst", ImpactScale = PixelArt * 0.35f, ImpactHeight = -0.25f, ImpactLifetime = 0.8f, ImpactFade = 0.3f, ImpactSkip = 0.6f },
+            // 풀게르: 번개 구슬, 맞은 몸 가운데에서 지직
+            new FamilyShot { Key = "Fulger", Fx = "ful-shot", Impact = "ful-burst", ImpactScale = PixelArt * 0.6f, ImpactHeight = 0f, ImpactLifetime = 0.8f, ImpactFade = 0.3f },
+            // 플로라: 작은 씨앗 탄, 맞으면 작은 타격 섬광과 잎 몇 장
+            new FamilyShot
+            {
+                Key = "Flora", Fx = "flo-shot", FxScale = 0.7f, Impact = "flo-hit", ImpactScale = PixelArt * 0.45f, ImpactHeight = -0.2f, ImpactLifetime = 0.9f, ImpactFade = 0.3f,
+                Extra = "flo-tear", ExtraScale = PixelArt * 0.5f, ExtraHeight = 0.05f,
+            },
+            // 마레: 물방울 탄, 맞으면 작은 타격 섬광과 물 튀김
+            new FamilyShot
+            {
+                Key = "Mare", Fx = "mar-drop", FxScale = 0.8f, Impact = "mar-hit", ImpactScale = PixelArt * 0.45f, ImpactHeight = -0.2f, ImpactLifetime = 0.9f, ImpactFade = 0.3f,
+                Extra = "mar-splash", ExtraScale = PixelArt * 0.45f, ExtraHeight = -0.12f,
+            },
         },
     };
 
@@ -168,7 +185,7 @@ public static class PixelFxProjectileSetup
     public static void Apply()
     {
         // 쓰는 시트는 매번 다시 가져옴
-        foreach (var n in new[] { Fireball, Arrow, Holy }.SelectMany(p => new[] { p.Fx, p.Cast, p.Impact }.Concat(p.Families.SelectMany(f => new[] { f.Fx, f.Impact, f.Cast })))
+        foreach (var n in new[] { Fireball, Arrow, Holy }.SelectMany(p => new[] { p.Fx, p.Cast, p.Impact }.Concat(p.Families.SelectMany(f => new[] { f.Fx, f.Impact, f.Cast, f.Extra })))
                      .Concat(Strikes.SelectMany(st => st.Effects.Select(e => e.Fx))).Where(n => !string.IsNullOrEmpty(n)).Distinct())
             PixelFxImporter.ImportSheet(n);
         AssetDatabase.SaveAssets();
@@ -380,6 +397,9 @@ public static class PixelFxProjectileSetup
                     impactScale = f.ImpactScale, impactHeight = f.ImpactHeight, impactLifetime = f.ImpactLifetime, impactFade = f.ImpactFade, impactSkip = f.ImpactSkip,
                     cast = string.IsNullOrEmpty(f.Cast) ? null : AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{f.Cast}.prefab"),
                     castScale = f.CastScale,
+                    visualScale = f.FxScale,
+                    extra = string.IsNullOrEmpty(f.Extra) ? null : AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{f.Extra}.prefab"),
+                    extraScale = f.ExtraScale, extraHeight = f.ExtraHeight,
                 }).ToArray();
                 foreach (var v in family.variants)
                     if (!v.controller || !v.impact) Debug.LogWarning($"pixelfx: {v.family} 평타 시트 없음");

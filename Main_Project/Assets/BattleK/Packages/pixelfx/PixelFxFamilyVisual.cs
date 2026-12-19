@@ -17,6 +17,9 @@ public class PixelFxFamilyVisual : MonoBehaviour
         public float impactScale = 0.7f, impactHeight, impactLifetime, impactFade, impactSkip;
         public GameObject cast; // 없으면 시전 이펙트 안 띄움
         public float castScale = 0.7f;
+        public float visualScale = 1f; // 날아가는 그림 크기 (기본 그림의 몇 배)
+        public GameObject extra;       // 맞을 때 같이 띄울 이펙트
+        public float extraScale = 0.7f, extraHeight;
     }
 
     public Animator visual;
@@ -69,9 +72,11 @@ public class PixelFxFamilyVisual : MonoBehaviour
             _impact.lifetime = v.impactLifetime;
             _impact.fade = v.impactFade;
             _impact.skip = v.impactSkip;
+            (_impact.extra, _impact.extraScale, _impact.extraHeight) = (v.extra, v.extraScale, v.extraHeight);
         }
         if (_descend)
         {
+            _descend.sizeBy = v.visualScale > 0f ? v.visualScale : 1f;
             _descend.castEffect = v.cast;
             _descend.castScale = v.castScale;
         }
@@ -97,6 +102,8 @@ public class PixelFxFamilyVisual : MonoBehaviour
             if (visual.TryGetComponent<SpriteRenderer>(out var sr)) sr.sprite = _sprite;
         }
         if (_impact) (_impact.effect, _impact.scale, _impact.height, _impact.lifetime, _impact.fade, _impact.skip) = (_impactFx, _impactScale, _impactHeight, _impactLifetime, _impactFade, _impactSkip);
+        if (_impact) _impact.extra = null;
+        if (_descend) _descend.sizeBy = 1f;
         if (_descend) (_descend.castEffect, _descend.castScale) = (_castFx, _castScale);
     }
 }

@@ -13,6 +13,8 @@ public class PixelFxDescend : MonoBehaviour
     public bool fromHand;             // 켜면 시전자 손에서 출발
     public float growTime = 0.2f;     // 쏜 직후 작게 시작해서 커짐 (긴 꼬리가 시전자 뒤로 삐져나오지 않게)
 
+    [System.NonSerialized] public float sizeBy = 1f; // 그림 크기 배수 (PixelFxFamilyVisual이 채움)
+
     [Header("시전 이펙트 (출발 자리에 남음)")]
     public GameObject castEffect;
     public float castScale = 0.1f;
@@ -67,7 +69,7 @@ public class PixelFxDescend : MonoBehaviour
 
         _age += Time.deltaTime;
         var grow = growTime > 0f ? Mathf.Clamp01(_age / growTime) : 1f;
-        visual.localScale = _baseScale * Mathf.Lerp(0.2f, 1f, grow); // 머리(피벗) 기준으로 커짐
+        visual.localScale = _baseScale * (sizeBy * Mathf.Lerp(0.2f, 1f, grow)); // 머리(피벗) 기준으로 커짐
     }
 
     private void Measure()

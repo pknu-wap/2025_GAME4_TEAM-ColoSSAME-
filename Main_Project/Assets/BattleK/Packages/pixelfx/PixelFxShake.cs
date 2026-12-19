@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Reflection;
+using BattleK.Scripts.AI.Skill.Base.Logic.LogicBase;
 using UnityEngine;
 
 // 화면 흔들림: 스킬 프리팹에 붙이면 나온 순간부터 time초 뒤에 카메라를 흔듦
@@ -10,14 +12,42 @@ public class PixelFxShake : MonoBehaviour
         public float time;
         public float strength = 0.15f; // 월드 거리
         public float duration = 0.3f;
+        public string[] onlyFor; // 비어 있지 않으면 시전자 가문이 이 중 하나일 때만
+        public string[] skipFor; // 시전자 가문이 이 중 하나면 안 흔듦
+
+        public bool ByFamily => (onlyFor != null && onlyFor.Length > 0) || (skipFor != null && skipFor.Length > 0);
     }
 
     public Shake[] shakes;
 
+    private static readonly FieldInfo OwnerField =
+        typeof(LogicProcessor).GetField("_owner", BindingFlags.NonPublic | BindingFlags.Instance);
+    private float _enabledAt;
+    private bool _played;
+
     private void OnEnable() // 풀에서 다시 나올 때마다
     {
+        _enabledAt = Time.time;
+        _played = false;
         if (shakes == null) return;
-        foreach (var s in shakes) PixelFxCameraShake.Play(s.strength, s.duration, s.time);
+        foreach (var s in shakes)
+            if (!s.ByFamily) PixelFxCameraShake.Play(s.strength, s.duration, s.time);
+    }
+
+    // 가문을 가리는 흔들림은 시전자가 들어온 뒤 첫 LateUpdate에서
+    private void LateUpdate()
+    {
+        if (_played) return;
+        _played = true;
+        if (shakes == null) return;
+        var owner = TryGetComponent<LogicProcessor>(out var logic) && OwnerField != null ? OwnerField.GetValue(logic) as Component : null;
+        var family = PixelFxFamilyColors.KeyOf(owner);
+        foreach (var s in shakes)
+        {
+            if (!s.ByFamily || PixelFxFamilyColors.Has(s.skipFor, family)) continue;
+            if (s.onlyFor != null && s.onlyFor.Length > 0 && !PixelFxFamilyColors.Has(s.onlyFor, family)) continue;
+            PixelFxCameraShake.Play(s.strength, s.duration, Mathf.Max(0f, s.time - (Time.time - _enabledAt)));
+        }
     }
 }
 
