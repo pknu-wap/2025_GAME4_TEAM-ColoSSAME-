@@ -1,27 +1,27 @@
 using BattleK.Scripts.AI;
-using Shop.Item;
-using Shop.Item.Runner.Battle.Stat;
-using UnityEngine;
+using BattleK.Scripts.Combat.Revive;
 
-internal sealed class BattleReviveOnceHandler : IBattleItemEffectHandler
+internal sealed class BattleReviveOnceHandler : IReviveProvider
 {
-    public ItemEffectKind EffectKind => ItemEffectKind.ReviveOnce;
+    private readonly BattleItemEffectRuntime runtime;
 
-    public void Execute(BattleItemEffectRuntime runtime, BattleItemEffectContext context)
+    public BattleReviveOnceHandler(BattleItemEffectRuntime runtime)
     {
-        TryRevive(runtime, context);
+        this.runtime = runtime;
     }
 
-    public bool TryRevive(BattleItemEffectRuntime runtime, BattleItemEffectContext context)
-    {
-        StaticAICore owner = runtime.Owner;
-        if (!owner || owner.runtimeStat == null) return false;
-        if (!BattleItemEffectRules.CanTrigger(runtime, 1)) return false;
+    public int Priority => 0;
+    public bool IsSpent => !BattleItemEffectRules.CanTrigger(runtime, 1);
 
-        int reviveHp = BattleItemEffectRules.ResolveReviveHp(owner, runtime.Effect);
-        owner.runtimeStat.CurrentHP = Mathf.Clamp(reviveHp, 1, owner.runtimeStat.MaxHP);
-        BattleItemStatApplier.UpdateHpBar(owner);
+    public bool CanRevive(StaticAICore unit)
+    {
+        return unit == runtime.Owner && !IsSpent;
+    }
+
+    public ReviveResult Revive(StaticAICore unit)
+    {
+        int reviveHp = BattleItemEffectRules.ResolveReviveHp(unit, runtime.Effect);
         runtime.TriggerCount++;
-        return true;
+        return new ReviveResult(reviveHp, invincibleSeconds: 0f, clearStatusEffects: false);
     }
 }

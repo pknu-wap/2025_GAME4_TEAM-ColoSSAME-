@@ -24,19 +24,21 @@ namespace Shop.Item.Runner.Battle.Stat
 
         private readonly List<FlatRecord> _appliedFlatRecords = new();
 
-        public void ClearRecords()
-        {
-            _appliedFlatRecords.Clear();
-        }
+        private readonly HashSet<(StaticAICore Target, BattleItemEffectRuntime Runtime)> _appliedPercentRecords = new();
 
         public void RemoveAllAppliedEffects()
         {
             foreach (var record in _appliedFlatRecords)
             {
-                if (!record.Target) continue;
                 RemoveFlatStat(record.Target, record.Effect, record.Source);
             }
             _appliedFlatRecords.Clear();
+
+            foreach (var (target, runtime) in _appliedPercentRecords)
+            {
+                RemovePercentModifier(target, runtime);
+            }
+            _appliedPercentRecords.Clear();
         }
 
         public bool ApplyFlatStat(StaticAICore target, ItemEffectDefinition effect, object source)
@@ -75,7 +77,7 @@ namespace Shop.Item.Runner.Battle.Stat
             return true;
         }
 
-        public void RemoveFlatStat(StaticAICore target, ItemEffectDefinition effect, object source)
+        private void RemoveFlatStat(StaticAICore target, ItemEffectDefinition effect, object source)
         {
             if (!target) return;
 
@@ -130,10 +132,21 @@ namespace Shop.Item.Runner.Battle.Stat
                     target.SetStatMultiplier(StatusType.AttackSpeedMultiplier, runtime, StatSourceCategory.Item, label, delta);
                     target.SetStatMultiplier(StatusType.EvasionRateMultiplier, runtime, StatSourceCategory.Item, label, delta);
                     break;
+
+                default:
+                    return;
             }
+
+            _appliedPercentRecords.Add((target, runtime));
         }
 
         public void RemovePercentStat(StaticAICore target, BattleItemEffectRuntime runtime)
+        {
+            if (_appliedPercentRecords.Remove((target, runtime)))
+                RemovePercentModifier(target, runtime);
+        }
+
+        private void RemovePercentModifier(StaticAICore target, BattleItemEffectRuntime runtime)
         {
             if (!target) return;
 
@@ -155,14 +168,6 @@ namespace Shop.Item.Runner.Battle.Stat
                     target.RemoveStatMultiplier(StatusType.AttackSpeedMultiplier, runtime);
                     target.RemoveStatMultiplier(StatusType.EvasionRateMultiplier, runtime);
                     break;
-            }
-        }
-
-        public static void UpdateHpBar(StaticAICore unit)
-        {
-            if (unit && unit.HPBar)
-            {
-                unit.HPBar.UpdateHPBar();
             }
         }
     }

@@ -13,6 +13,7 @@ public class ConfirmPopup : MonoBehaviour
     [SerializeField] private TMP_Text familyNameText;
     [SerializeField] private RawImage crestImage;
     [SerializeField] private TMP_Text warningText;
+    [SerializeField] private Image strategyKey;
 
     private Action onConfirm;
     private GameObject returnFocus;
@@ -23,7 +24,7 @@ public class ConfirmPopup : MonoBehaviour
         cancelButton.onClick.AddListener(Hide);
     }
 
-    public void Show(string familyName, int crestSlot, Action confirm)
+    public void Show(string familyName, int crestSlot, string familyId, Action confirm)
     {
         if (root.activeSelf) return;
         familyNameText.text = Loc.Get("command_greeting", familyName);
@@ -32,6 +33,8 @@ public class ConfirmPopup : MonoBehaviour
         crestImage.enabled = crestSlot >= 0 && crestSlot < 10;
         if (crestImage.enabled)
             crestImage.uvRect = new Rect((crestSlot % 5) / 5f, 0.5f - (crestSlot / 5) * 0.5f, 0.2f, 0.5f);
+
+        StrategyRoomKey.Display(strategyKey, familyId);
 
         onConfirm = confirm;
         returnFocus = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
