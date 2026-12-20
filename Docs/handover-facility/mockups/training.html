@@ -55,8 +55,8 @@ th{background:#333}
 <tr><th>자리</th><th>내용</th><th>데이터</th></tr>
 <tr><td>왼쪽 · 훈련 명부</td><td>요약 한 줄 → 3×3 카드 (얼굴·이름 2줄·★·Lv·EXP 막대, 최고 레벨이면 막대 대신 '승급 가능' 표). 9줄 모양은 위 '명부'로 비교. 들어오면 첫 용병이 골라져 있음</td><td>FighterNameBinder 슬롯 9개 (+★·Lv·EXP 칸)</td></tr>
 <tr><td>오른쪽 · 훈련 일지 머리</td><td>얼굴·이름·★·Lv</td><td>selectedName / selectedPortrait / curLevel</td></tr>
-<tr><td>① 훈련</td><td>EXP 막대 n/100, 1회 +10 EXP · 비용 → 훈련하기. 최고 레벨이면 꺼짐</td><td>GetExpButton (UnitCostCalculator 비용, 시설 할인 그대로)</td></tr>
-<tr><td>② 승급</td><td>★n → ★n+1, 성공 확률, 확률 +5% · 승급하기. 최고 레벨 전에는 승급하기 꺼짐 + 조건 안내</td><td>AddRarity (90/80/60/50% + 보너스, 실패 시 보너스 0)</td></tr>
+<tr><td>① 훈련</td><td>EXP 막대(노랑) n/100 → 횟수 « − n + »(«: 0, ±1, »: 가진 골드로 가능한 최대) · 합계 · 훈련 후 골드 → 가운데 큰 훈련하기(×n). 레벨이 오르면 회당 비용도 오름</td><td>GetExpButton (UnitCostCalculator 비용, 시설 할인 그대로)</td></tr>
+<tr><td>② 승급</td><td>★n → ★n+1, 성공 확률, 확률 +5%(왼쪽) · 승급하기(오른쪽). 레벨 미달이면 버튼 안에 'Lv.n 필요'</td><td>AddRarity (90/80/60/50% + 보너스, 실패 시 보너스 0)</td></tr>
 <tr><td>③ 스킬</td><td>장착 3칸: 티어 2(★3) · 티어 3(★4) · 궁극기(★5). 교체·강화 버튼, 잠긴 칸은 열리는 등급 안내</td><td>SkillTrainManager / SkillSelectUI</td></tr>
 <tr><td>아래 한 줄</td><td>결과·조건 안내 (훈련 완료·레벨 업·승급 성공/실패·골드 부족)</td><td>새 표시 칸</td></tr>
 </table>
@@ -80,20 +80,29 @@ const TEAM=i=>A+"/Resources/TeamImages/team_"+i+".png";
 // 버튼: kind primary/secondary, 꺼짐은 disabled 그림 + 흐리게
 const BTN=(kind,x,y,w,h,label,on,act,size=7.6)=>{N(`01_buttons/btn_${kind}_${on?'default':'disabled'}`,x,y,w,h,kind=='primary'?7:[6,8,6,8],on?'':'opacity:.55');
   T(x+w/2,y+h/2,label,size,kind=='primary'?'cream':'ink','mm');if(on&&act)HIT(x,y,w,h,`data-act="${act}"`);};
-const BAR=(x,y,w,h,v)=>{BOX(x,y,w,h,'#ecd3a8','border:1px solid #9b6a3a;box-sizing:border-box;border-radius:1px');if(v>0)BOX(x+1,y+1,(w-2)*Math.min(v,1),h-2,'#a0521c');};
+const BAR=(x,y,w,h,v)=>{BOX(x,y,w,h,'#ecd3a8','border:1px solid #9b6a3a;box-sizing:border-box;border-radius:1px');if(v>0)BOX(x+1,y+1,(w-2)*Math.min(v,1),h-2,'#e0a82e');};
 const L0=44,L1=266,R0=310,R1=532;
+const SHEET=A+"/BattleK/Packages/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Obj Icons Inventory/F_U_ObjectIcon Tile Map 22x22 1.png";
+const ICON=(sx,sy,x,y,s)=>{const k=s/22;H+=`<div style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:url('${SHEET}') -${sx*k}px -${(242-sy-22)*k}px/${396*k}px ${242*k}px;image-rendering:pixelated"></div>`;};
+// 스탯 아이콘 (시트): 체력 붉은 물약, 공격 검, 방어 방패, 민첩 장화
+const STAT_IC=[[22,154],[88,88],[22,44],[352,220]];
+const STATS={Caelus_Zephyros:[140,32,12,9],Caelus_Sylva:[120,18,14,8],Caelus_Theon:[180,24,22,5],Caelus_Aura:[100,28,8,14],Caelus_Tempest:[110,22,10,12],
+ Caelus_Recruit_Gladiator:[110,16,12,6],Caelus_Recruit_Legionary:[130,12,16,4],Caelus_Recruit_Assassin:[90,18,6,12],Caelus_Recruit_Skirmisher:[95,14,8,11]};
 const COST=l=>[0,10,20,35,50,70,95,125,160,200,250][l]||300, RATE=[90,80,60,50];
 // 용병: id, 한글, 영어, 등급, Lv, EXP, 직업 접두
 const BASE=[["Caelus_Zephyros","제피로스 카이루스","Zephyros Caelus",5,6,30,"MAG"],["Caelus_Sylva","실바 카이루스","Sylva Caelus",4,5,40,"PRI"],
  ["Caelus_Theon","테온 카이루스","Theon Caelus",4,5,70,"LEG"],["Caelus_Aura","아우라 카이루스","Aura Caelus",3,4,10,"ASN"],["Caelus_Tempest","템페스트 카이루스","Tempest Caelus",3,4,0,"SKM"],
  ["Caelus_Recruit_Gladiator","카이루스 신병 검투사","Caelus Recruit Gladiator",1,3,60,"GLD"],["Caelus_Recruit_Legionary","카이루스 신병 군단병","Caelus Recruit Legionary",1,2,20,"LEG"],
  ["Caelus_Recruit_Assassin","카이루스 신병 암살자","Caelus Recruit Assassin",1,10,0,"ASN"],["Caelus_Recruit_Skirmisher","카이루스 신병 척후병","Caelus Recruit Skirmisher",1,1,50,"SKM"]];
-let units=[], sel=0, gold=1250, msg=null, pick=null, anim='';
+let units=[], sel=0, gold=1250, msg=null, pick=null, anim='', cnt=1;
+// n회 훈련 계산: 레벨이 오르면 회당 비용도 오름, 최고 레벨에서 멈춤
+function plan(u,n){let lv=u.lv,exp=u.exp,cost=0,k=0;while(k<n&&lv<u.tier*10){cost+=COST(lv);exp+=10;if(exp>=100){exp-=100;lv++;}k++;}if(lv>=u.tier*10)exp=0;return{cost,lv,exp,k};}
+function maxCnt(u){let lv=u.lv,exp=u.exp,g=gold,k=0;while(lv<u.tier*10&&g>=COST(lv)){g-=COST(lv);exp+=10;if(exp>=100){exp-=100;lv++;}k++;}return k;}
 const $=id=>document.getElementById(id);
 function skillsFor(u){const s=[];if(u.tier>=3)s[0]={n:u.cls+'_T2_1_S',lv:2};if(u.tier>=4)s[1]={n:u.cls+'_T3_2_S',lv:1};if(u.tier>=5)s[2]={n:u.cls+'_U_S',lv:1};return s;}
 function reset(){const r=$('roster').value;units=BASE.map(u=>({id:u[0],ko:u[1],en:u[2],tier:u[3],lv:u[4],exp:u[5],cls:u[6],bonus:0}));
   units.forEach(u=>u.sk=skillsFor(u));if(r=='5')units=units.slice(0,5);if(r=='0')units=[];
-  sel=units.length?units[0].id:null;gold=+$('goldv').value;msg=null;pick=null;}
+  sel=units.length?units[0].id:null;gold=+$('goldv').value;msg=null;pick=null;cnt=1;}
 function draw(){
   H="";const EN=$('en').checked;
   P(A+"/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Inventory Book/InventoryBook_01.png",0,0,576,477);
@@ -140,42 +149,57 @@ function draw(){
   CLIP(R0+105,cy-9);
   if(!u)T(421,cy+ch/2,EN?'No one to train':'훈련할 용병이 없습니다',8,'gray','mm');
   else{
-    // 머리: 얼굴·이름·★·Lv
-    N('03_slots/slot_empty_light_outlined',X0,cy+12,40,40,6);FACE(u.id,X0+3,cy+15,34,.30,.07,.38);
-    T(X0+48,cy+24,EN?u.en:u.ko,10,'ink','lm');
-    T(X0+48,cy+41,`<span class="gold" style="position:static">${'★'.repeat(u.tier)}<span style="position:static;opacity:.25">${'★'.repeat(5-u.tier)}</span></span>  Lv.${u.lv} <span class="gray" style="position:static">/ ${maxLv(u)}</span>`,8,'ink2','lm',anim=='lv'?'animation:fd .3s':'');
-    BOX(X0,cy+58,X1-X0,1,'#c9a476');
-    // ① 훈련
-    const y0=cy+64, atMax=u.lv>=maxLv(u), c=COST(u.lv), short=gold<c;
-    T(X0,y0+6,EN?'① Training':'① 훈련',8.5,'ink','lm');T(X1,y0+6,`EXP ${u.exp} / 100`,7.6,'ink2','rm');
+    // 머리: 얼굴·이름·★·Lv + 스탯 4개(아이콘)
+    N('03_slots/slot_empty_light_outlined',X0,cy+10,42,42,6);FACE(u.id,X0+3,cy+13,36,.30,.07,.38);
+    T(X0+50,cy+19,EN?u.en:u.ko,10,'ink','lm');
+    T(X0+50,cy+32,`<span class="gold" style="position:static">${'★'.repeat(u.tier)}<span style="position:static;opacity:.25">${'★'.repeat(5-u.tier)}</span></span>  Lv.${u.lv} <span class="gray" style="position:static">/ ${maxLv(u)}</span>`,8,'ink2','lm',anim=='lv'?'animation:fd .3s':'');
+    const st=STATS[u.id]||[0,0,0,0];
+    st.forEach((v,i)=>{const x=X0+50+i*36;ICON(STAT_IC[i][0],STAT_IC[i][1],x,cy+41,11);T(x+13,cy+46.5,v,7.6,'ink','lm');});
+    BOX(X0,cy+56,X1-X0,1,'#c9a476');
+    // ① 훈련: << − n + >> · 합계 · 훈련 후 골드 · 큰 훈련하기
+    const y0=cy+61, atMax=u.lv>=maxLv(u), mx=maxCnt(u); cnt=Math.max(0,Math.min(cnt,atMax?0:Math.max(mx,1)));
+    const pl=plan(u,cnt), short=gold<pl.cost, after=gold-pl.cost;
+    T(X0,y0+6,EN?'① Training':'① 훈련',8.5,'ink','lm');
+    T(X1,y0+6,`EXP ${u.exp} / 100`+(cnt&&!atMax?` <span class="gold" style="position:static">→ ${pl.lv>u.lv?'Lv.'+pl.lv+' · ':''}${pl.exp}</span>`:''),7.6,'ink2','rm');
     BAR(X0,y0+15,X1-X0,7,atMax?1:u.exp/100);
-    if(atMax)T(X0,y0+35,EN?'Max level for this rank':'이 등급의 최고 레벨입니다',7.14,'gray','lm');
-    else{T(X0,y0+35,`+10 EXP · `,7.14,'ink2','lm');const w=T_W('+10 EXP · ',7.14);P('07_icons_color/item_money_small',X0+w,y0+30,10,10);T(X0+w+12,y0+35,c+' G',7.6,short?'lose':'ink','lm');}
-    BTN('primary',X1-70,y0+27,70,18,EN?'Train':'훈련하기',!atMax&&!short,'train');
-    BOX(X0,y0+51,X1-X0,1,'rgba(201,164,118,.6)');
-    // ② 승급
-    const y1=cy+120, top=u.tier>=5, rate=top?0:Math.min(100,RATE[u.tier-1]+u.bonus);
+    if(cnt&&!atMax)BOX(X0+1+(X1-X0-2)*u.exp/100,y0+16,(X1-X0-2)*((pl.lv>u.lv?100:pl.exp)-u.exp)/100,5,'#f4d98a','background-image:repeating-linear-gradient(90deg,transparent 0 2px,rgba(160,82,28,.35) 2px 3px)');
+    if(atMax){T(421,y0+42,EN?'Max level for this rank':'이 등급의 최고 레벨입니다',8,'ink2','mm');T(421,y0+56,EN?'Rank up below to keep training':'아래에서 승급하면 다시 훈련할 수 있습니다',7.14,'gray','mm');}
+    else{
+      // 횟수: 가운데 « − [n] + »
+      const b=17,bw=36,W=4*b+bw+4*3,sx=421-W/2,sy=y0+27;
+      BTN('secondary',sx,sy,b,b,'«',cnt>0,'c_zero',8);BTN('secondary',sx+b+3,sy,b,b,'−',cnt>0,'c_dec',8);
+      N('03_slots/slot_empty_light_outlined',sx+2*(b+3),sy,bw,b,4);T(sx+2*(b+3)+bw/2,sy+b/2,cnt,8.5,'ink','mm');
+      BTN('secondary',sx+2*(b+3)+bw+3,sy,b,b,'+',cnt<mx,'c_inc',8);BTN('secondary',sx+3*(b+3)+bw+3,sy,b,b,'»',cnt<mx,'c_max',8);
+      // 한 줄: 🪙 n G 사용 · 훈련 후 n G
+      const coin='<img src="'+C+'/07_icons_color/item_money_small.png" style="position:static;width:9px;height:9px;vertical-align:-1px;image-rendering:pixelated">';
+      const used=`${coin} <span class="${short?'lose':'ink'}" style="position:static">${pl.cost} G</span> ${EN?'spent':'사용'}`;
+      const left=short?`<span class="lose" style="position:static">${EN?(pl.cost-gold)+' G short':(pl.cost-gold)+' G 부족'}</span>`:`${EN?'after':'훈련 후'} <span class="ink" style="position:static">${after.toLocaleString()} G</span>`;
+      T(421,sy+b+7,`${used}  ·  ${left}`,7.14,'ink2','mm');
+    }
+    if(!atMax)BTN('primary',421-65,y0+58,130,20,(EN?'Train':'훈련하기')+(cnt>1?` ×${cnt}`:''),!atMax&&cnt>0&&!short,'train',8.5);
+    BOX(X0,y0+82,X1-X0,1,'rgba(201,164,118,.6)');
+    // ② 승급: 확률 +5% 왼쪽, 승급하기 오른쪽 (레벨 미달 안내는 버튼 안)
+    const y1=cy+149, top=u.tier>=5, rate=top?0:Math.min(100,RATE[u.tier-1]+u.bonus);
     T(X0,y1+6,EN?'② Rank up':'② 승급',8.5,'ink','lm');
-    if(top){T(X1,y1+6,`<span class="gold" style="position:static">★5</span>`,7.6,'ink2','rm');T(421,y1+30,EN?'Highest rank · no further rank ups':'최고 등급 · 더 이상 승급할 수 없습니다',7.14,'gray','mm');}
+    if(top){T(X1,y1+6,`<span class="gold" style="position:static">★5</span>`,7.6,'ink2','rm');T(421,y1+24,EN?'Highest rank · no further rank ups':'최고 등급 · 더 이상 승급할 수 없습니다',7.14,'gray','mm');}
     else{T(X0+(EN?58:40),y1+6,`<span class="gold" style="position:static">★${u.tier} → ★${u.tier+1}</span>`,7.6,'ink2','lm');
       T(X1,y1+6,(EN?'Success ':'성공 ')+rate+'%'+(u.bonus?` <span class="win" style="position:static">(+${u.bonus})</span>`:''),7.6,'ink','rm');
-      T(X0,y1+20,atMax?(EN?'On failure the added chance resets':'실패하면 올린 확률이 사라집니다'):(EN?`Reach Lv.${maxLv(u)} to rank up`:`Lv.${maxLv(u)}이 되면 승급할 수 있습니다`),7.14,atMax?'gray':'ink2','lm');
-      BTN('secondary',X0,y1+29,90,18,EN?'Chance +5%':'확률 +5%',rate<100,'rate');
-      BTN('primary',X0+96,y1+29,X1-X0-96,18,EN?'Rank up':'승급하기',atMax,'rank');}
-    BOX(X0,y1+52,X1-X0,1,'rgba(201,164,118,.6)');
+      BTN('secondary',X0,y1+15,90,18,EN?'Chance +5%':'확률 +5%',rate<100,'rate');
+      BTN('primary',X0+96,y1+15,X1-X0-96,18,atMax?(EN?'Rank up':'승급하기'):(EN?`Needs Lv.${maxLv(u)}`:`Lv.${maxLv(u)} 필요`),atMax,'rank');}
+    BOX(X0,y1+38,X1-X0,1,'rgba(201,164,118,.6)');
     // ③ 스킬 (장착 3칸)
-    const y2=cy+178;T(X0,y2+6,EN?'③ Skills':'③ 스킬',8.5,'ink','lm');
+    const y2=cy+192;T(X0,y2+6,EN?'③ Skills':'③ 스킬',8.5,'ink','lm');
     const TL=EN?['Tier 2','Tier 3','Ultimate']:['티어 2','티어 3','궁극기'];
-    [0,1,2].forEach(i=>{const y=y2+14+i*19,s=u.sk[i],need=i+3;
+    [0,1,2].forEach(i=>{const y=y2+12+i*18,s=u.sk[i],need=i+3;
       N('jiwon/01_타일/'+(s?'label_brown':'label_brown'),X0,y+2,38,15,4,s?'':'opacity:.35');T(X0+19,y+9.5,TL[i],7.14,'cream','mm',s?'':'opacity:.6');
       if(!s){T(X0+44,y+9.5,EN?`Unlocks at ★${need}`:`★${need}이 되면 열립니다`,7.14,'gray','lm');return;}
       T(X0+44,y+9.5,`${s.n} <span class="gold" style="position:static">Lv.${s.lv}</span>`,7.14,'ink','lm',anim=='sk'+i?'animation:fd .3s':'');
       if(i<2)BTN('secondary',X1-66,y+1,32,17,EN?'Swap':'교체',true,'swap'+i,7.14);
       BTN('secondary',X1-32,y+1,32,17,EN?'Up':'강화',true,'up'+i,7.14);});
     // 아래 한 줄
-    BOX(X0,cy+252,X1-X0,1,'rgba(201,164,118,.6)');
-    const m=msg||(short&&!atMax?[EN?`Not enough gold · ${c-gold} G more`:`골드 부족 · ${c-gold} G 더 필요`,'lose']:ready(u)?[EN?'Ready to rank up!':'승급할 준비가 되었습니다!','win']:[EN?'Train to fill the EXP bar.':'훈련해서 EXP를 채우세요.','gray']);
-    T(421,cy+263,m[0],7.6,m[1]+(msg?' fd':''),'mm');
+    BOX(X0,cy+259,X1-X0,1,'rgba(201,164,118,.6)');
+    const m=msg||(short&&!atMax&&cnt>0?[EN?'Lower the count or earn more gold':'횟수를 줄이거나 골드를 더 모으세요','gray']:ready(u)?[EN?'Ready! A failed rank up resets the added chance':'승급 준비 완료 · 실패하면 올린 확률이 사라집니다','win']:[EN?'Train to fill the EXP bar.':'훈련해서 EXP를 채우세요.','gray']);
+    T(421,cy+267,m[0],7.6,m[1]+(msg?' fd':''),'mm');
     // 스킬 고르기 쪽지 (★3/★4 승급 직후, 교체)
     if(pick!=null){const k=pick;BOX(R0-6,86,234,330,'rgba(40,20,8,.35)','border-radius:4px');
       N('02_panels/panel_parchment_light',R0+16,190,190,128,6,'transform:rotate(-1deg);filter:drop-shadow(0 3px 0 rgba(0,0,0,.3))');
@@ -190,9 +214,11 @@ function draw(){
     H+=`<div class="t" style="left:${x+22}px;top:${y+11}px;font-size:8px;color:#fcd5a9;transform:translateY(-50%);${f}">${EN?t[2]:t[1]}</div>`;});
   $('bk').innerHTML=H;anim='';
   document.querySelectorAll('#bk .hit').forEach(h=>h.onclick=()=>{const d=h.dataset,uu=units.find(x=>x.id==sel);msg=null;
-    if(d.u){sel=d.u;pick=null;}
+    if(d.u){sel=d.u;pick=null;cnt=1;}
     else if(d.pk){const k=pick;uu.sk[k]={n:d.pk,lv:1};pick=null;anim='sk'+k;msg=[EN?'Skill learned.':'스킬을 배웠습니다.','win'];}
-    else if(d.act=='train'){gold-=COST(uu.lv);uu.exp+=10;if(uu.exp>=100){uu.exp=0;uu.lv++;anim='lv';msg=[EN?`Level up! Now Lv.${uu.lv}`:`레벨 업! Lv.${uu.lv}이 되었습니다`,'win'];}else msg=[EN?'Training done · +10 EXP':'훈련 완료 · EXP +10','ink2'];}
+    else if(d.act&&d.act.startsWith('c_')){const k=d.act.slice(2),mx=maxCnt(uu);cnt=k=='zero'?0:k=='dec'?Math.max(0,cnt-1):k=='inc'?Math.min(mx,cnt+1):mx;}
+    else if(d.act=='train'){const p=plan(uu,cnt),lv0=uu.lv;gold-=p.cost;uu.lv=p.lv;uu.exp=p.exp;
+      if(uu.lv>lv0){anim='lv';msg=[EN?`Level up! Now Lv.${uu.lv}`:`레벨 업! Lv.${uu.lv}이 되었습니다`,'win'];}else msg=[EN?`Training done · +${p.k*10} EXP`:`훈련 완료 · EXP +${p.k*10}`,'ink2'];cnt=1;}
     else if(d.act=='rate'){uu.bonus+=5;msg=[EN?'Success chance +5%':'성공 확률 +5%','ink2'];}
     else if(d.act=='rank'){const r=Math.min(100,RATE[uu.tier-1]+uu.bonus);uu.bonus=0;
       if(Math.random()*100<r){uu.tier++;msg=[EN?`Ranked up to ★${uu.tier}!`:`★${uu.tier}로 승급했습니다!`,'win'];if(uu.tier==3||uu.tier==4)pick=uu.tier-3;if(uu.tier==5)uu.sk[2]={n:uu.cls+'_U_S',lv:1};}
@@ -210,6 +236,6 @@ const cv=document.createElement('canvas').getContext('2d');function T_W(s,size){
 ['roster','goldv'].forEach(id=>$(id).onchange=()=>{reset();draw();});$('en').onchange=draw;$('lay').onchange=draw;$('reset').onclick=()=>{reset();draw();};
 // hash: roster,gold,en,selIndex,pick
 const h=location.hash.slice(1).split(',');if(h[0])$('roster').value=h[0];if(h[1])$('goldv').value=h[1];if(h[2]=='1')$('en').checked=true;
-reset();if(h[3])sel=BASE[+h[3]][0];if(h[4])pick=+h[4];if(h[5])$('lay').value=h[5];draw();document.fonts.ready.then(draw);
+reset();if(h[3])sel=BASE[+h[3]][0];if(h[4])pick=+h[4];if(h[5])$("lay").value=h[5];if(h[6])cnt=+h[6];draw();document.fonts.ready.then(draw);
 </script>
 </body></html>
