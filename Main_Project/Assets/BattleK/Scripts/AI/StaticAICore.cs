@@ -170,8 +170,6 @@ namespace BattleK.Scripts.AI
 
             _enemySaveManager = EnemySaveManager.Instance;
             _league = LeagueManager.Instance.league;
-
-            RegisterActionStates();
             if (HPBar) HPBar.Bind(this);
         }
 
@@ -207,6 +205,7 @@ namespace BattleK.Scripts.AI
 
         public void Initialize()
         {
+            RegisterActionStates();
             ResetBattleStatistics();
             IsInitialized = true;
             OnStatChanged?.Invoke();
