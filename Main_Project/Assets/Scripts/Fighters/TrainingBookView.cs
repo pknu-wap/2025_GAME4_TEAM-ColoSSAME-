@@ -8,6 +8,7 @@ using UnityEngine.UI;
 // 훈련소 책 화면 표시 전용.
 // 훈련·승급·스킬 동작은 기존 스크립트(GetExpButton·AddRarity·SkillTrainManager·SkillSelectUI) 그대로 두고,
 // 버튼이 눌린 뒤(기존 onClick 다음 순서) 화면을 다시 그리고 결과 한 줄을 보여 준다.
+// 훈련 횟수: 훈련하기를 누르면 GetExpButton.OnClickGetExp()를 고른 횟수만큼 부른다(회당 비용·할인 계산은 기존 그대로).
 public class TrainingBookView : MonoBehaviour
 {
     private static readonly Color Ink = new Color32(0x59, 0x2A, 0x16, 0xFF);
@@ -35,15 +36,22 @@ public class TrainingBookView : MonoBehaviour
     [SerializeField] private Image headerPortrait;
     [SerializeField] private TMP_Text headerName;
     [SerializeField] private TMP_Text headerTierLevel;
+    [SerializeField] private TMP_Text[] statTexts; // HP · ATK · DEF · AGI
 
     [Header("① 훈련")]
     [SerializeField] private TMP_Text expText;
     [SerializeField] private RectTransform expFill;
-    [SerializeField] private GameObject costRow;
-    [SerializeField] private TMP_Text expGainText;
-    [SerializeField] private TMP_Text costText;
-    [SerializeField] private TMP_Text maxLevelText;
+    [SerializeField] private RectTransform expPreview;
+    [SerializeField] private GameObject costRow;     // 횟수 줄 + 금액 줄
+    [SerializeField] private TMP_Text costText;      // 🪙 n G 사용 · 훈련 후 n G
+    [SerializeField] private GameObject maxLevelText; // 최고 레벨 안내 2줄
     [SerializeField] private Button trainButton;
+    [SerializeField] private TMP_Text trainLabel;
+    [SerializeField] private Button countZeroButton;
+    [SerializeField] private Button countDownButton;
+    [SerializeField] private Button countUpButton;
+    [SerializeField] private Button countMaxButton;
+    [SerializeField] private TMP_InputField countInput;
 
     [Header("② 승급")]
     [SerializeField] private TMP_Text rankArrowText;
@@ -53,6 +61,7 @@ public class TrainingBookView : MonoBehaviour
     [SerializeField] private Button rateUpButton;
     [SerializeField] private TMP_Text rateUpLabel;
     [SerializeField] private Button rankButton;
+    [SerializeField] private TMP_Text rankLabel;
     [SerializeField] private TMP_Text topRankText;
 
     [Header("③ 스킬 (티어 2 · 티어 3 · 궁극기)")]
@@ -77,6 +86,8 @@ public class TrainingBookView : MonoBehaviour
     private Color _noteColor;
     private string _noteUnitId;
     private bool _hooked;
+    private int _count = 1;
+    private string _countUnitId;
 
     private void OnEnable()
     {
@@ -112,6 +123,15 @@ public class TrainingBookView : MonoBehaviour
                 if (b != null) b.onClick.AddListener(OnCardClicked);
             }
         if (trainButton != null) trainButton.onClick.AddListener(OnTrained);
+        if (countZeroButton != null) countZeroButton.onClick.AddListener(() => SetCount(0));
+        if (countDownButton != null) countDownButton.onClick.AddListener(() => SetCount(_count - 1));
+        if (countUpButton != null) countUpButton.onClick.AddListener(() => SetCount(_count + 1));
+        if (countMaxButton != null) countMaxButton.onClick.AddListener(() => SetCount(MaxCount(Selected())));
+        if (countInput != null)
+        {
+            countInput.contentType = TMP_InputField.ContentType.IntegerNumber;
+            countInput.onEndEdit.AddListener(v => { int n; SetCount(int.TryParse(v, out n) ? n : _count); });
+        }
         if (rateUpButton != null) rateUpButton.onClick.AddListener(OnRateUp);
         if (rankButton != null) rankButton.onClick.AddListener(OnRankUp);
         if (skillUpButtons != null)
@@ -142,13 +162,32 @@ public class TrainingBookView : MonoBehaviour
         Refresh();
     }
 
+    private void SetCount(int n)
+    {
+        _count = Mathf.Clamp(n, 0, Mathf.Max(MaxCount(Selected()), 0));
+        Refresh();
+    }
+
+    // 고른 횟수만큼 기존 훈련을 부른다. 한 번마다 그때 레벨 비용으로 골드를 쓰므로 미리 보인 합계와 같다.
     private void OnTrained()
     {
         Unit u = Selected();
-        if (u == null || u.Id != _before.unitId) { Refresh(); return; }
+        if (u == null || u.Id != _before.unitId || getExpButton == null) { Refresh(); return; }
+        int done = 0;
+        for (int i = 0; i < _count; i++)
+        {
+            int maxLv = UnitCostCalculator.GetMaxLevelByRarity(u.Tier);
+            if (u.Level >= maxLv || UserManager.Instance.user.money < CostAt(u.Level)) break;
+            float exp = u.EXP; int lv = u.Level;
+            getExpButton.OnClickGetExp();
+            u = Selected();
+            if (u == null || (u.EXP == exp && u.Level == lv)) break;
+            done++;
+        }
+        _count = 1;
+        if (u == null || done == 0) { Refresh(); return; }
         if (u.Level > _before.level) SetNote(Loc.Get("train_note_levelup", u.Level), Win);
-        else if (u.EXP != _before.exp) SetNote(Loc.Get("train_note_done", (int)UnitCostCalculator.EXP_GAIN), Ink2);
-        else Refresh();
+        else SetNote(Loc.Get("train_note_done", done * (int)UnitCostCalculator.EXP_GAIN), Ink2);
     }
 
     private void OnRateUp()
@@ -190,27 +229,55 @@ public class TrainingBookView : MonoBehaviour
         int maxLv = UnitCostCalculator.GetMaxLevelByRarity(u.Tier);
         bool atMax = u.Level >= maxLv;
         bool topRank = u.Tier >= 5;
-        int cost = TrainingCost(u);
         int gold = UserManager.Instance.user.money;
-        bool shortGold = !atMax && gold < cost;
+        if (_countUnitId != u.Id) { _countUnitId = u.Id; _count = 1; }
+        int maxCount = MaxCount(u);
+        _count = Mathf.Clamp(_count, 0, atMax ? 0 : Mathf.Max(maxCount, 1));
+        int planLv, planCount; float planExp;
+        int cost = Plan(u, _count, out planLv, out planExp, out planCount);
+        bool shortGold = !atMax && _count > 0 && gold < cost;
 
         // 머리
         if (headerName != null) headerName.text = Loc.UnitName(u.Id, u.UnitName);
         if (headerTierLevel != null)
             headerTierLevel.text = $"{CharacterBookFormat.Stars(u.Tier, true)}  Lv.{u.Level} <color=#6E6052>/ {maxLv}</color>";
+        RefreshStats(u);
 
         // ① 훈련
-        if (expText != null) expText.text = $"EXP {u.EXP:0} / 100";
+        bool preview = !atMax && _count > 0;
+        if (expText != null)
+            expText.text = $"EXP {u.EXP:0} / 100" + (preview
+                ? $" <color={GoldHex}>→ {(planLv > u.Level ? $"Lv.{planLv} · " : "")}{planExp:0}</color>" : "");
         SetFill(expFill, atMax ? 1f : u.EXP / 100f);
+        if (expPreview != null)
+        {
+            float from = u.EXP / 100f, to = planLv > u.Level ? 1f : planExp / 100f;
+            expPreview.gameObject.SetActive(preview && to > from);
+            expPreview.anchorMin = new Vector2(from, expPreview.anchorMin.y);
+            expPreview.anchorMax = new Vector2(to, expPreview.anchorMax.y);
+        }
         if (costRow != null) costRow.SetActive(!atMax);
-        if (expGainText != null) expGainText.text = Loc.Get("train_exp_gain", (int)UnitCostCalculator.EXP_GAIN);
+        if (countInput != null && !countInput.isFocused) countInput.SetTextWithoutNotify(_count.ToString());
+        if (countZeroButton != null) countZeroButton.interactable = _count > 0;
+        if (countDownButton != null) countDownButton.interactable = _count > 0;
+        if (countUpButton != null) countUpButton.interactable = _count < maxCount;
+        if (countMaxButton != null) countMaxButton.interactable = _count < maxCount;
         if (costText != null)
         {
-            costText.text = $"{cost} G";
-            costText.color = shortGold ? Lose : Ink;
+            string used = Loc.Get("train_cost_spent", shortGold ? $"<color=#7E2020>{cost} G</color>" : $"<color=#592A16>{cost} G</color>");
+            string after = shortGold
+                ? $"<color=#7E2020>{Loc.Get("train_cost_short", cost - gold)}</color>"
+                : Loc.Get("train_cost_after", $"<color=#592A16>{gold - cost:N0} G</color>");
+            costText.text = $"{used}  ·  {after}"; // 앞의 동전 아이콘은 같은 줄의 Image
+            costText.color = Ink2;
         }
-        if (maxLevelText != null) maxLevelText.gameObject.SetActive(atMax);
-        if (trainButton != null) trainButton.interactable = !atMax && !shortGold;
+        if (maxLevelText != null) maxLevelText.SetActive(atMax);
+        if (trainButton != null)
+        {
+            trainButton.gameObject.SetActive(!atMax);
+            trainButton.interactable = _count > 0 && !shortGold;
+        }
+        if (trainLabel != null) trainLabel.text = _count > 1 ? Loc.Get("train_button_n", _count) : Loc.Get("playertrain_007");
 
         // ② 승급
         float rate = addRarity != null ? addRarity.GetSuccessRateFor(u) : 0f;
@@ -226,12 +293,8 @@ public class TrainingBookView : MonoBehaviour
                 : Loc.Get("train_success", rate.ToString("0"))
                   + (u.bonusSuccessRarity > 0 ? $" <color=#2E5E22>(+{u.bonusSuccessRarity:0})</color>" : "");
         }
-        if (rankConditionText != null)
-        {
-            rankConditionText.gameObject.SetActive(!topRank);
-            rankConditionText.text = atMax ? Loc.Get("train_rank_fail_note") : Loc.Get("train_rank_need", maxLv);
-            rankConditionText.color = atMax ? Gray : Ink2;
-        }
+        if (rankConditionText != null) rankConditionText.gameObject.SetActive(false);
+        if (rankLabel != null) rankLabel.text = atMax ? Loc.Get("train_rank_button") : Loc.Get("train_rank_need_short", maxLv);
         if (rankButtons != null) rankButtons.SetActive(!topRank);
         if (topRankText != null) topRankText.gameObject.SetActive(topRank);
         if (rateUpButton != null) rateUpButton.interactable = !topRank && rate < 100f;
@@ -245,8 +308,8 @@ public class TrainingBookView : MonoBehaviour
         if (noteText != null)
         {
             if (_note != null && _noteUnitId == u.Id) { noteText.text = _note; noteText.color = _noteColor; }
-            else if (shortGold) { noteText.text = Loc.Get("train_note_short", cost - gold); noteText.color = Lose; }
-            else if (atMax && !topRank) { noteText.text = Loc.Get("train_note_ready"); noteText.color = Win; }
+            else if (shortGold) { noteText.text = Loc.Get("train_note_short_count"); noteText.color = Gray; }
+            else if (atMax && !topRank) { noteText.text = Loc.Get("train_note_ready_fail"); noteText.color = Win; }
             else if (atMax) { noteText.text = Loc.Get("train_note_max"); noteText.color = Gray; }
             else { noteText.text = Loc.Get("train_note_default"); noteText.color = Gray; }
         }
@@ -332,10 +395,57 @@ public class TrainingBookView : MonoBehaviour
         }
     }
 
-    private int TrainingCost(Unit u)
+    private int CostAt(int level)
     {
-        int baseCost = UnitCostCalculator.CalculateGoldCost(u.Level);
+        int baseCost = UnitCostCalculator.CalculateGoldCost(level);
         return buildingUpgradeManager != null ? buildingUpgradeManager.GetDiscountedTrainingCost(baseCost) : baseCost;
+    }
+
+    // n회 훈련 결과(AddUnitExp와 같은 규칙: 100마다 레벨 업, 최고 레벨에서 멈춤)와 총비용.
+    private int Plan(Unit u, int n, out int lv, out float exp, out int done)
+    {
+        lv = u.Level; exp = u.EXP; done = 0;
+        int maxLv = UnitCostCalculator.GetMaxLevelByRarity(u.Tier), cost = 0;
+        while (done < n && lv < maxLv)
+        {
+            cost += CostAt(lv);
+            exp += UnitCostCalculator.EXP_GAIN;
+            while (exp >= 100f) { exp -= 100f; lv++; }
+            done++;
+        }
+        if (lv >= maxLv) exp = 0f;
+        return cost;
+    }
+
+    // 가진 골드로 할 수 있는 최대 횟수.
+    private int MaxCount(Unit u)
+    {
+        if (u == null || UserManager.Instance == null || UserManager.Instance.user == null) return 0;
+        int lv = u.Level, gold = UserManager.Instance.user.money, k = 0;
+        float exp = u.EXP;
+        int maxLv = UnitCostCalculator.GetMaxLevelByRarity(u.Tier);
+        while (lv < maxLv && gold >= CostAt(lv) && k < 999)
+        {
+            gold -= CostAt(lv);
+            exp += UnitCostCalculator.EXP_GAIN;
+            while (exp >= 100f) { exp -= 100f; lv++; }
+            k++;
+        }
+        return k;
+    }
+
+    private void RefreshStats(Unit u)
+    {
+        if (statTexts == null) return;
+        Stat_Distribution st = null;
+        if (UnitDataManager.Instance != null && UnitDataManager.Instance.IsLoaded)
+        {
+            CharacterData data = UnitDataManager.Instance.GetCharacterData(u.Id);
+            if (data != null) st = data.Stat_Distribution;
+        }
+        int[] v = st != null ? new[] { st.HP, st.ATK, st.DEF, st.AGI } : null;
+        for (int i = 0; i < statTexts.Length; i++)
+            if (statTexts[i] != null) statTexts[i].text = v != null && i < v.Length ? v[i].ToString() : "-";
     }
 
     private static void SetFill(RectTransform fill, float value)
