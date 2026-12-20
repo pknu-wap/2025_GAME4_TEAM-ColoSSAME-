@@ -424,13 +424,15 @@ namespace BattleK.Scripts.AI
 
         private void RegisterActionStates()
         {
+            StaticSkillState skillState = null;
             if (runtimeStat?.EquippedSkills is { Count: > 0 })
             {
-                _actionCandidates.Add(new StaticSkillState(this, ResolvedSkills));
+                skillState = new StaticSkillState(this, ResolvedSkills);
+                _actionCandidates.Add(skillState);
             }
             _actionCandidates.Add(new StaticRetreatState(this));
             _actionCandidates.Add(new StaticAttackState(this, NormalAttack));
-            _actionCandidates.Add(new StaticChaseState(this));
+            _actionCandidates.Add(new StaticChaseState(this, NormalAttack, skillState));
             _actionCandidates.Add(new StaticIdleState(this));
             _actionCandidates.Add(new StaticSearchState(this));
         }
