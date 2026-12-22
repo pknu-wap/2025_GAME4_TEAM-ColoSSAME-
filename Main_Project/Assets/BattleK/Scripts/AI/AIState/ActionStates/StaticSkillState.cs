@@ -44,23 +44,46 @@ namespace BattleK.Scripts.AI.StaticScoreState.ActionStates
             }
             return _selectedSkill != null;
         }
+        
+        public bool NeedsRepositioning(Transform target)
+        {
+            if (_isExecuting || !target) return false;
 
-        public void Enter() { }
+            foreach (var skill in _runtimeSkills)
+            {
+                if (!skill.IsReady) continue;
+
+                var data = skill.Data;
+                if (data.TargetType != SkillSO.TargetingType.Enemy) continue;
+                if (!data.IsTargetAligned(_ai, target)) return true;
+            }
+
+            return false;
+        }
+
+        public void Enter()
+        {
+            _isExecuting = true;
+            if (_targetForSkill && _targetForSkill != _ai.transform)
+                _ai.LookAt(_targetForSkill.position);
+        }
 
         public IEnumerator Execute()
         {
-            if (_selectedSkill == null) yield break;
-            
-            _isExecuting = true;
+            if (_selectedSkill == null)
+            {
+                _isExecuting = false;
+                yield break;
+            }
+
             _ai.StopMovement();
-            
             var data = _selectedSkill.Data;
 
             _ai.PlayAnimation(PlayerState.ATTACK, data.AnimationIndex);
             _selectedSkill.ResetCooldown();
-            
+
             yield return data.ExecuteSkillRoutine(_ai, _targetForSkill);
-            
+
             _isExecuting = false;
             _ai.MainMachine.ChangeState(new StaticIdleState(_ai));
         }
