@@ -1,6 +1,7 @@
 using System.Collections;
 using BattleK.Scripts.Data.Stat;
 using Colosseum.Character;
+using TMPro;
 using UnityEngine;
 
 namespace TeamManage
@@ -8,6 +9,8 @@ namespace TeamManage
     public class UnitListPage : MonoBehaviour
     {
         [SerializeField] private CharacterList characterList;
+        [Tooltip("보유 용병 n / 9")]
+        [SerializeField] private TMP_Text countText;
 
         private TeamManageController controller;
 
@@ -33,17 +36,27 @@ namespace TeamManage
 
         private void OnEnable()
         {
-            Loc.Changed += characterList.Refresh;
+            Loc.Changed += Refresh;
             StartCoroutine(RefreshNextFrame());
         }
 
-        private void OnDisable() => Loc.Changed -= characterList.Refresh;
+        private void OnDisable() => Loc.Changed -= Refresh;
+
+        private void Refresh()
+        {
+            characterList.Refresh();
+            if (countText == null) return;
+
+            int count = 0;
+            foreach (Unit _ in characterList.OwnedUnits) count++;
+            countText.text = Loc.Get("manage_roster", count, UserManager.MaxOwnedUnits);
+        }
 
         private IEnumerator RefreshNextFrame()
         {
             yield return null;
 
-            characterList.Refresh();
+            Refresh();
 
             Unit target = Controller != null ? Controller.SelectedUnit : null;
             if (target == null) target = characterList.GetFirstUnit();

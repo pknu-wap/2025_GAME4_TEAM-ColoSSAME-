@@ -4,32 +4,44 @@ using BattleK.UI.Book;
 using Colosseum.Character;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace TeamManage
 {
     public class ItemPage : BookPage
     {
         [Header("왼쪽 페이지")]
-        [Tooltip("치료소와 공용인 CharacterDetail")]
-        [SerializeField] private CharacterDetail unitPanel;
-        [SerializeField] private EquipSlotView equippedItemSlot;
+        [SerializeField] private EquippedPanel equippedPanel;
 
-        [Header("오른쪽 페이지")]
-        [Tooltip("ItemEntryView들을 자식으로 가진 부모. 여러 개면 순서대로 이어서 채운다.")]
-        [SerializeField] private List<Transform> itemEntryParents = new List<Transform>();
+        [Header("오른쪽 페이지 - 목록")]
+        [SerializeField] private GameObject listRoot;
+        [SerializeField] private ItemEntryView[] itemEntries;
+        [Tooltip("분류 버튼: 전체, 그다음은 displayCategories 순서")]
+        [SerializeField] private Button[] categoryButtons;
+        [SerializeField] private Sprite categoryNormalSprite;
+        [SerializeField] private Sprite categorySelectedSprite;
+        [Tooltip("한 쪽에 다 들어가면 숨긴다")]
+        [SerializeField] private GameObject pagerRoot;
+        [SerializeField] private Button prevPageButton;
+        [SerializeField] private Button nextPageButton;
+
+        [Header("오른쪽 페이지 - 상세")]
+        [SerializeField] private ItemDetailPanel detailPanel;
 
         [Header("아이템 데이터")]
         [SerializeField] private ItemDatabase itemDatabase;
-        [Tooltip("표시할 카테고리. 비우면 전체")]
+        [Tooltip("장착할 수 있는 카테고리")]
         [SerializeField] private List<ItemCategory> displayCategories = new List<ItemCategory>();
 
-        [Header("안내 메시지 (선택 사항)")]
+        [Header("아래 한 줄")]
         [SerializeField] private TMP_Text messageText;
 
-        private readonly List<ItemEntryData> emptyItems = new List<ItemEntryData>();
-        private readonly List<ItemEntryView> entryViews = new List<ItemEntryView>();
+        private readonly List<ItemCategory> filter = new List<ItemCategory>();
+        private List<ItemEntryData> entries = new List<ItemEntryData>();
         private PagedSlotFiller<ItemEntryData> pager;
         private TeamManageController controller;
+        private int category;
+        private int detailItemId = EquipmentService.NoItem;
         private bool collected;
         private bool isOpen;
 
@@ -42,21 +54,15 @@ namespace TeamManage
             }
         }
 
-        public void NextPage()
-        {
-            EnsureCollected();
-            pager?.NextPage();
-        }
+        private Unit SelectedUnit => Controller != null ? Controller.SelectedUnit : null;
 
-        public void PrevPage()
-        {
-            EnsureCollected();
-            pager?.PrevPage();
-        }
+        private bool IsDetailOpen => detailItemId != EquipmentService.NoItem;
 
         protected override void OnPageOpened()
         {
             isOpen = true;
+            category = 0;
+            detailItemId = EquipmentService.NoItem;
             Subscribe(true);
             SetMessage(string.Empty);
             Refresh(false);
@@ -71,9 +77,14 @@ namespace TeamManage
         private void OnDestroy()
         {
             Subscribe(false);
-            foreach (ItemEntryView entry in entryViews)
-                if (entry != null) entry.Clicked -= HandleEntryClicked;
-            if (equippedItemSlot != null) equippedItemSlot.Clicked -= HandleEquippedSlotClicked;
+            if (!collected) return;
+
+            foreach (ItemEntryView entry in itemEntries)
+            {
+                if (entry == null) continue;
+                entry.Clicked -= HandleEntryClicked;
+                entry.LongPressed -= HandleEntryLongPressed;
+            }
         }
 
         private void Subscribe(bool on)
@@ -82,108 +93,131 @@ namespace TeamManage
             if (on) Loc.Changed += HandleLanguageChanged;
             if (Controller == null) return;
 
-            Controller.EquipmentChanged -= HandleEquipmentChanged;
+            Controller.EquipmentChanged -= HandleUnitChanged;
+            Controller.UnitStepped -= HandleUnitChanged;
             Controller.MessageRaised -= SetMessage;
             if (!on) return;
 
-            Controller.EquipmentChanged += HandleEquipmentChanged;
+            Controller.EquipmentChanged += HandleUnitChanged;
+            Controller.UnitStepped += HandleUnitChanged;
             Controller.MessageRaised += SetMessage;
         }
 
-        private void HandleEquipmentChanged(Unit unit)
+        private void HandleUnitChanged(Unit unit)
         {
             if (isOpen) Refresh(true);
         }
 
         private void HandleLanguageChanged()
         {
-            if (isOpen) Refresh(true);
+            if (!isOpen) return;
+            SetMessage(string.Empty);
+            Refresh(true);
         }
 
+        // 알릴 것이 없으면 사용 방법을 보여 준다.
         private void SetMessage(string message)
         {
-            if (messageText != null) messageText.text = message;
+            bool hint = string.IsNullOrEmpty(message);
+            SetMessage(hint ? Loc.Get("manage_hint_item") : message, hint ? CharacterBookFormat.Ink2 : CharacterBookFormat.Lose);
+        }
+
+        private void SetMessage(string message, Color color)
+        {
+            if (messageText == null) return;
+            messageText.text = message;
+            messageText.color = color;
         }
 
         private void Refresh(bool keepPage)
         {
             EnsureCollected();
 
-            Unit unit = Controller != null ? Controller.SelectedUnit : null;
-            if (unit == null || UserManager.Instance == null)
-            {
-                if (unitPanel != null) unitPanel.Clear();
-                if (equippedItemSlot != null) equippedItemSlot.Clear();
-                pager?.SetItems(emptyItems, false);
-                return;
-            }
+            Unit unit = SelectedUnit;
+            equippedPanel.Show(Controller, unit);
 
-            if (unitPanel != null)
-            {
-                unitPanel.CoroutineHost = this;
-                unitPanel.ShowCharacter(unit);
-            }
+            filter.Clear();
+            if (category == 0) filter.AddRange(displayCategories);
+            else filter.Add(displayCategories[category - 1]);
 
-            RefreshEquippedSlot(unit);
+            entries = unit != null && UserManager.Instance != null
+                ? EquipmentService.BuildItemEntries(UserManager.Instance.user, unit, itemDatabase, filter)
+                : new List<ItemEntryData>();
+            pager.SetItems(entries, keepPage);
+            pagerRoot.SetActive(entries.Count > itemEntries.Length);
 
-            List<ItemEntryData> entries = EquipmentService.BuildItemEntries(
-                UserManager.Instance.user, unit, itemDatabase, displayCategories);
-            pager?.SetItems(entries, keepPage);
+            for (int i = 0; i < categoryButtons.Length; i++)
+                categoryButtons[i].image.sprite = i == category ? categorySelectedSprite : categoryNormalSprite;
+
+            int index = entries.FindIndex(e => e.Item.id == detailItemId);
+            if (index < 0) detailItemId = EquipmentService.NoItem;
+            listRoot.SetActive(!IsDetailOpen);
+            detailPanel.gameObject.SetActive(IsDetailOpen);
+            if (IsDetailOpen) detailPanel.Show(unit, entries[index], index, entries.Count);
         }
 
-        private void RefreshEquippedSlot(Unit unit)
+        private void SelectCategory(int index)
         {
-            if (equippedItemSlot == null) return;
-
-            ItemData equipped = unit.equippedItemId != EquipmentService.NoItem && itemDatabase != null
-                ? itemDatabase.GetById(unit.equippedItemId)
-                : null;
-
-            if (equipped != null) equippedItemSlot.SetContent(equipped.icon, Loc.ItemDescription(equipped),equipped.id.ToString());
-            else equippedItemSlot.Clear();
+            category = index;
+            SetMessage(string.Empty);
+            Refresh(false);
         }
 
-        private void HandleEntryClicked(ItemEntryView entry)
+        private void ToggleItem(int itemId)
         {
-            Unit unit = Controller != null ? Controller.SelectedUnit : null;
+            Unit unit = SelectedUnit;
             if (unit == null || UserManager.Instance == null) return;
 
-            Controller.CommitEquipment(unit, EquipmentService.ToggleItem(UserManager.Instance.user, unit, entry.ItemId));
+            EquipResult result = EquipmentService.ToggleItem(UserManager.Instance.user, unit, itemId);
+            Controller.CommitEquipment(unit, result);
+
+            string itemName = Loc.ItemName(itemDatabase.GetById(itemId));
+            if (result == EquipResult.Equipped)
+                SetMessage(Loc.Get("manage_msg_on", itemName), CharacterBookFormat.Win);
+            else if (result == EquipResult.Unequipped)
+                SetMessage(Loc.Get("manage_msg_off", itemName), CharacterBookFormat.Ink2);
         }
 
-        private void HandleEquippedSlotClicked(EquipSlotView slot)
+        private void OpenDetail(int itemId)
         {
-            Unit unit = Controller != null ? Controller.SelectedUnit : null;
-            if (unit == null) return;
-
-            Controller.CommitEquipment(unit, EquipmentService.UnequipItem(unit));
+            detailItemId = itemId;
+            SetMessage(string.Empty);
+            Refresh(true);
         }
+
+        private void StepDetail(int step)
+        {
+            int index = entries.FindIndex(e => e.Item.id == detailItemId);
+            if (index >= 0) OpenDetail(entries[(index + step + entries.Count) % entries.Count].Item.id);
+        }
+
+        private void HandleEntryClicked(ItemEntryView entry) => ToggleItem(entry.ItemId);
+
+        private void HandleEntryLongPressed(ItemEntryView entry) => OpenDetail(entry.ItemId);
 
         private void EnsureCollected()
         {
             if (collected) return;
 
-            foreach (Transform parent in itemEntryParents)
+            foreach (ItemEntryView entry in itemEntries)
             {
-                if (parent == null) continue;
-
-                foreach (Transform child in parent)
-                {
-                    ItemEntryView entry = child.GetComponent<ItemEntryView>();
-                    if (entry == null) continue;
-
-                    entry.Clicked += HandleEntryClicked;
-                    entryViews.Add(entry);
-                }
+                entry.Clicked += HandleEntryClicked;
+                entry.LongPressed += HandleEntryLongPressed;
             }
 
-            if (entryViews.Count == 0)
-                Debug.LogError("[ItemPage] ItemEntryView를 찾지 못했습니다. itemEntryParents를 확인하세요.", this);
+            pager = new PagedSlotFiller<ItemEntryData>(itemEntries);
+            prevPageButton.onClick.AddListener(pager.PrevPage);
+            nextPageButton.onClick.AddListener(pager.NextPage);
 
-            pager = new PagedSlotFiller<ItemEntryData>(entryViews);
+            for (int i = 0; i < categoryButtons.Length; i++)
+            {
+                int index = i;
+                categoryButtons[i].onClick.AddListener(() => SelectCategory(index));
+            }
 
-            if (equippedItemSlot != null) equippedItemSlot.Clicked += HandleEquippedSlotClicked;
-            if (itemDatabase == null) Debug.LogError("[ItemPage] itemDatabase가 연결되지 않았습니다.", this);
+            detailPanel.ListRequested += () => OpenDetail(EquipmentService.NoItem);
+            detailPanel.StepRequested += StepDetail;
+            detailPanel.EquipRequested += () => ToggleItem(detailItemId);
 
             collected = true;
         }

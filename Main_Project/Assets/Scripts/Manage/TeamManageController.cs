@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BattleK.Scripts.Data.Stat;
 using Colosseum.Character;
 using TMPro;
@@ -10,8 +11,7 @@ namespace TeamManage
     public class TeamManageController : MonoBehaviour
     {
         [Header("메인 오른쪽 페이지")]
-        [Tooltip("치료소와 공용인 CharacterDetail (레벨/스탯 텍스트 연결)")]
-        [SerializeField] private CharacterDetail detailPanel;
+        [SerializeField] private EquippedPanel detailPanel;
         [Tooltip("유닛을 선택하기 전에는 비활성으로 두는 버튼 (이동은 BookPageButton이 처리)")]
         [SerializeField] private Button skillButton;
         [SerializeField] private Button itemButton;
@@ -19,12 +19,42 @@ namespace TeamManage
         [Header("안내 메시지 (선택 사항)")]
         [SerializeField] private TMP_Text messageText;
 
+        private CharacterList characterList;
+        private SkillPage skillPage;
+
         private string SelectedUnitId { get; set; }
+
+        /// <summary>직업별 스킬 풀 (씬에서 SkillPage에 연결한 것)</summary>
+        public RandomSkillGrantA SkillGrant
+        {
+            get
+            {
+                if (skillPage == null) skillPage = GetComponentInChildren<SkillPage>(true);
+                return skillPage != null ? skillPage.SkillGrant : null;
+            }
+        }
+
+        /// <summary>메인 왼쪽 목록과 같은 순서의 보유 용병</summary>
+        private List<Unit> OrderedUnits
+        {
+            get
+            {
+                if (characterList == null) characterList = GetComponentInChildren<CharacterList>(true);
+                return characterList != null ? new List<Unit>(characterList.OwnedUnits) : new List<Unit>();
+            }
+        }
+
+        public int UnitCount => OrderedUnits.Count;
+
+        public int SelectedIndex => OrderedUnits.FindIndex(u => u.Id == SelectedUnitId);
 
         public Unit SelectedUnit =>
             UserManager.Instance != null ? UserManager.Instance.GetMyUnitById(SelectedUnitId) : null;
 
         public event Action<Unit> EquipmentChanged;
+
+        /// <summary>스킬·아이템 화면에서 ◀ ▶로 용병을 바꿨을 때</summary>
+        public event Action<Unit> UnitStepped;
 
         public event Action<string> MessageRaised;
 
@@ -50,6 +80,17 @@ namespace TeamManage
             ShowMessage(string.Empty);
         }
 
+        /// <summary>이전·다음 용병으로 바꾼다. 끝에서는 반대쪽으로 넘어간다.</summary>
+        public void StepUnit(int step)
+        {
+            List<Unit> units = OrderedUnits;
+            if (units.Count == 0) return;
+
+            int index = Mathf.Max(0, units.FindIndex(u => u.Id == SelectedUnitId));
+            SelectUnit(units[(index + step + units.Count) % units.Count].Id);
+            UnitStepped?.Invoke(SelectedUnit);
+        }
+
         public void ClearSelection()
         {
             SelectedUnitId = null;
@@ -65,6 +106,7 @@ namespace TeamManage
                 case EquipResult.Unequipped:
                     UserManager.Instance.SaveUser();
                     ShowMessage(string.Empty);
+                    RefreshMainDetail();
                     EquipmentChanged?.Invoke(unit);
                     break;
                 case EquipResult.NoFreeSlot:
@@ -81,12 +123,7 @@ namespace TeamManage
 
         private void RefreshMainDetail()
         {
-            if (detailPanel == null) return;
-
-            detailPanel.CoroutineHost = this;
-            Unit unit = SelectedUnit;
-            if (unit != null) detailPanel.ShowCharacter(unit);
-            else detailPanel.Clear();
+            if (detailPanel != null) detailPanel.Show(this, SelectedUnit);
         }
 
         private void SetDetailButtonsInteractable(bool interactable)

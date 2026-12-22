@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using BattleK.Scripts.AI.Skill.Base;
 using BattleK.Scripts.Data.Stat;
 using BattleK.UI.Book;
 using Colosseum.Character;
@@ -11,26 +10,30 @@ namespace TeamManage
     public class SkillPage : BookPage
     {
         [Header("왼쪽 페이지")]
-        [Tooltip("CharacterDetail")]
-        [SerializeField] private CharacterDetail unitPanel;
-        [Tooltip("EquipSlotView 3개를 자식으로 가진 부모")]
-        [SerializeField] private Transform equippedSlotsParent;
+        [SerializeField] private EquippedPanel equippedPanel;
 
         [Header("오른쪽 페이지")]
-        [Tooltip("SkillEntryView들을 자식으로 가진 부모 (최대 5개: 티어3×2, 티어2×2, 궁극기×1)")]
-        [SerializeField] private Transform skillEntriesParent;
+        [Tooltip("위에서부터 궁극기, 티어 3 두 개, 티어 2 두 개")]
+        [SerializeField] private SkillEntryView[] skillEntries;
+        [Tooltip("티어 제목: 궁극기, 티어 3, 티어 2")]
+        [SerializeField] private GameObject[] tierHeaders;
+        [Tooltip("직업의 스킬이 하나도 없을 때")]
+        [SerializeField] private GameObject emptyRoot;
 
         [Header("스킬 데이터")]
         [SerializeField] private RandomSkillGrantA skillGrant;
 
-        [Header("안내 메시지 (선택 사항)")]
+        [Header("아래 한 줄")]
         [SerializeField] private TMP_Text messageText;
 
-        private readonly List<EquipSlotView> equippedSlots = new List<EquipSlotView>();
-        private readonly List<SkillEntryView> entryViews = new List<SkillEntryView>();
+        // skillEntries의 각 줄이 속한 tierHeaders 번호
+        private static readonly int[] HeaderOfEntry = { 0, 1, 1, 2, 2 };
+
         private TeamManageController controller;
         private bool collected;
         private bool isOpen;
+
+        public RandomSkillGrantA SkillGrant => skillGrant;
 
         private TeamManageController Controller
         {
@@ -58,10 +61,9 @@ namespace TeamManage
         private void OnDestroy()
         {
             Subscribe(false);
-            foreach (SkillEntryView entry in entryViews)
+            if (!collected) return;
+            foreach (SkillEntryView entry in skillEntries)
                 if (entry != null) entry.Clicked -= HandleEntryClicked;
-            foreach (EquipSlotView slot in equippedSlots)
-                if (slot != null) slot.Clicked -= HandleEquippedSlotClicked;
         }
 
         private void Subscribe(bool on)
@@ -70,27 +72,35 @@ namespace TeamManage
             if (on) Loc.Changed += HandleLanguageChanged;
             if (Controller == null) return;
 
-            Controller.EquipmentChanged -= HandleEquipmentChanged;
+            Controller.EquipmentChanged -= HandleUnitChanged;
+            Controller.UnitStepped -= HandleUnitChanged;
             Controller.MessageRaised -= SetMessage;
             if (!on) return;
 
-            Controller.EquipmentChanged += HandleEquipmentChanged;
+            Controller.EquipmentChanged += HandleUnitChanged;
+            Controller.UnitStepped += HandleUnitChanged;
             Controller.MessageRaised += SetMessage;
         }
 
-        private void HandleEquipmentChanged(Unit unit)
+        private void HandleUnitChanged(Unit unit)
         {
             if (isOpen) Refresh();
         }
 
         private void HandleLanguageChanged()
         {
-            if (isOpen) Refresh();
+            if (!isOpen) return;
+            SetMessage(string.Empty);
+            Refresh();
         }
 
+        // 알릴 것이 없으면 사용 방법을 보여 준다.
         private void SetMessage(string message)
         {
-            if (messageText != null) messageText.text = message;
+            if (messageText == null) return;
+            bool hint = string.IsNullOrEmpty(message);
+            messageText.text = hint ? Loc.Get("manage_hint_skill", EquipmentService.MaxSkillSlots) : message;
+            messageText.color = hint ? CharacterBookFormat.Ink2 : CharacterBookFormat.Lose;
         }
 
         private void Refresh()
@@ -98,43 +108,22 @@ namespace TeamManage
             EnsureCollected();
 
             Unit unit = Controller != null ? Controller.SelectedUnit : null;
-            if (unit == null)
+            equippedPanel.Show(Controller, unit);
+
+            List<SkillEntryData> entries = SkillCatalog.BuildPoolEntries(skillGrant, unit);
+            var headerUsed = new bool[tierHeaders.Length];
+            bool any = false;
+            for (int i = 0; i < skillEntries.Length; i++)
             {
-                if (unitPanel != null) unitPanel.Clear();
-                foreach (EquipSlotView slot in equippedSlots) slot.Clear();
-                foreach (SkillEntryView entry in entryViews) entry.Clear();
-                return;
+                skillEntries[i].Bind(entries[i]);
+                if (!entries[i].Exists) continue;
+                headerUsed[HeaderOfEntry[i]] = true;
+                any = true;
             }
 
-            if (unitPanel != null)
-            {
-                unitPanel.CoroutineHost = this;
-                unitPanel.ShowCharacter(unit);
-            }
-
-            List<string> equippedNames = EquipmentService.GetEquippedSkillNames(unit);
-            for (int i = 0; i < equippedSlots.Count; i++)
-            {
-                if (i < equippedNames.Count)
-                {
-                    SkillSO skill = SkillCatalog.FindSkill(skillGrant, unit, equippedNames[i], out _);
-                    equippedSlots[i].SetContent(skill != null ? skill.Icon : null, equippedNames[i]);
-                }
-                else
-                {
-                    equippedSlots[i].Clear();
-                }
-            }
-
-            List<SkillEntryData> entries = SkillCatalog.BuildOwnedEntries(skillGrant, unit);
-            if (entries.Count > entryViews.Count)
-                Debug.LogWarning($"[SkillPage] 표시 칸({entryViews.Count})보다 보유 스킬({entries.Count})이 많습니다.", this);
-
-            for (int i = 0; i < entryViews.Count; i++)
-            {
-                if (i < entries.Count) entryViews[i].Bind(entries[i]);
-                else entryViews[i].Clear();
-            }
+            for (int i = 0; i < tierHeaders.Length; i++) tierHeaders[i].SetActive(headerUsed[i]);
+            if (emptyRoot != null) emptyRoot.SetActive(!any);
+            if (messageText != null) messageText.gameObject.SetActive(any);
         }
 
         private void HandleEntryClicked(SkillEntryView entry)
@@ -145,45 +134,10 @@ namespace TeamManage
             Controller.CommitEquipment(unit, EquipmentService.ToggleSkill(unit, entry.SkillName));
         }
 
-        private void HandleEquippedSlotClicked(EquipSlotView slot)
-        {
-            Unit unit = Controller != null ? Controller.SelectedUnit : null;
-            if (unit == null) return;
-
-            Controller.CommitEquipment(unit, EquipmentService.UnequipSkill(unit, slot.Key));
-        }
-
         private void EnsureCollected()
         {
             if (collected) return;
-
-            if (equippedSlotsParent == null || skillEntriesParent == null)
-            {
-                Debug.LogError("[SkillPage] equippedSlotsParent / skillEntriesParent가 연결되지 않았습니다.", this);
-                return;
-            }
-
-            foreach (Transform child in equippedSlotsParent)
-            {
-                EquipSlotView slot = child.GetComponent<EquipSlotView>();
-                if (slot == null) continue;
-
-                slot.Clicked += HandleEquippedSlotClicked;
-                equippedSlots.Add(slot);
-            }
-
-            foreach (Transform child in skillEntriesParent)
-            {
-                SkillEntryView entry = child.GetComponent<SkillEntryView>();
-                if (entry == null) continue;
-
-                entry.Clicked += HandleEntryClicked;
-                entryViews.Add(entry);
-            }
-
-            if (equippedSlots.Count != EquipmentService.MaxSkillSlots)
-                Debug.LogWarning($"[SkillPage] 장착 칸은 {EquipmentService.MaxSkillSlots}개여야 합니다 (현재 {equippedSlots.Count}).", this);
-
+            foreach (SkillEntryView entry in skillEntries) entry.Clicked += HandleEntryClicked;
             collected = true;
         }
     }

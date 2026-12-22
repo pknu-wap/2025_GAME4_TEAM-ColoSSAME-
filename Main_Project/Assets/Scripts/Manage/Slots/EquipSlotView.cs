@@ -1,4 +1,5 @@
 using System;
+using Colosseum.Character;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,6 +11,17 @@ namespace TeamManage
         [SerializeField] private Image iconImage;
         [SerializeField] private TMP_Text itemDesc;
         [SerializeField] private Button button;
+
+        [Header("선택 사항 (비워두면 표시하지 않음)")]
+        [Tooltip("비었을 때 흐리게 할 칸 그림")]
+        [SerializeField] private Image background;
+        [Tooltip("이름 아래 한 줄 (Lv.n)")]
+        [SerializeField] private TMP_Text subText;
+        [Tooltip("비었을 때 보일 표시")]
+        [SerializeField] private GameObject emptyMark;
+        [SerializeField] private string emptyKey = "equip_empty";
+        [Tooltip("상점 그림처럼 여백이 많은 가로 그림을 확대해 보여 준다")]
+        [SerializeField] private bool fitItemIcon;
 
         public string Key { get; private set; }
         public bool IsEmpty => string.IsNullOrEmpty(Key);
@@ -28,20 +40,27 @@ namespace TeamManage
             if (button != null) button.onClick.RemoveListener(HandleClicked);
         }
 
-
-        public void SetContent(Sprite icon, string desc, string key)
+        public void SetContent(Sprite icon, string desc, string sub, string key)
         {
             Key = key;
             if (iconImage != null)
             {
-                iconImage.sprite = icon;
-                iconImage.preserveAspect = true;
-                iconImage.enabled = icon != null;
+                if (fitItemIcon)
+                {
+                    StorageBookView.SetIcon(iconImage, icon);
+                }
+                else
+                {
+                    iconImage.sprite = icon;
+                    iconImage.preserveAspect = true;
+                    iconImage.enabled = icon != null;
+                }
             }
-            if (itemDesc != null) itemDesc.text = desc;
-        }
 
-        public void SetContent(Sprite icon, string key) => SetContent(icon, null, key);
+            SetText(itemDesc, desc, CharacterBookFormat.Ink);
+            SetText(subText, sub, CharacterBookFormat.Ink2);
+            ApplyEmpty(false);
+        }
 
         public void Clear()
         {
@@ -51,7 +70,24 @@ namespace TeamManage
                 iconImage.sprite = null;
                 iconImage.enabled = false;
             }
-            if (itemDesc != null) itemDesc.text = Loc.Get("equip_empty");
+
+            SetText(itemDesc, itemDesc != null ? Loc.Get(emptyKey) : null, CharacterBookFormat.Gray);
+            SetText(subText, string.Empty, CharacterBookFormat.Ink2);
+            ApplyEmpty(true);
+        }
+
+        private void ApplyEmpty(bool empty)
+        {
+            if (background != null) background.color = new Color(1f, 1f, 1f, empty ? .5f : 1f);
+            if (emptyMark != null) emptyMark.SetActive(empty);
+            if (button != null) button.interactable = !empty;
+        }
+
+        private static void SetText(TMP_Text target, string value, Color color)
+        {
+            if (target == null) return;
+            target.text = value;
+            target.color = color;
         }
 
         private void HandleClicked()
