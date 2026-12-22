@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>주점 시안</title>
+<style>
+@font-face{font-family:DNF;src:url("../../../Main_Project/Assets/Ui/DNFBitBitv2/DNFBitBitv2.ttf")}
+body{margin:0;background:#1a1410;color:#eee;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;display:flex;gap:20px;padding:16px;align-items:flex-start}
+#wrap{width:960px;height:540px;position:relative;overflow:hidden;flex:none}
+#stage{width:1920px;height:1080px;transform:scale(.5);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden;background:#000;font-family:DNF}
+.abs{position:absolute}
+img{image-rendering:pixelated}
+#sc{left:0;top:0;width:1920px;height:1080px}
+#sc *{position:absolute;white-space:nowrap}
+.t{line-height:1}
+.ink{color:#592a16}.ink2{color:#754b22}.gray{color:#6e6052}.cream{color:#fcd5a9}.win{color:#2e5e22}.lose{color:#7e2020}.gold{color:#a0521c}.pale{color:#f5e6c8}
+.nine{box-sizing:border-box;border:solid transparent;image-rendering:pixelated}
+.sh{text-shadow:0 3px 0 rgba(0,0,0,.55)}
+#bar{left:0;top:0;width:1920px;height:72px;background:#210101}
+#frame{left:0;top:0;width:1920px;height:72px;box-sizing:border-box;border:solid transparent;border-width:24px 25px;border-image:url("C/jiwon/02_판/plate_dark.png") 24 25 fill / 24px 25px;image-rendering:pixelated}
+#crest{left:32px;top:10px;width:52px;height:52px;background-repeat:no-repeat;background-size:260px 104px;image-rendering:auto}
+#hname{left:96px;top:24px;font-size:24px;color:#f5e6c8;line-height:1;white-space:nowrap}
+#hlv{top:26px;font-size:20px;color:#ffd98a;line-height:1;white-space:nowrap}
+#tier{left:660px;width:600px;top:24px;text-align:center;font-size:24px;color:#f5e6c8;line-height:1}
+#tier b{color:#ffd98a;font-weight:normal}
+#coin{top:20px;width:32px;height:32px}
+#gold{top:26px;font-size:22px;color:#ffd98a;line-height:1;white-space:nowrap}
+#gear{left:1840px;top:10px;width:52px;height:52px;box-sizing:border-box;border:solid transparent;border-width:12px;border-image:url("C/01_buttons/btn_icon_default.png") 6 fill / 12px;image-rendering:pixelated;display:flex;align-items:center;justify-content:center}
+#gear img{width:32px;height:32px;margin:-12px}
+table{border-collapse:collapse;font-size:12px}
+td,th{border:1px solid #555;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#333}
+.fd{animation:fd .25s ease-out}@keyframes fd{from{opacity:0}to{opacity:1}}
+#sc .hit{cursor:pointer}
+</style></head><body>
+<div id="wrap"><div id="stage">
+  <div id="sc" class="abs"></div>
+  <div id="bar" class="abs"></div><div id="frame" class="abs"></div>
+  <div id="crest" class="abs"></div><div id="hname" class="abs"></div><div id="hlv" class="abs">Lv.3</div>
+  <div id="tier" class="abs"><b>★1</b> 입문 리그</div>
+  <img id="coin" class="abs" src="C/07_icons_color/item_money.png"><div id="gold" class="abs"></div>
+  <div id="gear" class="abs"><img src="C/07_icons_color/ui_settings.png"></div>
+</div></div>
+
+<div style="width:560px">
+<p style="margin:0 0 8px">
+ 보유 골드 <select id="goldv"><option value="1250">1,250</option><option value="5000">5,000</option><option value="350">350 (10회 부족)</option><option value="50">50 (부족)</option></select>
+ 보유 용병 <select id="own"><option value="6">6명</option><option value="9">9명 (꽉 참)</option></select>
+ 천장 <select id="pity"><option value="3">3회 진행</option><option value="9">9회 진행 (다음 확정)</option></select>
+ <label><input type="checkbox" id="en"> 영어</label> <button id="reset">처음 상태로</button></p>
+<p style="margin:0 0 8px;font-size:13px">영입하기를 누르면 결과가 나옴. 결과 고정: <select id="force"><option value="">무작위</option><option value="new4">새 ★4 테온</option><option value="dup">중복 ★3</option><option value="new5">새 ★5 제피로스</option><option value="ten">10회 예시</option></select></p>
+<table>
+<tr><th>화면</th><th>내용 (노션 이미지 순서)</th><th>데이터</th></tr>
+<tr><td>영입 전</td><td>왼쪽: 가문 · 도감 n/10 · 용병 10칸(없으면 실루엣 + ?) · 중복 보상 / 가운데: 계약서 / 오른쪽: 등급 확률 · ★4 이상 확정까지 n회</td><td>GetFamilyUnits · fiveStarRate·fourStarRate · <b>새 천장 횟수(세이브)</b></td></tr>
+<tr><td>1회 결과</td><td>용병 전신 + 빛 + 결과 띠 / 오른쪽: 이름 · 가문 | 직업 · ★ · 능력치 4줄 / 한 번 더 · 확인</td><td>StatCalculator (Lv.1)</td></tr>
+<tr><td>10회 결과</td><td>카드 5×2(이름 · 전신 · 성급 · 신규/중복 · 능력치 보기) / 오른쪽: 선택한 결과 표 / 보유 한도 처리 · 확인 · 10회 다시 영입</td><td>1회를 10번 (천장은 회마다)</td></tr>
+<tr><td>교체 / 대체품</td><td>왼쪽: 기존 용병 3×3(전신 · 이름 · Lv · 성급) / 오른쪽: 기존 ↔ 새 용병 비교표 · 대체품 / 결과 목록 · 대체품 받기 · 교체</td><td>ConfirmReplacement · CancelReplacement</td></tr>
+</table>
+<p style="font-size:13px">천장: ★4 이상이 안 나온 횟수를 세어 10번째는 ★4 이상 확정(★5:★4 = 1:10 비율). ★4 이상이 나오면 0으로. 횟수는 세이브에 저장. 비용은 노션 시안의 100 G로 표시(지금 프리팹 값 999 G).</p>
+</div>
+<script>
+const A="../../../Main_Project/Assets", C=A+"/Ui/Common";
+document.querySelectorAll('style').forEach(s=>s.textContent=s.textContent.replaceAll('url("C/','url("'+C+'/'));
+document.querySelectorAll('img[src]').forEach(i=>{const s=i.getAttribute('src');if(s.startsWith('A/'))i.src=A+s.slice(1);if(s.startsWith('C/'))i.src=C+s.slice(1);});
+const fs=v=>Math.max(v,15);
+let H="";
+const T=(x,y,s,size,cls,anchor='la',extra='')=>{const tx={la:'',ra:'translateX(-100%)',ma:'translateX(-50%)',lm:'translateY(-50%)',mm:'translate(-50%,-50%)',rm:'translate(-100%,-50%)'}[anchor];
+  H+=`<div class="t ${cls}" style="left:${x}px;top:${y}px;font-size:${fs(size)}px;transform:${tx};${extra}">${s}</div>`;};
+const N=(src,x,y,w,h,b,extra='',cls='')=>{const bb=Array.isArray(b)?b:[b,b,b,b];const sc=2;H+=`<div class="nine ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-width:${bb.map(v=>v*sc).join('px ')}px;border-image:url('${C}/${src}.png') ${bb.join(' ')} fill / ${bb.map(v=>v*sc).join('px ')}px;${extra}"></div>`;};
+const P=(src,x,y,w,h,extra='')=>{H+=`<img src="${src.startsWith('../')?src:C+'/'+src+'.png'}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}">`;};
+const BOX=(x,y,w,h,col,extra='')=>{H+=`<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${col};${extra}"></div>`;};
+const HIT=(x,y,w,h,d)=>{H+=`<div class="hit" ${d} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`;};
+const FACE=(id,x,y,s,fx,fy,fw,extra='')=>{const w=s/fw,h=w*1440/2560;H+=`<div style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;overflow:hidden"><img src="${A}/BattleK/Family/Caelus/Images/${id}.png" style="left:${-fx*w}px;top:${-fy*h}px;width:${w}px;height:${h}px;${extra}"></div>`;};
+const COIN=s=>`<img src="${C}/07_icons_color/item_money_small.png" style="position:static;width:${s}px;height:${s}px;vertical-align:-3px;image-rendering:pixelated">`;
+const STONE=s=>`<img src="${A}/Scripts/Shop/Assets/강화석02.png" style="position:static;width:${s}px;height:${s}px;object-fit:cover;vertical-align:-4px;image-rendering:auto">`;
+const SP=(c,t)=>`<span class="${c}" style="position:static">${t}</span>`;
+const $=id=>document.getElementById(id);
+const cv=document.createElement('canvas').getContext('2d');
+// 칸보다 이름이 길면 마지막 낱말만 (Recruit Assassin → Assassin)
+const FIT=(n,w,size)=>{cv.font=`${fs(size)}px DNF`;return cv.measureText(n).width>w&&n.includes(' ')?n.split(' ').pop():n;};
+// 가문 용병 10명: id, 한글, 영어, 직업(한/영), 능력 분포 [공,방,민,체]
+const FAM=[["Caelus_Recruit_Assassin","신병 암살자","Recruit Assassin",["암살자","Assassin"],[4,1,4,1]],["Caelus_Recruit_Gladiator","신병 검투사","Recruit Gladiator",["검투사","Gladiator"],[4,2,1,3]],
+ ["Caelus_Recruit_Legionary","신병 군단병","Recruit Legionary",["군단병","Legionary"],[2,4,1,3]],["Caelus_Recruit_Skirmisher","신병 척후병","Recruit Skirmisher",["척후병","Skirmisher"],[3,1,4,2]],
+ ["Caelus_Recruit_Sorcerer","신병 주술사","Recruit Sorcerer",["주술사","Sorcerer"],[4,1,2,3]],["Caelus_Aura","아우라","Aura",["척후병","Skirmisher"],[3,1,4,2]],
+ ["Caelus_Sylva","실바","Sylva",["암살자","Assassin"],[4,1,4,1]],["Caelus_Theon","테온","Theon",["군단병","Legionary"],[2,4,1,3]],
+ ["Caelus_Tempest","템페스트","Tempest",["주술사","Sorcerer"],[4,1,2,3]],["Caelus_Zephyros","제피로스","Zephyros",["검투사","Gladiator"],[4,2,1,3]]];
+const COST=100, PITY=10, DUP=2, RATE=[1,10,89];
+const SC={5:'#e8b23a',4:'#9a6ad8',3:'#5d8fc4'};
+let gold, owned, pity, result;
+function reset(){gold=+$('goldv').value;pity=+$('pity').value;
+  owned=$('own').value=='9'?['Caelus_Recruit_Assassin','Caelus_Recruit_Gladiator','Caelus_Recruit_Legionary','Caelus_Recruit_Skirmisher','Caelus_Aura','Caelus_Sylva','Caelus_Recruit_Sorcerer','Caelus_Tempest','Caelus_Zephyros']
+    :['Caelus_Recruit_Assassin','Caelus_Recruit_Gladiator','Caelus_Recruit_Legionary','Caelus_Recruit_Skirmisher','Caelus_Aura','Caelus_Sylva'];
+  result=null;view='result';pick=null;LV=JSON.parse(JSON.stringify(LV0));}
+const F=id=>FAM.find(q=>q[0]==id);
+// 보유 용병 레벨·성급 (예시)
+let LV={};
+const LV0={Caelus_Recruit_Assassin:[5,3],Caelus_Recruit_Gladiator:[12,3],Caelus_Recruit_Legionary:[8,3],Caelus_Recruit_Skirmisher:[3,3],Caelus_Aura:[15,4],Caelus_Sylva:[10,4],Caelus_Recruit_Sorcerer:[2,3],Caelus_Tempest:[7,3],Caelus_Zephyros:[20,5]};
+// StatCalculator + Test1.asset 과 같은 식 (RoundToInt는 .5면 짝수로)
+const RI=v=>{const f=Math.floor(v);return v-f==.5?(f%2?f+1:f):Math.round(v);};
+const ST=(id,lv)=>{const b=F(id)[4];return [RI(b[0]+20+lv*2),RI(b[1]+20+lv*1.5),b[2],RI(b[3]+200+lv*10)];}; // 공 방 민 체
+const TEN=[['Caelus_Recruit_Gladiator',3],['Caelus_Recruit_Sorcerer',3],['Caelus_Recruit_Skirmisher',3],['Caelus_Theon',4],['Caelus_Aura',3],['Caelus_Recruit_Legionary',3],['Caelus_Tempest',3],['Caelus_Sylva',3],['Caelus_Zephyros',3],['Caelus_Recruit_Assassin',3]];
+function roll1(fix){
+  let r=Math.random()*100, tier=r<RATE[0]?5:r<RATE[0]+RATE[1]?4:3;
+  if(pity+1>=PITY&&tier<4)tier=Math.random()<1/11?5:4;
+  let id=FAM[Math.floor(Math.random()*FAM.length)][0];
+  const f=$('force').value;
+  if(fix){id=fix[0];tier=fix[1];}
+  else if(f=='new4'){tier=4;id='Caelus_Theon';}else if(f=='dup'){tier=3;id=owned[1];}else if(f=='new5'){tier=5;id='Caelus_Zephyros';}
+  pity=tier>=4?0:pity+1;
+  const dup=owned.includes(id), full=!dup&&owned.length>=9, nw=!dup&&!full;
+  if(nw){owned.push(id);LV[id]=[1,tier];}
+  return {id,tier,dup,full,nw};
+}
+function roll(n){
+  if(gold<COST*n)return;gold-=COST*n;
+  const demo=$('force').value=='ten';if(n>1&&!demo)$('force').value='';
+  const list=[];for(let i=0;i<n;i++)list.push(roll1(n>1&&demo?TEN[i]:null));
+  if(n>1)$('force').value='';
+  result={list,sel:0,n};pick=null;view='result';
+}
+let view='result', pick=null;
+const cur=()=>result?result.list[result.sel]:null;
+const pending=()=>result?result.list.filter(x=>x.full).length:0;
+const DARK=(x,y,w,h)=>N('jiwon/02_판/plate_dark',x,y,w,h,[12,12,12,12]);
+const PAPER=(x,y,w,h)=>N('02_panels/panel_parchment_light',x,y,w,h,[12,12,12,12]);
+const LINE=(x0,x1,y)=>BOX(x0,y,x1-x0,2,'#c9a476');
+const BODY=(id,x,y,s,extra='')=>FACE(id,x,y,s,.17,-.02,.5625,extra); // 전신
+const BODYC=(id,x,y,s,extra='')=>FACE(id,x,y,s,.21,.085,.5,extra); // 칸 안: 여백을 줄여 크게
+const STAR=(x,y,t,size,anchor='mm')=>T(x,y,'★'.repeat(t),size,'',anchor,`color:${SC[t]};text-shadow:0 2px 0 rgba(89,42,22,.35)`);
+const BTN=(x,w,label,cost,on,act,main)=>{
+  N(main?(on?'jiwon/02_판/plate_danger_normal':'jiwon/02_판/plate_danger_disabled'):'jiwon/02_판/plate_dark',x,926,w,96,[12,12,12,12]);
+  const dim=on?'':'opacity:.55';
+  if(cost){T(x+(w-150)/2+8,974,label,34,'pale sh','mm',dim);BOX(x+w-170,948,146,52,'rgba(30,8,4,.75)');T(x+w-97,974,COIN(26)+' '+cost.toLocaleString(),28,'pale','mm',dim);}
+  else T(x+w/2,974,label,32,'pale sh','mm',dim);
+  if(on)HIT(x,926,w,96,`data-a="${act}"`);};
+function draw(){
+  H="";const EN=$('en').checked, nm=id=>EN?F(id)[2]:F(id)[1], L=(k,e)=>EN?e:k;
+  const c=cur(), pend=pending();
+  P(A+"/Ui/Recruit2.png",0,-120,1920,1280,'image-rendering:auto');BOX(0,0,1920,1080,'rgba(20,8,2,.28)');
+  // ===== 위
+  DARK(36,92,220,58);T(146,121,L('◀ 돌아가기','◀ Back'),24,'pale','mm',pend?'opacity:.4':'');if(!pend)HIT(36,92,220,58,'data-a="back"');
+  N('jiwon/02_판/plate_danger_normal',680,84,560,92,[12,12,12,12]);T(960,130,L('검투사 영입','Recruit Gladiators'),44,'pale sh','mm');
+  DARK(1602,92,270,58);T(1640,121,L('보유 용병','Roster'),20,'cream','lm');T(1834,121,`${owned.length} / 9`,26,'pale','rm',owned.length>=9?'color:#ff8f7a':'');
+  const LB=EN?['ATK','DEF','AGI','HP']:['공격','방어','민첩','체력'];
+  if(view=='replace')REPLACE();else if(result&&result.n>1)TENV();else ONE();
+
+  function CODEX(){
+    PAPER(48,200,470,636);
+    const t=L('카이루스 가문','House Caelus'), q=L('도감 ','Codex ')+`${FAM.filter(f=>owned.includes(f[0])).length} / ${FAM.length}`;
+    T(80,244,t,28,'ink','lm');T(486,244,q,22,'ink','rm');
+    cv.font='28px DNF';const w1=cv.measureText(t).width;cv.font='22px DNF';const w2=cv.measureText(q).width;
+    if(486-w2-14>80+w1+14)LINE(80+w1+14,486-w2-14,245);
+    T(80,284,L('이 중 한 명이 무작위로 찾아와요','One of them will come to you at random'),18,'gray','lm');
+    const news=result?result.list.filter(x=>x.nw).map(x=>x.id):[];
+    FAM.forEach((f,i)=>{const x=78+(i%4)*103,y=310+Math.floor(i/4)*138,has=owned.includes(f[0]),nw=news.includes(f[0]);
+      N('jiwon/01_타일/portrait_'+(nw?'selected':'normal'),x,y,100,100,[6,6,6,6]);
+      if(has)BODYC(f[0],x+6,y+6,88);
+      else{BOX(x+6,y+6,88,88,'#dcb383');BODYC(f[0],x+6,y+6,88,'filter:brightness(0) sepia(1) opacity(.82)');T(x+50,y+48,'?',34,'cream','mm','text-shadow:0 2px 0 #2a1408');}
+      if(nw){N('jiwon/01_타일/label_red',x+44,y-10,56,24,[4,4,4,4]);T(x+72,y+2,'NEW',15,'pale','mm');}
+      T(x+50,y+116,has?FIT(nm(f[0]),96,16):'???',16,has?'ink':'gray','mm');});
+    LINE(80,486,728);
+    T(80,780,L('중복','Duplicate'),22,'ink','lm');
+    T(EN?218:148,780,STONE(36)+' '+L(`이미 있는 검투사면 강화석 x${DUP}`,`Upgrade Stone x${DUP}`),20,'ink2','lm');
+  }
+  function ONE(){
+    CODEX();PAPER(1402,200,470,636);const R0=1434,R1=1840,RM=1637;
+    if(!result){
+      H+=`<div style="left:560px;top:150px;width:800px;height:760px;background:radial-gradient(ellipse at center, rgba(255,196,96,.5) 0%, rgba(255,170,60,.18) 45%, transparent 70%)"></div>`;
+      BOX(806,262,308,416,'#3a0d0d','box-shadow:0 10px 30px rgba(0,0,0,.6)');BOX(814,270,292,400,'#7a1c1c','outline:3px solid #d8a84a;outline-offset:-12px');
+      [[818,274],[1086,274],[818,650],[1086,650]].forEach(([x,y])=>BOX(x,y,16,16,'#e7bd5c'));
+      P(A+"/Resources/TeamImages/team_1.png",850,318,220,302,'object-fit:contain;image-rendering:auto');
+      T(960,720,L('카이루스 가문의 계약서','Contract of House Caelus'),26,'pale sh','mm');
+      const t=L('등급 확률','Rank odds');T(R0,244,t,28,'ink','lm');cv.font='28px DNF';LINE(R0+cv.measureText(t).width+14,R1,245);
+      [[5,RATE[0]],[4,RATE[1]],[3,RATE[2]]].forEach(([t,p],i)=>{const y=302+i*96;STAR(R0,y,t,34,'lm');T(R1,y,p+'%',34,'ink','rm');
+        N('jiwon/06_부품/bar_frame',R0,y+28,R1-R0,22,[4,4,4,4]);BOX(R0+4,y+32,Math.max(6,(R1-R0-8)*p/100),14,SC[t]);});
+      LINE(R0,R1,588);
+      T(R0,628,L('검투사와 등급은','The gladiator and the rank'),22,'gray','lm');T(R0,660,L('따로 정해져요','are decided separately'),22,'gray','lm');
+      const left=PITY-pity;LINE(R0,R1,696);T(R0,744,L('★4 이상 확정까지','★4+ guaranteed in'),24,'ink','lm');T(R1,744,L(`${left}회`,`${left}`),34,'ink','rm');
+      N('jiwon/06_부품/bar_frame',R0,776,R1-R0,22,[4,4,4,4]);BOX(R0+4,780,(R1-R0-8)*pity/PITY,14,SC[4]);
+      BTN(560,390,L('영입하기','Recruit'),COST,gold>=COST,'roll1',1);BTN(970,390,L('10회 영입','x10'),COST*10,gold>=COST*10,'roll10',1);
+    }else{
+      const col=SC[c.tier];
+      H+=`<div style="left:520px;top:180px;width:880px;height:740px;background:repeating-conic-gradient(from 8deg at 50% 50%, ${col}55 0deg 9deg, transparent 9deg 36deg);-webkit-mask-image:radial-gradient(ellipse at center,#000 10%,transparent 68%)"></div>`;
+      H+=`<div style="left:700px;top:270px;width:520px;height:460px;background:radial-gradient(ellipse at center, ${col}99 0%, transparent 68%)"></div>`;
+      BODY(c.id,730,236,460);
+      const [band,bc]=c.dup?[L(`중복 · 강화석 x${DUP}`,`Duplicate · Stone x${DUP}`),'#5a4a3a']:c.full?[L('보유 한도 초과','Roster is full'),'#7e2020']:[L('새 검투사 합류!','New gladiator joined!'),c.tier==5?'#8a5a12':c.tier==4?'#4b2a7a':'#2c4a6e'];
+      BOX(740,712,440,56,bc,'border:4px solid rgba(20,8,20,.75);box-sizing:border-box');T(960,740,'★'.repeat(c.tier)+'  '+band,24,'pale sh','mm');
+      const n=nm(c.id);cv.font='44px DNF';T(RM,258,n,cv.measureText(n).width>390?34:44,'ink','mm');
+      T(RM,308,L('카이루스 가문','House Caelus')+'  |  '+F(c.id)[3][EN?1:0],22,'ink2','mm');STAR(RM,350,c.tier,34);
+      LINE(R0,R1,386);
+      const v=ST(c.id,1), CL=['#c0392b','#3e78b2','#3d9a4f','#b8921f'];
+      LB.forEach((l,i)=>{const y=430+i*62;T(R0,y,l,26,'ink','lm');N('jiwon/06_부품/bar_frame',R0+90,y-14,236,28,[4,4,4,4]);BOX(R0+94,y-10,228*F(c.id)[4][i]/5,20,CL[i]);T(R1,y,v[i],30,'ink','rm');});
+      LINE(R0,R1,664);
+      const m=c.dup?[L('이미 있는 검투사예요','Already in your roster'),L(`강화석 x${DUP}를 창고에 넣었어요`,`Stone x${DUP} sent to Storage`)]:c.full?[L('보유 용병이 9명이에요','You already have 9 gladiators'),L('교체하거나 대체품을 받아요','Replace one or take the stones')]:[L('팀 관리에서 스킬과 아이템을','Equip skills and items'),L('장착할 수 있어요','in Team Management')];
+      T(RM,724,m[0],22,'ink2','mm');T(RM,760,m[1],22,'ink2','mm');
+      if(c.full)BTN(760,400,L('보유 한도 처리','Handle roster'),0,true,'toReplace',1);
+      else{BTN(560,390,L('한 번 더','Again'),COST,gold>=COST,'roll1',1);BTN(970,390,L('확인','OK'),0,true,'ok');}
+    }
+const short=gold<COST?L(`${COST-gold} G 부족해요`,`${COST-gold} G short`):!result&&gold<COST*10?L(`10회 영입은 ${COST*10-gold} G 부족해요`,`x10 is ${COST*10-gold} G short`):'';
+    if(short)T(960,1050,short,20,'','mm','color:#ff8f7a;text-shadow:0 2px 0 #000');
+  }
+  function TENV(){
+    const W=250,HH=335;
+    result.list.forEach((r,i)=>{const x=48+(i%5)*268,y=182+Math.floor(i/5)*353,on=i==result.sel;
+      PAPER(x,y,W,HH);if(on)BOX(x-3,y-3,W+6,HH+6,'transparent','border:5px solid #ffd98a;box-sizing:border-box;box-shadow:0 0 16px #ffd98a');
+      T(x+W/2,y+34,FIT(nm(r.id),214,24),24,'ink','mm');
+      N('jiwon/01_타일/portrait_normal',x+42,y+56,166,150,[6,6,6,6]);if(r.tier>=4)BOX(x+48,y+62,154,138,SC[r.tier]+'66');BODY(r.id,x+44,y+44,162);
+      const tag=r.full?[L('한도 초과','Full'),'lose']:r.dup?[L('중복','Duplicate'),'gray']:[L('신규','New'),'win'];
+      STAR(x+24,y+230,r.tier,22,'lm');T(x+W-24,y+230,tag[0],20,tag[1],'rm');
+      N('jiwon/03_버튼/'+(on?'primary_normal':'secondary_normal'),x+28,y+254,W-56,54,[8,8,8,8]);T(x+W/2,y+281,L('능력치 보기','View stats'),20,on?'pale':'ink','mm');
+      HIT(x,y,W,HH,`data-sel="${i}"`);});
+    PAPER(1402,182,470,688);const R0=1434,R1=1840;
+    T(R0,226,L('선택한 결과','Selected result'),28,'ink','lm');T(R1,226,`${result.sel+1} / 10`,18,'gray','rm');LINE(R0,R1,254);
+    T(R0,298,nm(c.id),34,'ink','lm');
+    const v=ST(c.id,1);
+    [[L('성급','Rank'),null],[L('직업 / 레벨','Class / Level'),F(c.id)[3][EN?1:0]+' / Lv.1'],[L('공격력','ATK'),v[0]],[L('방어력','DEF'),v[1]],[LB[3],v[3]],[LB[2],v[2]]].forEach(([k,val],i)=>{const y=352+i*62;
+      T(R0,y,k,24,'ink2','lm');if(val===null)STAR(R1,y,c.tier,28,'rm');else T(R1,y,val,i==1?22:28,'ink','rm');LINE(R0,R1,y+28);});
+    N('03_slots/slot_empty_light_outlined',R0,728,R1-R0,104,[6,6,6,6]);
+    const m=c.dup?[L('중복 보상','Duplicate reward'),STONE(34)+' '+L(`강화석 x${DUP}`,`Upgrade Stone x${DUP}`)]:c.full?[L('보유 한도 초과','Roster is full'),L('교체 또는 대체품을 골라요','Replace or take the stones')]:[L('새 검투사 합류','New gladiator'),L('팀 관리에서 확인할 수 있어요','See Team Management')];
+    T(R0+20,758,m[0],22,c.full?'lose':'ink','lm');T(R0+20,800,m[1],20,'ink2','lm');
+    if(!pend&&gold<COST*10)T(60,974,L(`10회 영입은 ${COST*10-gold} G 부족해요`,`x10 is ${COST*10-gold} G short`),20,'','lm','color:#ff8f7a;text-shadow:0 2px 0 #000');
+    if(pend)T(60,974,L(`미처리 ${pend}명 · 교체하거나 대체품을 받아요`,`${pend} left · replace or take the stones`),20,'pale sh','lm');
+    BTN(760,300,L('보유 한도 처리','Handle roster'),0,pend>0,'toReplace',1);BTN(1080,300,L('확인','OK'),0,!pend,'ok');
+    BTN(1400,472,L('10회 다시 영입','x10 again'),COST*10,!pend&&gold>=COST*10,'roll10',1);
+  }
+  function REPLACE(){
+    PAPER(48,182,1140,688);PAPER(1212,182,660,688);
+    T(84,226,L('기존 용병 선택','Choose who leaves'),30,'ink','lm');T(1152,226,L('보유 ','Roster ')+'9 / 9',22,'ink2','rm');LINE(84,1152,256);
+    owned.forEach((id,i)=>{const x=84+(i%3)*362,y=274+Math.floor(i/3)*192,on=pick==id;
+      N('jiwon/01_타일/portrait_'+(on?'selected':'normal'),x,y,344,178,[6,6,6,6]);BODYC(id,x+12,y+10,156);
+      T(x+252,y+48,FIT(nm(id),156,24),24,on?'lose':'ink','mm');T(x+252,y+88,'Lv.'+LV[id][0],24,'ink2','mm');STAR(x+252,y+126,LV[id][1],24);
+      HIT(x,y,344,178,`data-pick="${id}"`);});
+    const X0=1246,X1=1838,CA=1540,CB=1742;
+    T(X0,226,L('새 용병 처리','New gladiator'),30,'ink','lm');T(X1,226,L(`미처리 ${pend}명`,`${pend} left`),22,'lose','rm');LINE(X0,X1,256);
+    T(X0,290,L('획득 순서대로','In order'),20,'gray','lm');T(X0,320,`${result.sel+1} / ${result.n}`,24,'ink2','lm');
+    if(pick){BODYC(pick,CA-76,262,152);T(CA,432,FIT(nm(pick),190,24),24,'ink','mm');}
+    else{N('jiwon/01_타일/portrait_normal',CA-62,276,124,124,[6,6,6,6]);T(CA,338,'?',48,'gray','mm');T(CA,432,L('용병을 골라요','Pick one'),20,'gray','mm');}
+    BODYC(c.id,CB-76,262,152);T(CB,432,FIT(nm(c.id),190,24),24,'win','mm');T((CA+CB)/2,350,'→',34,'ink2','mm');T(X0,432,L('비교','Compare'),22,'ink2','lm');LINE(X0,X1,456);
+    const a=pick?ST(pick,LV[pick][0]):null,b=ST(c.id,1);
+    [[L('레벨','Level'),pick&&LV[pick][0],1],[L('성급','Rank'),pick&&LV[pick][1],c.tier],[L('공격력','ATK'),a&&a[0],b[0]],[L('방어력','DEF'),a&&a[1],b[1]],[L('체력','HP'),a&&a[3],b[3]],[L('민첩','AGI'),a&&a[2],b[2]]].forEach(([k,o,n],i)=>{const y=480+i*45;
+      T(X0,y,k,24,'ink2','lm');T(CA,y,pick?(i==1?'★'+o:o):'-',26,'ink','mm');T(CB,y,(i==1?'★':'')+n,26,!pick||n==o?'ink':n>o?'win':'lose','mm');LINE(X0,X1,y+22);});
+    N('03_slots/slot_empty_light_outlined',X0,746,X1-X0,90,[6,6,6,6]);T(X0+22,791,L('대체품 받기 선택 시','If you take stones'),22,'ink2','lm');T(X1-22,791,STONE(40)+' '+L(`강화석 x${DUP}`,`Stone x${DUP}`),26,'ink','rm');
+    BTN(48,280,L('◀ 결과 목록','◀ Results'),0,true,'toResult');if(pick){T(674,956,L(`${nm(pick)} Lv.${LV[pick][0]} 영입 해제`,`${FIT(nm(pick),200,22)} Lv.${LV[pick][0]} leaves`),22,'pale sh','mm','color:#ff8f7a');T(674,990,L('레벨과 스킬은 사라지고 아이템은 돌아와요','Level and skills are lost, items return'),18,'pale sh','mm');}
+    else T(674,974,L('새 용병 1명씩 처리해요','One gladiator at a time'),22,'pale sh','mm');
+    BTN(1020,360,L('대체품 받기','Take stones'),0,true,'stone');BTN(1402,470,L('선택한 용병과 교체','Replace selected'),0,!!pick,'replace',1);
+  }
+  $('sc').innerHTML=H;
+  const next=()=>{pick=null;const i=result.list.findIndex(x=>x.full);if(i>=0)result.sel=i;else view='result';};
+  document.querySelectorAll('#sc .hit').forEach(h=>h.onclick=()=>{const d=h.dataset;
+    if(d.a=='roll1')roll(1);else if(d.a=='roll10')roll(10);else if(d.a=='ok')result=null;
+    else if(d.sel)result.sel=+d.sel;
+    else if(d.a=='toReplace'){view='replace';if(!c.full)next();pick=null;}
+    else if(d.a=='toResult')view='result';
+    else if(d.pick)pick=pick==d.pick?null:d.pick;
+    else if(d.a=='replace'){owned[owned.indexOf(pick)]=c.id;LV[c.id]=[1,c.tier];c.full=false;c.nw=true;result.list.forEach(x=>{if(x.full&&x.id==c.id){x.full=false;x.dup=true;}});next();}
+    else if(d.a=='stone'){c.full=false;c.dup=true;next();}
+    draw();});
+  $('crest').style.backgroundImage=`url('${A}/Ui/ArmoryEffects/ShieldCrests.png')`;$('crest').style.backgroundPosition='0 0';
+  $('hname').textContent=EN?'House Caelus':'카이루스 가문';$('hlv').style.left=(96+$('hname').offsetWidth+14)+'px';
+  $('tier').innerHTML='<b>★1</b> '+(EN?'Novice League':'입문 리그');
+  $('gold').textContent=gold.toLocaleString()+' G';const gw=$('gold').offsetWidth;$('gold').style.left=(1816-gw)+'px';$('coin').style.left=(1816-gw-40)+'px';
+}
+['goldv','own','pity'].forEach(id=>$(id).onchange=()=>{reset();draw();});$('en').onchange=draw;$('reset').onclick=()=>{reset();draw();};
+// hash: gold,own,pity,en,force(roll once)
+const h=location.hash.slice(1).split(',');if(h[0])$('goldv').value=h[0];if(h[1])$('own').value=h[1];if(h[2])$('pity').value=h[2];if(h[3]=='1')$('en').checked=true;
+reset();if(h[4]){$('force').value=h[4];roll(h[4]=='ten'?10:1);}if(h[5]&&result){if(h[5]!='-'){view='replace';result.sel=result.list.findIndex(x=>x.full);pick=h[5]=='none'?null:h[5];}}if(h[6]&&result)result.sel=+h[6];draw();document.fonts.ready.then(draw);
+</script>
+</body></html>
