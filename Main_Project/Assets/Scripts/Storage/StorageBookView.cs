@@ -338,13 +338,14 @@ public class StorageBookView : MonoBehaviour
 
         // ② 보관
         int owned = GetOwned(user, item.id);
-        bool canEquip = item.category == ItemCategory.Accessory;
+        bool isGear = item.category == ItemCategory.Accessory;
+        bool canEquip = isGear || item.category == ItemCategory.Potion;
         var wearers = canEquip ? GetWearers(user, item.id) : new List<Unit>();
         int free = Mathf.Max(0, owned - wearers.Count);
 
-        if (stockRoot != null) stockRoot.SetActive(!canEquip);
-        if (gearRoot != null) gearRoot.SetActive(canEquip);
-        if (!canEquip)
+        if (stockRoot != null) stockRoot.SetActive(!isGear);
+        if (gearRoot != null) gearRoot.SetActive(isGear);
+        if (!isGear)
         {
             if (ownedText != null) ownedText.text = Loc.Get("storage_owned_count", owned);
             if (priceText != null) priceText.text = $"{item.price:N0} G";
@@ -378,13 +379,13 @@ public class StorageBookView : MonoBehaviour
 
         // 아래 한 줄
         if (noteText == null) return;
-        if (!canEquip) { noteText.text = Loc.Get("storage_note_gear_only"); noteText.color = Ink2; }
+        if (!canEquip) { noteText.text = Loc.Get("storage_note_cannot_equip"); noteText.color = Ink2; }
         else if (free > 0) { noteText.text = Loc.Get("storage_note_more", free); noteText.color = Win; }
         else { noteText.text = Loc.Get("storage_note_all"); noteText.color = Ink2; }
     }
 
     // 상점 그림은 1408×736처럼 가로로 넓고 여백이 커서, 높이를 1.6배로 키워 가운데를 보여 준다 (상점 시안과 같은 방식)
-    private static void SetIcon(Image img, Sprite sprite)
+    public static void SetIcon(Image img, Sprite sprite)
     {
         if (img == null) return;
         img.sprite = sprite;
@@ -403,7 +404,7 @@ public class StorageBookView : MonoBehaviour
         img.preserveAspect = true;
     }
 
-    private static string CategoryKey(ItemCategory c)
+    public static string CategoryKey(ItemCategory c)
     {
         switch (c)
         {
@@ -414,7 +415,7 @@ public class StorageBookView : MonoBehaviour
         }
     }
 
-    private static string UseKey(ItemData item)
+    public static string UseKey(ItemData item)
     {
         if (item.category == ItemCategory.Material) return "storage_use_material";
         return item.UseType == ItemUseType.PermanentAccessory ? "storage_use_perm" : "storage_use_battle";
