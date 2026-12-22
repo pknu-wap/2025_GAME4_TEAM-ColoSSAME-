@@ -85,6 +85,7 @@ namespace BattleK.Scripts.Manager
             {
                 _startBattleButton.onClick.RemoveListener(OnClickStartBattle);
             }
+            if (_spawner != null) _spawner.OnAllSpawnsComplete -= PlayBattleBgm;
             _coordinator?.Dispose();
             _loader?.ReleaseAll();
         }
@@ -102,6 +103,12 @@ namespace BattleK.Scripts.Manager
             _presentation = new UnitPresentationSetup(playerLayerName, enemyLayerName);
             _spawner = new UnitSpawner(_loader, _presentation, _mover, aiManager, correctionTable, classBaseStatTable, playerLayerName, enemyLayerName);
             _coordinator = new SpawnCompletionCoordinator(_spawner, hpManager, statWindowManager, calculateManager, statAdaptManager, this);
+            _spawner.OnAllSpawnsComplete += PlayBattleBgm;
+        }
+
+        private void PlayBattleBgm()
+        {
+            SoundManager.Instance?.PlayBattleBgm();
         }
 
         private void InitializeRequestBuilder()
