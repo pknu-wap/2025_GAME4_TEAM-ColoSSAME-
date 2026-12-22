@@ -18,6 +18,9 @@ public class User
     public List<BuildingLevelSave> buildingLevels = new();
     public List<FormationPresetData> formationPresets = new();
 
+    // 영입 천장: ★4 이상 없이 연속으로 뽑은 횟수 (RecruitManager가 관리)
+    public int recruitPity;
+
     [Serializable]
     public class BuildingLevelSave
     {

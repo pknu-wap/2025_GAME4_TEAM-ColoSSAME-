@@ -8,6 +8,9 @@ public class RecruitManager : MonoBehaviour
     private const int FourStarRarity = 4;
     private const int ThreeStarRarity = 3;
 
+    // 천장: 이 횟수 안에 ★4 이상이 한 번은 나온다
+    public const int PityLimit = 10;
+
     [Header("등급 확률 (%)")]
     [SerializeField] private float fiveStarRate = 1f;
     [SerializeField] private float fourStarRate = 10f;
@@ -17,51 +20,102 @@ public class RecruitManager : MonoBehaviour
     [SerializeField] private int duplicateRewardStone = 2;
 
     private float ThreeStarRateValue => 100f - fiveStarRate - fourStarRate;
-    
+
+    public ItemData DuplicateRewardItem => duplicateRewardItem;
+    public int DuplicateRewardStone => duplicateRewardStone;
+
+    // ★4 이상 확정까지 남은 횟수 (1이면 다음 영입이 확정)
+    public static int PityLeft(User user) => PityLimit - Mathf.Clamp(user != null ? user.recruitPity : 0, 0, PityLimit - 1);
+
+    public float RateOf(int rarity)
+    {
+        if (rarity == FiveStarRarity) return fiveStarRate;
+        return rarity == FourStarRarity ? fourStarRate : ThreeStarRateValue;
+    }
+
     // 성공이 확정된 경우에만 골드를 차감한다. cost는 호출 측(RecruitUI)이 전달한다.
     public RecruitResult Recruit(int cost)
     {
-        if (UserManager.Instance == null || UserManager.Instance.user == null)
+        List<RecruitResult> results = RecruitMany(cost, 1, out RecruitStatus status);
+        return status == RecruitStatus.Success ? results[0] : RecruitResult.Fail(status);
+    }
+
+    // count번 연속 영입. totalCost는 한 번에 차감하고, 천장은 한 번씩 센다.
+    // 보유 한도를 넘은 결과는 RequiresReplacement로 돌려주며 ConfirmReplacement / CancelReplacement로 처리한다.
+    public List<RecruitResult> RecruitMany(int totalCost, int count, out RecruitStatus status)
+    {
+        var results = new List<RecruitResult>();
+
+        if (UserManager.Instance == null || UserManager.Instance.user == null || count < 1)
         {
             Debug.LogWarning("[RecruitManager] UserManager가 준비되지 않았습니다.");
-            return RecruitResult.Fail(RecruitStatus.Misconfigured);
+            status = RecruitStatus.Misconfigured;
+            return results;
         }
 
-        int determinedRarity = DetermineRarity();
+        if (duplicateRewardItem == null)
+        {
+            Debug.LogWarning("[RecruitManager] duplicateRewardItem(ItemData)이 연결되어 있지 않습니다.");
+            status = RecruitStatus.Misconfigured;
+            return results;
+        }
 
         List<CharacterData> recruitableCharacters = GetRecruitableCharacters();
 
         if (recruitableCharacters.Count == 0)
         {
             Debug.LogWarning("[RecruitManager] 뽑기 대상이 없습니다.");
-            return RecruitResult.Fail(RecruitStatus.NoCandidates);
+            status = RecruitStatus.NoCandidates;
+            return results;
         }
 
-        CharacterData selectedCharacter = SelectRandomCharacter(recruitableCharacters);
+        if (!UserManager.Instance.SpendGold(totalCost))
+        {
+            status = RecruitStatus.NotEnoughGold;
+            return results;
+        }
 
+        for (int i = 0; i < count; i++)
+        {
+            results.Add(RollOnce(recruitableCharacters));
+        }
+
+        // 교체 대기 결과는 저장을 거치지 않으므로 천장 횟수까지 여기서 저장한다.
+        UserManager.Instance.SaveUser();
+
+        status = RecruitStatus.Success;
+        return results;
+    }
+
+    private RecruitResult RollOnce(List<CharacterData> candidates)
+    {
+        int rarity = DetermineRarityWithPity(UserManager.Instance.user);
+        CharacterData selectedCharacter = SelectRandomCharacter(candidates);
         bool isDuplicate = IsCharacterOwned(selectedCharacter);
-        bool requiresReplacement = !isDuplicate && IsOwnedUnitsFull();
 
-        if ((isDuplicate || requiresReplacement) && duplicateRewardItem == null)
+        if (!isDuplicate && IsOwnedUnitsFull())
         {
-            Debug.LogWarning("[RecruitManager] duplicateRewardItem(ItemData)이 연결되어 있지 않습니다.");
-            return RecruitResult.Fail(RecruitStatus.Misconfigured);
+            return RecruitResult.PendingReplacement(selectedCharacter, rarity, duplicateRewardItem, duplicateRewardStone);
         }
 
-        if (!UserManager.Instance.SpendGold(cost))
-        {
-            return RecruitResult.Fail(RecruitStatus.NotEnoughGold);
-        }
-
-        if (requiresReplacement)
-        {
-            return RecruitResult.PendingReplacement(selectedCharacter, determinedRarity, duplicateRewardItem, duplicateRewardStone);
-        }
-
-        RecruitResult result = BuildResult(selectedCharacter, determinedRarity, isDuplicate);
+        RecruitResult result = BuildResult(selectedCharacter, rarity, isDuplicate);
         ApplyResultToUser(result);
-
         return result;
+    }
+
+    private int DetermineRarityWithPity(User user)
+    {
+        int rarity = DetermineRarity();
+
+        // 확정 차례에 ★3이 나오면 원래 확률 비율대로 ★5 / ★4 중에서 다시 정한다.
+        if (rarity < FourStarRarity && PityLeft(user) <= 1)
+        {
+            float roll = Random.Range(0f, fiveStarRate + fourStarRate);
+            rarity = roll < fiveStarRate ? FiveStarRarity : FourStarRarity;
+        }
+
+        user.recruitPity = rarity >= FourStarRarity ? 0 : user.recruitPity + 1;
+        return rarity;
     }
 
     public bool ConfirmReplacement(RecruitResult pending, string replacedUnitId)
