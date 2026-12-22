@@ -13,8 +13,7 @@ namespace TeamManage
         [Header("메인 오른쪽 페이지")]
         [SerializeField] private EquippedPanel detailPanel;
         [Tooltip("유닛을 선택하기 전에는 비활성으로 두는 버튼 (이동은 BookPageButton이 처리)")]
-        [SerializeField] private Button skillButton;
-        [SerializeField] private Button itemButton;
+        [SerializeField] private Button equipButton;
 
         [Header("안내 메시지 (선택 사항)")]
         [SerializeField] private TMP_Text messageText;
@@ -62,7 +61,7 @@ namespace TeamManage
         {
             Loc.Changed += RefreshMainDetail;
             RefreshMainDetail();
-            SetDetailButtonsInteractable(SelectedUnit != null);
+            SetEquipButtonInteractable(SelectedUnit != null);
         }
 
         private void OnDisable() => Loc.Changed -= RefreshMainDetail;
@@ -76,7 +75,7 @@ namespace TeamManage
             UserManager.Instance.SetSelectedUnit(unit.Id);
 
             RefreshMainDetail();
-            SetDetailButtonsInteractable(true);
+            SetEquipButtonInteractable(true);
             ShowMessage(string.Empty);
         }
 
@@ -95,7 +94,7 @@ namespace TeamManage
         {
             SelectedUnitId = null;
             RefreshMainDetail();
-            SetDetailButtonsInteractable(false);
+            SetEquipButtonInteractable(false);
         }
 
         public void CommitEquipment(Unit unit, EquipResult result)
@@ -126,10 +125,9 @@ namespace TeamManage
             if (detailPanel != null) detailPanel.Show(this, SelectedUnit);
         }
 
-        private void SetDetailButtonsInteractable(bool interactable)
+        private void SetEquipButtonInteractable(bool interactable)
         {
-            if (skillButton != null) skillButton.interactable = interactable;
-            if (itemButton != null) itemButton.interactable = interactable;
+            if (equipButton != null) equipButton.interactable = interactable;
         }
 
         private void ShowMessage(string message)
