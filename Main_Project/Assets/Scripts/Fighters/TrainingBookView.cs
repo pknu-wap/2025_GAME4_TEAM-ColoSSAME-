@@ -52,6 +52,7 @@ public class TrainingBookView : MonoBehaviour
     [SerializeField] private Button countUpButton;
     [SerializeField] private Button countMaxButton;
     [SerializeField] private TMP_InputField countInput;
+    [SerializeField] private NumberDrag countDrag;
 
     [Header("② 승급")]
     [SerializeField] private TMP_Text rankArrowText;
@@ -127,6 +128,7 @@ public class TrainingBookView : MonoBehaviour
         if (countDownButton != null) countDownButton.onClick.AddListener(() => SetCount(_count - 1));
         if (countUpButton != null) countUpButton.onClick.AddListener(() => SetCount(_count + 1));
         if (countMaxButton != null) countMaxButton.onClick.AddListener(() => SetCount(MaxCount(Selected())));
+        if (countDrag != null) countDrag.Bind(() => _count, SetCount);
         if (countInput != null)
         {
             countInput.contentType = TMP_InputField.ContentType.IntegerNumber;

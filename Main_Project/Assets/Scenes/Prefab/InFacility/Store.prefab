@@ -3813,6 +3813,7 @@ GameObject:
   - component: {fileID: 4903606469807383773}
   - component: {fileID: 3511045323345188436}
   - component: {fileID: 2596437936039634203}
+  - component: {fileID: 7581142461644724130}
   m_Layer: 5
   m_Name: CountUp
   m_TagString: Untagged
@@ -3922,6 +3923,22 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &7581142461644724130
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1598273166322170645}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ab59c19d487f406e8deada3f1a7a480, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  delay: 0.4
+  startRate: 8
+  maxRate: 40
+  rampTime: 2
 --- !u!1 &1637583141989535187
 GameObject:
   m_ObjectHideFlags: 0
@@ -7011,6 +7028,98 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!1 &2617044108991432392
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2672606307131911462}
+  - component: {fileID: 1276751113195813479}
+  - component: {fileID: 7322528652600111435}
+  - component: {fileID: 8444998592639281274}
+  m_Layer: 0
+  m_Name: CountDrag
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2672606307131911462
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2617044108991432392}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8873258629367555186}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 932.39996, y: -648.89996}
+  m_SizeDelta: {x: 71.399994, y: 35.699997}
+  m_Pivot: {x: 0, y: 1}
+--- !u!222 &1276751113195813479
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2617044108991432392}
+  m_CullTransparentMesh: 1
+--- !u!114 &7322528652600111435
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2617044108991432392}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8444998592639281274
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2617044108991432392}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af9fa4ee2ff704e42a636ac596ee0f07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  input: {fileID: 7514488873371023911}
+  pixelsPerStep: 14
+  fineSteps: 10
+  coarseMultiplier: 5
 --- !u!1 &2643732527801354188
 GameObject:
   m_ObjectHideFlags: 0
@@ -8710,6 +8819,7 @@ MonoBehaviour:
   countUpButton: {fileID: 2596437936039634203}
   countMaxButton: {fileID: 5434439292888532776}
   countInput: {fileID: 7514488873371023911}
+  countDrag: {fileID: 8444998592639281274}
   totalText: {fileID: 3963747761730280647}
   afterLabel: {fileID: 1718816035477178320}
   afterText: {fileID: 1590900084458871665}
@@ -12135,6 +12245,7 @@ GameObject:
   - component: {fileID: 2132876913445696839}
   - component: {fileID: 3137865509674959084}
   - component: {fileID: 65954243246799263}
+  - component: {fileID: 6770244656400886561}
   m_Layer: 5
   m_Name: CountDown
   m_TagString: Untagged
@@ -12244,6 +12355,22 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &6770244656400886561
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5089889508334897870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ab59c19d487f406e8deada3f1a7a480, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  delay: 0.4
+  startRate: 8
+  maxRate: 40
+  rampTime: 2
 --- !u!1 &5089902743265203606
 GameObject:
   m_ObjectHideFlags: 0
@@ -15757,6 +15884,7 @@ RectTransform:
   - {fileID: 2838175131920788364}
   - {fileID: 4323481033253510391}
   - {fileID: 9118589465382712667}
+  - {fileID: 2672606307131911462}
   - {fileID: 4175901311270876520}
   - {fileID: 9216668220772313318}
   - {fileID: 9005789752204328164}

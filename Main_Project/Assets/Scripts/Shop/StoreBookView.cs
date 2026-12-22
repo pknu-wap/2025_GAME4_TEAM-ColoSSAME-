@@ -80,6 +80,7 @@ public class StoreBookView : MonoBehaviour
     [SerializeField] private Button countUpButton;
     [SerializeField] private Button countMaxButton;
     [SerializeField] private TMP_InputField countInput;
+    [SerializeField] private NumberDrag countDrag;
     [SerializeField] private TMP_Text totalText;
     [SerializeField] private TMP_Text afterLabel;
     [SerializeField] private TMP_Text afterText;
@@ -122,6 +123,7 @@ public class StoreBookView : MonoBehaviour
         if (countDownButton != null) countDownButton.onClick.AddListener(() => SetCount(count - 1));
         if (countUpButton != null) countUpButton.onClick.AddListener(() => SetCount(count + 1));
         if (countMaxButton != null) countMaxButton.onClick.AddListener(() => SetCount(MaxAffordable()));
+        if (countDrag != null) countDrag.Bind(() => count, SetCount);
         if (countInput != null)
         {
             countInput.contentType = TMP_InputField.ContentType.IntegerNumber;
