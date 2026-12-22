@@ -37,6 +37,8 @@ public class TrainingBookView : MonoBehaviour
     [SerializeField] private TMP_Text headerName;
     [SerializeField] private TMP_Text headerTierLevel;
     [SerializeField] private TMP_Text[] statTexts; // HP · ATK · DEF · AGI
+    [SerializeField] private StatCorrectionTable statTable;
+    [SerializeField] private ClassBaseStatTable classTable;
 
     [Header("① 훈련")]
     [SerializeField] private TMP_Text expText;
@@ -166,6 +168,7 @@ public class TrainingBookView : MonoBehaviour
 
     private void SetCount(int n)
     {
+        _note = null; // 횟수를 바꾸면 지난 결과 대신 새 계획을 보여 준다
         _count = Mathf.Clamp(n, 0, Mathf.Max(MaxCount(Selected()), 0));
         Refresh();
     }
@@ -186,7 +189,7 @@ public class TrainingBookView : MonoBehaviour
             if (u == null || (u.EXP == exp && u.Level == lv)) break;
             done++;
         }
-        _count = 1;
+        // 고른 횟수는 그대로 둔다. 골드나 최고 레벨을 넘으면 Refresh가 맞춘다.
         if (u == null || done == 0) { Refresh(); return; }
         if (u.Level > _before.level) SetNote(Loc.Get("train_note_levelup", u.Level), Win);
         else SetNote(Loc.Get("train_note_done", done * (int)UnitCostCalculator.EXP_GAIN), Ink2);
@@ -313,7 +316,12 @@ public class TrainingBookView : MonoBehaviour
             else if (shortGold) { noteText.text = Loc.Get("train_note_short_count"); noteText.color = Gray; }
             else if (atMax && !topRank) { noteText.text = Loc.Get("train_note_ready_fail"); noteText.color = Win; }
             else if (atMax) { noteText.text = Loc.Get("train_note_max"); noteText.color = Gray; }
-            else { noteText.text = Loc.Get("train_note_default"); noteText.color = Gray; }
+            else
+            {
+                string plan = _count > 0 ? PlanNote(u, planLv) : null;
+                noteText.text = plan ?? Loc.Get("train_note_default");
+                noteText.color = plan != null ? Win : Gray;
+            }
         }
 
         _before = new Snapshot
@@ -436,18 +444,28 @@ public class TrainingBookView : MonoBehaviour
         return k;
     }
 
+    private bool TryStats(Unit u, int level, out BattleStats stats)
+    {
+        CharacterData data = UnitDataManager.Instance != null && UnitDataManager.Instance.IsLoaded
+            ? UnitDataManager.Instance.GetCharacterData(u.Id) : null;
+        return BattleStats.TryGet(data, u, statTable, classTable, out stats, level);
+    }
+
+    // 전투와 같은 능력치
     private void RefreshStats(Unit u)
     {
         if (statTexts == null) return;
-        Stat_Distribution st = null;
-        if (UnitDataManager.Instance != null && UnitDataManager.Instance.IsLoaded)
-        {
-            CharacterData data = UnitDataManager.Instance.GetCharacterData(u.Id);
-            if (data != null) st = data.Stat_Distribution;
-        }
-        int[] v = st != null ? new[] { st.HP, st.ATK, st.DEF, st.AGI } : null;
-        for (int i = 0; i < statTexts.Length; i++)
-            if (statTexts[i] != null) statTexts[i].text = v != null && i < v.Length ? v[i].ToString() : "-";
+        bool ok = TryStats(u, u.Level, out BattleStats s);
+        int[] v = { s.Hp, s.Attack, s.Defense, s.Agility };
+        for (int i = 0; i < statTexts.Length && i < v.Length; i++)
+            if (statTexts[i] != null) statTexts[i].text = ok ? v[i].ToString() : "-";
+    }
+
+    // 고른 횟수로 레벨이 오르면 그때 오르는 능력치 한 줄 (안 오르면 null)
+    private string PlanNote(Unit u, int planLevel)
+    {
+        if (planLevel <= u.Level || !TryStats(u, u.Level, out BattleStats now) || !TryStats(u, planLevel, out BattleStats plan)) return null;
+        return Loc.Get("train_note_plan", planLevel, plan.Hp - now.Hp, plan.Attack - now.Attack, plan.Defense - now.Defense);
     }
 
     private static void SetFill(RectTransform fill, float value)

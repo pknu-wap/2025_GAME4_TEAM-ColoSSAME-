@@ -27,6 +27,10 @@ public class StorageBookView : MonoBehaviour
     private static readonly ItemCategory[] CategoryOrder =
         { ItemCategory.Potion, ItemCategory.Material, ItemCategory.Accessory, ItemCategory.Etc };
 
+    private const int EtcTab = 4;
+    private float tabsRight;
+    private float tabGap;
+
     [Header("필수")]
     [SerializeField] private ItemDatabase itemDatabase;
 
@@ -235,6 +239,7 @@ public class StorageBookView : MonoBehaviour
         if (selectedId < 0 || shown.Find(x => x.id == selectedId) == null)
             selectedId = shown.Count > 0 ? shown[0].id : -1;
 
+        LayoutTabs(GetItems(user, EtcTab).Count > 0);
         RefreshTabs();
         RefreshSlots(user);
         if (pageText != null) pageText.text = $"{page + 1} / {pages}";
@@ -243,6 +248,32 @@ public class StorageBookView : MonoBehaviour
 
         var item = shown.Find(x => x.id == selectedId);
         RefreshRecord(user, item, all.Count == 0);
+    }
+
+    // 기타 물품이 없으면 '기타' 탭을 숨기고 나머지 탭이 그 자리까지 나눠 쓴다
+    private void LayoutTabs(bool showEtc)
+    {
+        if (tabButtons == null || tabButtons.Length <= EtcTab) return;
+        foreach (var b in tabButtons) if (b == null) return;
+
+        var first = (RectTransform)tabButtons[0].transform;
+        if (tabsRight <= 0f)
+        {
+            var last = (RectTransform)tabButtons[EtcTab].transform;
+            tabsRight = last.anchoredPosition.x + last.sizeDelta.x;
+            tabGap = ((RectTransform)tabButtons[1].transform).anchoredPosition.x - first.anchoredPosition.x - first.sizeDelta.x;
+        }
+
+        tabButtons[EtcTab].gameObject.SetActive(showEtc);
+        int n = showEtc ? EtcTab + 1 : EtcTab;
+        float left = first.anchoredPosition.x;
+        float width = (tabsRight - left - tabGap * (n - 1)) / n;
+        for (int i = 0; i < n; i++)
+        {
+            var rt = (RectTransform)tabButtons[i].transform;
+            rt.anchoredPosition = new Vector2(left + i * (width + tabGap), rt.anchoredPosition.y);
+            rt.sizeDelta = new Vector2(width, rt.sizeDelta.y);
+        }
     }
 
     private void RefreshTabs()

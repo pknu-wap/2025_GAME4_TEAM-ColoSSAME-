@@ -4,6 +4,7 @@ using BattleK.Scripts.Data.ClassInfo;
 using BattleK.Scripts.Data.Stat;
 using BattleK.Scripts.Manager;
 using BattleK.UI.Book;
+using Colosseum.Character;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -27,6 +28,7 @@ public class RecruitBookView : MonoBehaviour
     private static readonly Color Pale = new Color32(0xF5, 0xE6, 0xC8, 0xFF);
     private static readonly Color Warn = new Color32(0xFF, 0x8F, 0x7A, 0xFF);
     private static readonly Color Silhouette = new Color32(0x2A, 0x18, 0x0E, 0xFF);
+    private static readonly Color Released = new Color(1f, 1f, 1f, .4f);
     private static readonly Color Star5 = new Color32(0xE8, 0xB2, 0x3A, 0xFF);
     private static readonly Color Star4 = new Color32(0x9A, 0x6A, 0xD8, 0xFF);
     private static readonly Color Star3 = new Color32(0x5D, 0x8F, 0xC4, 0xFF);
@@ -145,10 +147,17 @@ public class RecruitBookView : MonoBehaviour
     [SerializeField] private Button takeStoneButton;
     [SerializeField] private Button replaceButton;
 
+    [Header("교체 확인 창 (되돌릴 수 없어서 한 번 더 묻는다)")]
+    [SerializeField] private GameObject confirmRoot;
+    [SerializeField] private TMP_Text confirmLine;
+    [SerializeField] private Button confirmYesButton;
+    [SerializeField] private Button confirmNoButton;
+
     private readonly List<Entry> entries = new List<Entry>();
     private readonly Dictionary<RawImage, string> portraitIds = new Dictionary<RawImage, string>();
     private readonly AddressableAssetLoader<Sprite> portraitLoader = new AddressableAssetLoader<Sprite>();
     private bool replacing;
+    private bool confirming;
     private bool rolling;
     private int selected;
     private string replaceTarget;
@@ -176,7 +185,9 @@ public class RecruitBookView : MonoBehaviour
         Hook(tenHandleButton, OpenReplace);
         Hook(toResultsButton, () => { replacing = false; Refresh(); });
         Hook(takeStoneButton, OnTakeStone);
-        Hook(replaceButton, OnReplace);
+        Hook(replaceButton, () => { confirming = true; Refresh(); });
+        Hook(confirmYesButton, OnReplace);
+        Hook(confirmNoButton, () => { confirming = false; Refresh(); });
 
         for (int i = 0; i < tenCards.Length; i++)
         {
@@ -245,6 +256,7 @@ public class RecruitBookView : MonoBehaviour
         entries.Clear();
         selected = 0;
         replacing = false;
+        confirming = false;
         replaceTarget = null;
         HookMoney(UserManager.Instance);
         Refresh();
@@ -326,6 +338,7 @@ public class RecruitBookView : MonoBehaviour
 
     private void OnReplace()
     {
+        confirming = false;
         Entry entry = Current;
         if (entry == null || entry.State != State.Full || string.IsNullOrEmpty(replaceTarget)) return;
         if (!manager.ConfirmReplacement(entry.Result, replaceTarget)) return;
@@ -397,6 +410,7 @@ public class RecruitBookView : MonoBehaviour
         resultRoot.SetActive(!replacing && one);
         tenRoot.SetActive(!replacing && ten);
         replaceRoot.SetActive(replacing);
+        confirmRoot.SetActive(replacing && confirming && !string.IsNullOrEmpty(replaceTarget));
 
         int owned = user.myUnits.Count;
         rosterText.text = owned + " / " + UserManager.MaxOwnedUnits;
@@ -420,7 +434,8 @@ public class RecruitBookView : MonoBehaviour
             ? UnitDataManager.Instance.GetFamilyUnits(familyId)
             : null;
         int total = family != null ? family.Count : 0;
-        int owned = 0;
+        int found = 0;
+        RecruitManager.SyncCodex(user);
 
         for (int i = 0; i < codexCells.Length; i++)
         {
@@ -431,20 +446,21 @@ public class RecruitBookView : MonoBehaviour
             CharacterData data = family[i];
             bool has = Owned(user, data.Unit_ID) != null;
             bool isNew = entries.Exists(e => e.State == State.New && e.Id == data.Unit_ID);
-            if (has) owned++;
+            bool known = has || user.codexIds.Contains(data.Unit_ID); // 얻은 적이 있으면 내보낸 뒤에도 도감에 남는다
+            if (known) found++;
 
             cell.GetComponent<Image>().sprite = isNew ? frameSelected : frameNormal;
-            FindIn<Transform>(cell, "Unknown").gameObject.SetActive(!has);
+            FindIn<Transform>(cell, "Unknown").gameObject.SetActive(!known);
             FindIn<Transform>(cell, "New").gameObject.SetActive(isNew);
-            SetPortrait(FindIn<RawImage>(cell, "Portrait"), data.Unit_ID, has ? Color.white : Silhouette);
+            SetPortrait(FindIn<RawImage>(cell, "Portrait"), data.Unit_ID, has ? Color.white : known ? Released : Silhouette);
             TMP_Text nameText = FindIn<TMP_Text>(cell, "Name");
             nameText.color = has ? Ink : Gray;
-            if (has) SetName(nameText, data);
+            if (known) SetName(nameText, data);
             else nameText.text = "???";
         }
 
         codexFamily.text = Loc.Get("bar_family", FamilyWord(familyId));
-        codexCount.text = Loc.Get("bar_codex", owned, total);
+        codexCount.text = Loc.Get("bar_codex", found, total);
         codexReward.text = Loc.Get("bar_duplicate_reward", RewardName(), manager.DuplicateRewardStone);
 
         // 중복 → 강화석 그림 → 보상 순서로 이어 붙인다
@@ -659,6 +675,8 @@ public class RecruitBookView : MonoBehaviour
         replaceWarnNote.gameObject.SetActive(old != null);
         if (old != null) replaceWarn.text = Loc.Get("bar_warn", ShortName(oldData, old.UnitName), old.Level);
         replaceButton.interactable = old != null;
+        if (old != null)
+            confirmLine.text = Loc.Get("bar_confirm_line", ShortName(oldData, old.UnitName), old.Level, ShortName(incoming), newUnit.Tier);
     }
 
     // ---------------------------------------------------------------- 값
@@ -686,12 +704,9 @@ public class RecruitBookView : MonoBehaviour
     // 전투와 같은 계산식 (공격력 · 방어력 · 체력 · 민첩)
     private int[] StatsOf(CharacterData data, Unit unit)
     {
-        if (data == null || statTable == null) return new int[4];
-        UnitBaseStat baseStat = UnitBaseStat.FromFamilyAndSave(data, unit);
-        // 이동·공격 속도는 쓰지 않는다. 데이터의 직업 번호가 표에 없으면 경고가 나므로 표에 있는 직업으로 맞춰 계산한다.
-        baseStat.UnitClass = UnitClass.Gladiator;
-        FinalStat stat = StatCalculator.Calculate(baseStat, statTable, classTable);
-        return new[] { stat.AttackDamage, stat.Defense, stat.MaxHp, baseStat.BaseAgi };
+        return BattleStats.TryGet(data, unit, statTable, classTable, out BattleStats s)
+            ? new[] { s.Attack, s.Defense, s.Hp, s.Agility }
+            : new int[4];
     }
 
     private int[] CompareRow(CharacterData data, Unit unit)

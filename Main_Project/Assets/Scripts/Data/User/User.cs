@@ -21,6 +21,9 @@ public class User
     // 영입 천장: ★4 이상 없이 연속으로 뽑은 횟수 (RecruitManager가 관리)
     public int recruitPity;
 
+    // 도감: 한 번이라도 얻은 용병 ID (RecruitManager가 관리)
+    public List<string> codexIds = new();
+
     [Serializable]
     public class BuildingLevelSave
     {

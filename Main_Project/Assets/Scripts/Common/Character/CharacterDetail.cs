@@ -39,6 +39,12 @@ namespace Colosseum.Character
         [SerializeField] private Image statusTagImage;
         [Tooltip("Healthy, Injury, FatalInjury 순서")]
         [SerializeField] private Sprite[] statusTagSprites;
+        [Tooltip("상태 글자 왼쪽 아이콘")]
+        [SerializeField] private Image statusIconImage;
+        [SerializeField] private Sprite[] statusIconSprites;
+        [Tooltip("넣으면 원본 값 대신 전투와 같은 능력치를 표시")]
+        [SerializeField] private StatCorrectionTable statTable;
+        [SerializeField] private ClassBaseStatTable classTable;
         [Tooltip("치료비 옆 금화 (건강하면 숨김)")]
         [SerializeField] private GameObject costIcon;
         [Tooltip("켜면 라벨 없이 값만 표시 (능력치 숫자, 상태 이름, 'n G')")]
@@ -147,6 +153,7 @@ namespace Colosseum.Character
             string statusName = HealingService.Instance.GetInjuryStatusText(_currentUnit);
             SetText(injuryStatusText, valueOnly ? statusName : Loc.Get("character_status", statusName));
             CharacterBookFormat.ApplyStatusTag(statusTagImage, statusTagSprites, _currentUnit.currentInjury);
+            CharacterBookFormat.ApplyStatusIcon(statusIconImage, statusIconSprites, injuryStatusText, _currentUnit.currentInjury);
 
             int cost = HealingService.Instance.GetHealingCost(_currentUnit);
             if (valueOnly)
@@ -166,6 +173,15 @@ namespace Colosseum.Character
 
             Stat_Distribution stats = characterData.Stat_Distribution;
             if (stats == null) return;
+
+            if (BattleStats.TryGet(characterData, _currentUnit, statTable, classTable, out BattleStats battle))
+            {
+                SetText(attackText, battle.Attack.ToString());
+                SetText(agilityText, battle.Agility.ToString());
+                SetText(defenseText, battle.Defense.ToString());
+                SetText(baseHealthText, battle.Hp.ToString());
+                return;
+            }
 
             if (valueOnly)
             {

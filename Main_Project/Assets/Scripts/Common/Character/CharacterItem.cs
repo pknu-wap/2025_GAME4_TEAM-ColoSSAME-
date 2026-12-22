@@ -24,6 +24,9 @@ namespace Colosseum.Character
         [SerializeField] private Image statusTagImage;
         [Tooltip("Healthy, Injury, FatalInjury 순서")]
         [SerializeField] private Sprite[] statusTagSprites;
+        [Tooltip("상태 글자 왼쪽 아이콘")]
+        [SerializeField] private Image statusIconImage;
+        [SerializeField] private Sprite[] statusIconSprites;
         [Tooltip("슬롯이 비었을 때 보일 칸 (슬롯 바깥 형제 오브젝트)")]
         [SerializeField] private GameObject emptyView;
 
@@ -48,6 +51,7 @@ namespace Colosseum.Character
             if (nameText != null) nameText.SetText(Loc.UnitName(data.Unit_ID, data.Unit_Name));
             if (tierLevelText != null) tierLevelText.SetText($"{CharacterBookFormat.Stars(unit.Tier)} Lv.{unit.Level}");
             CharacterBookFormat.ApplyStatusTag(statusTagImage, statusTagSprites, unit.currentInjury);
+            CharacterBookFormat.ApplyStatusIcon(statusIconImage, statusIconSprites, statusText, unit.currentInjury);
 
             gameObject.SetActive(true);
             if (emptyView != null) emptyView.SetActive(false);

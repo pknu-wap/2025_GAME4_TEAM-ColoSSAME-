@@ -1,4 +1,5 @@
 using BattleK.Scripts.Data.Stat;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -30,6 +31,21 @@ namespace Colosseum.Character
             int index = (int)status;
             if (index >= 0 && index < sprites.Length && sprites[index] != null)
                 tag.sprite = sprites[index];
+        }
+
+        /// <summary>상태 글자 왼쪽에 아이콘을 붙이고 둘을 함께 가운데로 맞춘다. sprites 순서 = Healthy, Injury, FatalInjury</summary>
+        public static void ApplyStatusIcon(Image icon, Sprite[] sprites, TMP_Text label, InjuryStatus status, float gap = 5f)
+        {
+            if (icon == null || sprites == null || label == null) return;
+            int index = (int)status;
+            if (index < 0 || index >= sprites.Length || sprites[index] == null) return;
+
+            icon.sprite = sprites[index];
+            float iconWidth = icon.rectTransform.sizeDelta.x;
+            float shift = (iconWidth + gap) * .5f;
+            label.margin = new Vector4(shift, 0f, -shift, 0f);
+            float left = shift - label.GetPreferredValues(label.text).x * .5f - gap - iconWidth * .5f;
+            icon.rectTransform.anchoredPosition = new Vector2(left, 0f);
         }
     }
 }

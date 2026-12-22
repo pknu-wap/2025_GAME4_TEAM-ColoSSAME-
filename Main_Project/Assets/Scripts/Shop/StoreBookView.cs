@@ -264,11 +264,11 @@ public class StoreBookView : MonoBehaviour
             while (history.Count > 20) history.RemoveAt(0);
             if (done > 0)
             {
-                var parts = new List<string>();
-                if (gold > 0) parts.Add($"{gold:N0} G");
-                foreach (var kv in items)
-                    parts.Add(Loc.Get("shop_result_item", Loc.ItemName(itemDatabase.GetById(kv.Key)), kv.Value));
-                SetNote(Loc.Get("shop_result_got", string.Join(", ", parts)), Win);
+                // 한 줄에 안 들어가면 이름을 마지막 낱말로 줄인다 (회복의 열매 → 열매)
+                string text = Loc.Get("shop_result_got", GachaSummary(gold, items, false));
+                if (noteText != null && noteText.GetPreferredValues(text, 9999f, 9999f).x > noteText.rectTransform.rect.width)
+                    text = GachaSummary(gold, items, true);
+                SetNote(text, Win);
             }
         }
         else
@@ -279,6 +279,19 @@ public class StoreBookView : MonoBehaviour
         }
         count = 1;
         Refresh();
+    }
+
+    private string GachaSummary(int gold, Dictionary<int, int> items, bool shortNames)
+    {
+        var parts = new List<string>();
+        if (gold > 0) parts.Add($"{gold:N0} G");
+        foreach (var kv in items)
+        {
+            string itemName = Loc.ItemName(itemDatabase.GetById(kv.Key));
+            if (shortNames) itemName = itemName.Substring(itemName.LastIndexOf(' ') + 1);
+            parts.Add($"{itemName} x{kv.Value}");
+        }
+        return string.Join(", ", parts);
     }
 
     private void SetNote(string text, Color color)

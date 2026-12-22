@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BattleK.UI.Book;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -53,15 +54,23 @@ public class BuildingUpgradePageUI : MonoBehaviour
     private int selectedIndex;
     private string resultNote;
     private Color resultColor;
+    private BookPage bookPage;
 
     private void Awake()
     {
         CacheSlots();
+        bookPage = GetComponentInParent<BookPage>();
+        if (bookPage != null) bookPage.Opened += ResetView;
         if (upgradeButton != null)
         {
             upgradeButton.onClick.RemoveListener(OnClickUpgrade);
             upgradeButton.onClick.AddListener(OnClickUpgrade);
         }
+    }
+
+    private void OnDestroy()
+    {
+        if (bookPage != null) bookPage.Opened -= ResetView;
     }
 
     private void OnEnable()
@@ -78,7 +87,12 @@ public class BuildingUpgradePageUI : MonoBehaviour
             UserManager.Instance.OnMoneyChanged += OnMoneyChanged;
         }
 
-        // 들어오면 첫 시설이 골라져 있음
+        ResetView();
+    }
+
+    // 들어올 때마다 첫 시설이 골라져 있고 지난 결과 글은 지운다
+    private void ResetView()
+    {
         selectedIndex = 0;
         resultNote = null;
         RefreshAll();

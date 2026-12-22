@@ -27,6 +27,18 @@ public class RecruitManager : MonoBehaviour
     // ★4 이상 확정까지 남은 횟수 (1이면 다음 영입이 확정)
     public static int PityLeft(User user) => PityLimit - Mathf.Clamp(user != null ? user.recruitPity : 0, 0, PityLimit - 1);
 
+    // 지금 보유한 용병을 도감에 적는다. 저장은 다음 저장 때 함께 된다.
+    public static void SyncCodex(User user)
+    {
+        if (user == null) return;
+        user.codexIds ??= new List<string>();
+        if (user.myUnits == null) return;
+        foreach (Unit unit in user.myUnits)
+        {
+            if (unit != null && !user.codexIds.Contains(unit.Id)) user.codexIds.Add(unit.Id);
+        }
+    }
+
     public float RateOf(int rarity)
     {
         if (rarity == FiveStarRarity) return fiveStarRate;
@@ -132,6 +144,8 @@ public class RecruitManager : MonoBehaviour
             return false;
         }
 
+        // 내보낸 용병도 도감에는 남긴다 (ReplaceUnit이 저장까지 한다)
+        SyncCodex(UserManager.Instance.user);
         UserManager.Instance.ReplaceUnit(replacedUnitId, CreateUnit(pending));
         return true;
     }

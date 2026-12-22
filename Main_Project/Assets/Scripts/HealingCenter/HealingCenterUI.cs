@@ -81,7 +81,7 @@ namespace Colosseum.HealingCenter
             _justHealedUnitId = null;
             characterList.Refresh();
 
-            Unit first = characterList.GetFirstUnit();
+            Unit first = FirstPatient();
             if (first != null)
             {
                 characterList.Select(first);
@@ -91,6 +91,15 @@ namespace Colosseum.HealingCenter
                 characterDetail.Clear();
             }
             RefreshBookTexts();
+        }
+
+        // 가장 심하게 다친 용병, 모두 건강하면 첫 용병
+        private Unit FirstPatient()
+        {
+            Unit worst = characterList.GetFirstUnit();
+            foreach (Unit unit in characterList.OwnedUnits)
+                if (unit.currentInjury > worst.currentInjury) worst = unit;
+            return worst;
         }
 
         private void HandleCharacterSelected(Unit unit)
