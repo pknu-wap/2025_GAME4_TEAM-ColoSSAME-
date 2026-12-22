@@ -18,7 +18,7 @@ public class StorageBookView : MonoBehaviour
 {
     private static readonly Color Ink = new Color32(0x59, 0x2A, 0x16, 0xFF);
     private static readonly Color Ink2 = new Color32(0x75, 0x4B, 0x22, 0xFF);
-    private static readonly Color Gray = new Color32(0x6E, 0x60, 0x52, 0xFF);
+    private static readonly Color Gray = Colosseum.Character.CharacterBookFormat.Gray;
     private static readonly Color Win = new Color32(0x2E, 0x5E, 0x22, 0xFF);
     private static readonly Color EmptySlot = new Color(1f, 1f, 1f, .35f);
     private static readonly Color PickedSlot = new Color32(0xE6, 0xCF, 0xB0, 0xFF);

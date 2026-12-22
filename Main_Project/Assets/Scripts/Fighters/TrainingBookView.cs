@@ -13,10 +13,11 @@ public class TrainingBookView : MonoBehaviour
 {
     private static readonly Color Ink = new Color32(0x59, 0x2A, 0x16, 0xFF);
     private static readonly Color Ink2 = new Color32(0x75, 0x4B, 0x22, 0xFF);
-    private static readonly Color Gray = new Color32(0x6E, 0x60, 0x52, 0xFF);
+    private static readonly Color TierLabelText = new Color32(0xFC, 0xD5, 0xA9, 0xFF);
+    private static readonly Color Gray = CharacterBookFormat.Gray;
     private static readonly Color Win = new Color32(0x2E, 0x5E, 0x22, 0xFF);
     private static readonly Color Lose = new Color32(0x7E, 0x20, 0x20, 0xFF);
-    private const string GoldHex = "#A0521C";
+    private const string GoldHex = "#843C0C";
 
     [Header("기존 스크립트")]
     [SerializeField] private GetExpButton getExpButton;
@@ -245,7 +246,7 @@ public class TrainingBookView : MonoBehaviour
         // 머리
         if (headerName != null) headerName.text = Loc.UnitName(u.Id, u.UnitName);
         if (headerTierLevel != null)
-            headerTierLevel.text = $"{CharacterBookFormat.Stars(u.Tier, true)}  Lv.{u.Level} <color=#6E6052>/ {maxLv}</color>";
+            headerTierLevel.text = $"{CharacterBookFormat.Stars(u.Tier, true)}  Lv.{u.Level} <color=#5E5044>/ {maxLv}</color>";
         RefreshStats(u);
 
         // ① 훈련
@@ -390,7 +391,7 @@ public class TrainingBookView : MonoBehaviour
             bool has = unlocked && names != null && i < names.Length && names[i] != null && !string.IsNullOrEmpty(names[i].text);
 
             if (skillTierLabels != null && i < skillTierLabels.Length && skillTierLabels[i] != null)
-                skillTierLabels[i].alpha = unlocked ? 1f : 0.4f;
+                SetTierLabel(skillTierLabels[i], unlocked);
             if (names != null && i < names.Length && names[i] != null)
                 names[i].gameObject.SetActive(has);
             if (skillLockTexts != null && i < skillLockTexts.Length && skillLockTexts[i] != null)
@@ -403,6 +404,16 @@ public class TrainingBookView : MonoBehaviour
             if (skillUpButtons != null && i < skillUpButtons.Length && skillUpButtons[i] != null)
                 skillUpButtons[i].gameObject.SetActive(has);
         }
+    }
+
+    // 못 여는 티어는 바탕만 흐리게 하고 글자는 어둡게 해서 읽히게 한다
+    private static void SetTierLabel(CanvasGroup label, bool unlocked)
+    {
+        label.alpha = 1f;
+        var plate = label.GetComponentInChildren<Image>(true);
+        if (plate != null) plate.color = new Color(1f, 1f, 1f, unlocked ? 1f : 0.4f);
+        var text = label.GetComponentInChildren<TMP_Text>(true);
+        if (text != null) text.color = unlocked ? TierLabelText : Ink;
     }
 
     private int CostAt(int level)
