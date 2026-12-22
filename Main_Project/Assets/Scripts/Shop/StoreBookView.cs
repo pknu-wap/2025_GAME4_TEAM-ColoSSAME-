@@ -281,6 +281,14 @@ public class StoreBookView : MonoBehaviour
         Refresh();
     }
 
+    // 물건 종류만 남긴 이름 (회복의 열매 → 열매, Fruit of Recovery → Fruit, Upgrade Stone → Stone)
+    private static string ShortItemName(string itemName)
+    {
+        int of = itemName.IndexOf(" of ", System.StringComparison.Ordinal);
+        if (of > 0) itemName = itemName.Substring(0, of);
+        return itemName.Substring(itemName.LastIndexOf(' ') + 1);
+    }
+
     private string GachaSummary(int gold, Dictionary<int, int> items, bool shortNames)
     {
         var parts = new List<string>();
@@ -288,7 +296,7 @@ public class StoreBookView : MonoBehaviour
         foreach (var kv in items)
         {
             string itemName = Loc.ItemName(itemDatabase.GetById(kv.Key));
-            if (shortNames) itemName = itemName.Substring(itemName.LastIndexOf(' ') + 1);
+            if (shortNames) itemName = ShortItemName(itemName);
             parts.Add($"{itemName} x{kv.Value}");
         }
         return string.Join(", ", parts);
@@ -415,13 +423,10 @@ public class StoreBookView : MonoBehaviour
             var d = itemDatabase != null ? itemDatabase.GetById(res.itemId) : null;
             SetIcon(Find<Image>(r, "IconMask/Icon"), d != null ? d.icon : null);
             string itemName = d != null ? Loc.ItemName(d) : $"#{res.itemId}";
-            // 칸이 좁아 이름이 넘치면 마지막 낱말만 보여 준다 (예: Fruit of Recovery → Recovery)
+            // 칸이 좁아 이름이 넘치면 짧은 이름을 보여 준다
             var nameText = Find<TMP_Text>(r, "Name");
             if (nameText != null && nameText.GetPreferredValues(itemName).x > nameText.rectTransform.rect.width)
-            {
-                int sp = itemName.LastIndexOf(' ');
-                if (sp >= 0) itemName = itemName.Substring(sp + 1);
-            }
+                itemName = ShortItemName(itemName);
             SetText(r, "Name", itemName);
         }
         else SetText(r, "Name", $"{res.goldAmount:N0} G");
