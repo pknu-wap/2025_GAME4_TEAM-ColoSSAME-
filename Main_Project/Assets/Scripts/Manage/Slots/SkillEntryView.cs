@@ -10,7 +10,7 @@ namespace TeamManage
     {
         private static readonly Color LockedPanel = new Color(.7f, .66f, .62f, 1f);
         private static readonly Color LockedIcon = new Color(.4f, .4f, .4f, 1f);
-        private static readonly Color LockedText = new Color32(0x4A, 0x2C, 0x18, 0xFF);
+        private static readonly Color LockedText = new Color32(0x2A, 0x14, 0x08, 0xFF);
 
         [SerializeField] private Image background;
         [SerializeField] private Image iconImage;

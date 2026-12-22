@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using BattleK.Scripts.AI.Skill.Base;
 using BattleK.Scripts.Data.Stat;
+using BattleK.UI.Book;
 using Colosseum.Character;
 using TMPro;
 using UnityEngine;
@@ -21,7 +22,12 @@ namespace TeamManage
         [Tooltip("스킬에 아이콘이 없을 때 쓰는 그림: 티어 3, 티어 2, 궁극기 순서")]
         [SerializeField] private Sprite[] tierIcons;
 
+        [Tooltip("켜면 칸을 눌렀을 때 해제하지 않고 스킬·아이템 화면을 연다 (메인)")]
+        [SerializeField] private bool slotsOpenPage;
+
         [Header("선택 사항 (비워두면 표시하지 않음)")]
+        [Tooltip("직업 이름")]
+        [SerializeField] private TMP_Text classText;
         [Tooltip("Lv.n / 최고 레벨")]
         [SerializeField] private TMP_Text levelLimitText;
         [SerializeField] private GameObject unitRoot;
@@ -67,8 +73,13 @@ namespace TeamManage
             }
 
             unitPanel.ShowCharacter(unit);
+            if (classText != null)
+            {
+                CharacterData data = CharacterInfoProvider.GetCharacterData(unit.Id);
+                classText.text = data != null ? Loc.GetOr("bar_class_" + (int)data.Class, string.Empty) : string.Empty;
+            }
             if (levelLimitText != null)
-                levelLimitText.text = $"Lv.{unit.Level} <color=#6E6052>/ {UnitCostCalculator.GetMaxLevelByRarity(unit.Tier)}</color>";
+                levelLimitText.text = $"Lv.{unit.Level} <color=#5E5044>/ {UnitCostCalculator.GetMaxLevelByRarity(unit.Tier)}</color>";
 
             RefreshSkills(unit);
             RefreshItem(unit);
@@ -123,13 +134,31 @@ namespace TeamManage
         private void HandleSkillClicked(EquipSlotView slot)
         {
             Unit unit = controller != null ? controller.SelectedUnit : null;
-            if (unit != null) controller.CommitEquipment(unit, EquipmentService.UnequipSkill(unit, slot.Key));
+            if (unit == null) return;
+
+            if (slotsOpenPage || slot.IsEmpty)
+            {
+                controller.OpenPage(BookPageId.TeamSkill);
+                return;
+            }
+
+            string skillName = SkillCatalog.GetDisplayName(controller.SkillGrant, unit, slot.Key);
+            controller.CommitEquipment(unit, EquipmentService.UnequipSkill(unit, slot.Key), skillName);
         }
 
         private void HandleItemClicked(EquipSlotView slot)
         {
             Unit unit = controller != null ? controller.SelectedUnit : null;
-            if (unit != null) controller.CommitEquipment(unit, EquipmentService.UnequipItem(unit));
+            if (unit == null) return;
+
+            if (slotsOpenPage || slot.IsEmpty)
+            {
+                controller.OpenPage(BookPageId.TeamItem);
+                return;
+            }
+
+            string itemName = Loc.ItemName(itemDatabase.GetById(unit.equippedItemId));
+            controller.CommitEquipment(unit, EquipmentService.UnequipItem(unit), itemName);
         }
     }
 }

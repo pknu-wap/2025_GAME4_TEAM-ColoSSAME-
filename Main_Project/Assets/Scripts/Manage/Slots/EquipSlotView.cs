@@ -13,8 +13,10 @@ namespace TeamManage
         [SerializeField] private Button button;
 
         [Header("선택 사항 (비워두면 표시하지 않음)")]
-        [Tooltip("비었을 때 흐리게 할 칸 그림")]
         [SerializeField] private Image background;
+        [SerializeField] private Sprite filledSprite;
+        [Tooltip("비었을 때 보일 점선 칸")]
+        [SerializeField] private Sprite emptySprite;
         [Tooltip("이름 아래 한 줄 (Lv.n)")]
         [SerializeField] private TMP_Text subText;
         [Tooltip("비었을 때 보일 표시")]
@@ -78,9 +80,12 @@ namespace TeamManage
 
         private void ApplyEmpty(bool empty)
         {
-            if (background != null) background.color = new Color(1f, 1f, 1f, empty ? .5f : 1f);
+            if (background != null)
+            {
+                background.sprite = empty ? emptySprite : filledSprite;
+                background.type = empty ? Image.Type.Simple : Image.Type.Sliced;
+            }
             if (emptyMark != null) emptyMark.SetActive(empty);
-            if (button != null) button.interactable = !empty;
         }
 
         private static void SetText(TMP_Text target, string value, Color color)
@@ -90,9 +95,6 @@ namespace TeamManage
             target.color = color;
         }
 
-        private void HandleClicked()
-        {
-            if (!IsEmpty) Clicked?.Invoke(this);
-        }
+        private void HandleClicked() => Clicked?.Invoke(this);
     }
 }

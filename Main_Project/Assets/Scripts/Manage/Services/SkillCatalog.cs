@@ -93,6 +93,12 @@ namespace TeamManage
             return null;
         }
 
+        public static string GetDisplayName(RandomSkillGrantA grant, Unit unit, string skillName)
+        {
+            SkillSO skill = FindSkill(grant, unit, skillName, out _);
+            return skill != null && !string.IsNullOrEmpty(skill.SkillName) ? skill.SkillName : skillName;
+        }
+
         /// <summary>직업의 스킬 5개를 화면 순서로 반환한다. 풀에 없는 칸은 Exists가 false다.</summary>
         public static List<SkillEntryData> BuildPoolEntries(RandomSkillGrantA grant, Unit unit)
         {

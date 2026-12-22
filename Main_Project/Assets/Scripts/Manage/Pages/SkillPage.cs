@@ -48,7 +48,7 @@ namespace TeamManage
         {
             isOpen = true;
             Subscribe(true);
-            SetMessage(string.Empty);
+            ShowHint();
             Refresh();
         }
 
@@ -90,17 +90,19 @@ namespace TeamManage
         private void HandleLanguageChanged()
         {
             if (!isOpen) return;
-            SetMessage(string.Empty);
+            ShowHint();
             Refresh();
         }
 
+        private void ShowHint() => SetMessage(string.Empty, CharacterBookFormat.Ink2);
+
         // 알릴 것이 없으면 사용 방법을 보여 준다.
-        private void SetMessage(string message)
+        private void SetMessage(string message, Color color)
         {
             if (messageText == null) return;
             bool hint = string.IsNullOrEmpty(message);
             messageText.text = hint ? Loc.Get("manage_hint_skill", EquipmentService.MaxSkillSlots) : message;
-            messageText.color = hint ? CharacterBookFormat.Ink2 : CharacterBookFormat.Lose;
+            messageText.color = hint ? CharacterBookFormat.Ink2 : color;
         }
 
         private void Refresh()
@@ -131,7 +133,8 @@ namespace TeamManage
             Unit unit = Controller != null ? Controller.SelectedUnit : null;
             if (unit == null) return;
 
-            Controller.CommitEquipment(unit, EquipmentService.ToggleSkill(unit, entry.SkillName));
+            Controller.CommitEquipment(unit, EquipmentService.ToggleSkill(unit, entry.SkillName),
+                SkillCatalog.GetDisplayName(skillGrant, unit, entry.SkillName));
         }
 
         private void EnsureCollected()

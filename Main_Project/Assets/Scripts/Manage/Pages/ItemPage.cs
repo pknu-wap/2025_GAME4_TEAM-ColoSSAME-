@@ -64,7 +64,7 @@ namespace TeamManage
             category = 0;
             detailItemId = EquipmentService.NoItem;
             Subscribe(true);
-            SetMessage(string.Empty);
+            ShowHint();
             Refresh(false);
         }
 
@@ -111,22 +111,19 @@ namespace TeamManage
         private void HandleLanguageChanged()
         {
             if (!isOpen) return;
-            SetMessage(string.Empty);
+            ShowHint();
             Refresh(true);
         }
 
-        // 알릴 것이 없으면 사용 방법을 보여 준다.
-        private void SetMessage(string message)
-        {
-            bool hint = string.IsNullOrEmpty(message);
-            SetMessage(hint ? Loc.Get("manage_hint_item") : message, hint ? CharacterBookFormat.Ink2 : CharacterBookFormat.Lose);
-        }
+        private void ShowHint() => SetMessage(string.Empty, CharacterBookFormat.Ink2);
 
+        // 알릴 것이 없으면 사용 방법을 보여 준다.
         private void SetMessage(string message, Color color)
         {
             if (messageText == null) return;
-            messageText.text = message;
-            messageText.color = color;
+            bool hint = string.IsNullOrEmpty(message);
+            messageText.text = hint ? Loc.Get("manage_hint_item") : message;
+            messageText.color = hint ? CharacterBookFormat.Ink2 : color;
         }
 
         private void Refresh(bool keepPage)
@@ -159,7 +156,7 @@ namespace TeamManage
         private void SelectCategory(int index)
         {
             category = index;
-            SetMessage(string.Empty);
+            ShowHint();
             Refresh(false);
         }
 
@@ -169,19 +166,13 @@ namespace TeamManage
             if (unit == null || UserManager.Instance == null) return;
 
             EquipResult result = EquipmentService.ToggleItem(UserManager.Instance.user, unit, itemId);
-            Controller.CommitEquipment(unit, result);
-
-            string itemName = Loc.ItemName(itemDatabase.GetById(itemId));
-            if (result == EquipResult.Equipped)
-                SetMessage(Loc.Get("manage_msg_on", itemName), CharacterBookFormat.Win);
-            else if (result == EquipResult.Unequipped)
-                SetMessage(Loc.Get("manage_msg_off", itemName), CharacterBookFormat.Ink2);
+            Controller.CommitEquipment(unit, result, Loc.ItemName(itemDatabase.GetById(itemId)));
         }
 
         private void OpenDetail(int itemId)
         {
             detailItemId = itemId;
-            SetMessage(string.Empty);
+            ShowHint();
             Refresh(true);
         }
 

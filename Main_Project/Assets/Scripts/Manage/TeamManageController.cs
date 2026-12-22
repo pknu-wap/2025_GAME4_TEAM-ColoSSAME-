@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using BattleK.Scripts.Data.Stat;
+using BattleK.UI.Book;
 using Colosseum.Character;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,9 +14,6 @@ namespace TeamManage
         [SerializeField] private EquippedPanel detailPanel;
         [Tooltip("유닛을 선택하기 전에는 비활성으로 두는 버튼 (이동은 BookPageButton이 처리)")]
         [SerializeField] private Button equipButton;
-
-        [Header("안내 메시지 (선택 사항)")]
-        [SerializeField] private TMP_Text messageText;
 
         private CharacterList characterList;
         private SkillPage skillPage;
@@ -55,7 +52,8 @@ namespace TeamManage
         /// <summary>스킬·아이템 화면에서 ◀ ▶로 용병을 바꿨을 때</summary>
         public event Action<Unit> UnitStepped;
 
-        public event Action<string> MessageRaised;
+        /// <summary>한 줄 알림과 글자색. 빈 글자면 기본 안내로 되돌린다.</summary>
+        public event Action<string, Color> MessageRaised;
 
         private void OnEnable()
         {
@@ -76,7 +74,7 @@ namespace TeamManage
 
             RefreshMainDetail();
             SetEquipButtonInteractable(true);
-            ShowMessage(string.Empty);
+            ShowMessage(string.Empty, CharacterBookFormat.Ink2);
         }
 
         /// <summary>이전·다음 용병으로 바꾼다. 끝에서는 반대쪽으로 넘어간다.</summary>
@@ -97,25 +95,33 @@ namespace TeamManage
             SetEquipButtonInteractable(false);
         }
 
-        public void CommitEquipment(Unit unit, EquipResult result)
+        public void OpenPage(BookPageId pageId)
+        {
+            var pages = GetComponentInParent<BookPageController>();
+            if (pages != null) pages.OpenPage(pageId);
+        }
+
+        public void CommitEquipment(Unit unit, EquipResult result, string targetName)
         {
             switch (result)
             {
                 case EquipResult.Equipped:
                 case EquipResult.Unequipped:
                     UserManager.Instance.SaveUser();
-                    ShowMessage(string.Empty);
+                    bool equipped = result == EquipResult.Equipped;
+                    ShowMessage(Loc.Get(equipped ? "manage_msg_on" : "manage_msg_off", targetName),
+                        equipped ? CharacterBookFormat.Win : CharacterBookFormat.Ink2);
                     RefreshMainDetail();
                     EquipmentChanged?.Invoke(unit);
                     break;
                 case EquipResult.NoFreeSlot:
-                    ShowMessage(Loc.Get("manage_skill_full"));
+                    ShowMessage(Loc.Get("manage_skill_full"), CharacterBookFormat.Lose);
                     break;
                 case EquipResult.ItemUnavailable:
-                    ShowMessage(Loc.Get("manage_item_in_use"));
+                    ShowMessage(Loc.Get("manage_item_in_use"), CharacterBookFormat.Lose);
                     break;
                 case EquipResult.NotOwned:
-                    ShowMessage(Loc.Get("manage_not_owned"));
+                    ShowMessage(Loc.Get("manage_not_owned"), CharacterBookFormat.Lose);
                     break;
             }
         }
@@ -130,12 +136,6 @@ namespace TeamManage
             if (equipButton != null) equipButton.interactable = interactable;
         }
 
-        private void ShowMessage(string message)
-        {
-            if (messageText != null) messageText.text = message;
-            else if (!string.IsNullOrEmpty(message)) Debug.Log($"[TeamManage] {message}");
-
-            MessageRaised?.Invoke(message);
-        }
+        private void ShowMessage(string message, Color color) => MessageRaised?.Invoke(message, color);
     }
 }
