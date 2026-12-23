@@ -36,7 +36,7 @@ namespace TeamManage
 
         private void OnDestroy()
         {
-            if (button != null) button.onClick.RemoveListener(HandleClicked);
+            button.onClick.RemoveListener(HandleClicked);
         }
 
         public void Bind(SkillEntryData data)

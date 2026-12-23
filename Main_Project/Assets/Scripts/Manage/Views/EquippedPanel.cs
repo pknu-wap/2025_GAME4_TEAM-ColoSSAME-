@@ -25,9 +25,10 @@ namespace TeamManage
         [Tooltip("켜면 칸을 눌렀을 때 해제하지 않고 스킬·아이템 화면을 연다 (메인)")]
         [SerializeField] private bool slotsOpenPage;
 
-        [Header("선택 사항 (비워두면 표시하지 않음)")]
         [Tooltip("직업 이름")]
         [SerializeField] private TMP_Text classText;
+
+        [Header("선택 사항 (비워두면 표시하지 않음)")]
         [Tooltip("Lv.n / 최고 레벨")]
         [SerializeField] private TMP_Text levelLimitText;
         [SerializeField] private GameObject unitRoot;
@@ -43,8 +44,8 @@ namespace TeamManage
 
         private void Awake()
         {
-            if (prevButton != null) prevButton.onClick.AddListener(() => controller?.StepUnit(-1));
-            if (nextButton != null) nextButton.onClick.AddListener(() => controller?.StepUnit(1));
+            if (prevButton != null) prevButton.onClick.AddListener(() => controller.StepUnit(-1));
+            if (nextButton != null) nextButton.onClick.AddListener(() => controller.StepUnit(1));
 
             foreach (EquipSlotView slot in skillSlots) slot.Clicked += HandleSkillClicked;
             itemSlot.Clicked += HandleItemClicked;
@@ -52,9 +53,8 @@ namespace TeamManage
 
         private void OnDestroy()
         {
-            foreach (EquipSlotView slot in skillSlots)
-                if (slot != null) slot.Clicked -= HandleSkillClicked;
-            if (itemSlot != null) itemSlot.Clicked -= HandleItemClicked;
+            foreach (EquipSlotView slot in skillSlots) slot.Clicked -= HandleSkillClicked;
+            itemSlot.Clicked -= HandleItemClicked;
         }
 
         public void Show(TeamManageController owner, Unit unit)
@@ -73,11 +73,8 @@ namespace TeamManage
             }
 
             unitPanel.ShowCharacter(unit);
-            if (classText != null)
-            {
-                CharacterData data = CharacterInfoProvider.GetCharacterData(unit.Id);
-                classText.text = data != null ? Loc.GetOr("bar_class_" + (int)data.Class, string.Empty) : string.Empty;
-            }
+            CharacterData data = CharacterInfoProvider.GetCharacterData(unit.Id);
+            classText.text = data != null ? Loc.GetOr("bar_class_" + (int)data.Class, string.Empty) : string.Empty;
             if (levelLimitText != null)
                 levelLimitText.text = $"Lv.{unit.Level} <color=#5E5044>/ {UnitCostCalculator.GetMaxLevelByRarity(unit.Tier)}</color>";
 
@@ -103,13 +100,12 @@ namespace TeamManage
                 skillSlots[i].SetContent(icon, SkillCatalog.GetTierLabel(tier), $"Lv.{level}", names[i]);
             }
 
-            if (skillCountText != null)
-                skillCountText.text = Loc.Get("manage_skill_count", Mathf.Min(names.Count, skillSlots.Length), EquipmentService.MaxSkillSlots);
+            skillCountText.text = Loc.Get("manage_skill_count", Mathf.Min(names.Count, skillSlots.Length), EquipmentService.MaxSkillSlots);
         }
 
         private void RefreshItem(Unit unit)
         {
-            ItemData item = unit.equippedItemId != EquipmentService.NoItem && itemDatabase != null
+            ItemData item = unit.equippedItemId != EquipmentService.NoItem
                 ? itemDatabase.GetById(unit.equippedItemId)
                 : null;
 
@@ -128,12 +124,12 @@ namespace TeamManage
         private Sprite GetTierIcon(SkillTier tier)
         {
             int index = (int)tier;
-            return tierIcons != null && index < tierIcons.Length ? tierIcons[index] : null;
+            return index < tierIcons.Length ? tierIcons[index] : null;
         }
 
         private void HandleSkillClicked(EquipSlotView slot)
         {
-            Unit unit = controller != null ? controller.SelectedUnit : null;
+            Unit unit = controller.SelectedUnit;
             if (unit == null) return;
 
             if (slotsOpenPage || slot.IsEmpty)
@@ -148,7 +144,7 @@ namespace TeamManage
 
         private void HandleItemClicked(EquipSlotView slot)
         {
-            Unit unit = controller != null ? controller.SelectedUnit : null;
+            Unit unit = controller.SelectedUnit;
             if (unit == null) return;
 
             if (slotsOpenPage || slot.IsEmpty)

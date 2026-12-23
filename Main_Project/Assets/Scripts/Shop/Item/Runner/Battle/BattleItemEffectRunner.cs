@@ -125,8 +125,6 @@ namespace Shop.Item.Runner.Battle
 
         private void CollectFoughtUnits(List<StaticAICore> units)
         {
-            if (units == null) return;
-
             foreach (StaticAICore unit in units)
                 if (unit && unit.TryGetComponent(out CharacterID id) && !string.IsNullOrWhiteSpace(id.characterKey))
                     foughtUnitIds.Add(id.characterKey.Trim());
@@ -135,7 +133,7 @@ namespace Shop.Item.Runner.Battle
         // 효과가 적용된 전투가 승패까지 났을 때만 쓴다. 도중에 나가면 쓰지 않는다.
         private void ConsumeUsedItems()
         {
-            if (!aiManager || !aiManager.IsAlreadyDone || UserManager.Instance == null) return;
+            if (!itemDatabase || !aiManager || !aiManager.IsAlreadyDone || UserManager.Instance == null) return;
 
             if (EquipmentService.ConsumeBattleItems(UserManager.Instance.user, foughtUnitIds, itemDatabase))
                 UserManager.Instance.SaveUser();

@@ -86,7 +86,7 @@ namespace TeamManage
         {
             var names = new List<string>();
             foreach (Unit unit in UserManager.Instance.user.myUnits)
-                if (unit != null && unit.equippedItemId == itemId) names.Add(Loc.UnitName(unit.Id, unit.UnitName));
+                if (unit.equippedItemId == itemId) names.Add(Loc.UnitName(unit.Id, unit.UnitName));
             return string.Join(", ", names);
         }
     }

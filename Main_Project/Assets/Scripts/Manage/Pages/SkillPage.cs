@@ -35,17 +35,9 @@ namespace TeamManage
 
         public RandomSkillGrantA SkillGrant => skillGrant;
 
-        private TeamManageController Controller
-        {
-            get
-            {
-                if (controller == null) controller = GetComponentInParent<TeamManageController>(true);
-                return controller;
-            }
-        }
-
         protected override void OnPageOpened()
         {
+            controller = GetComponentInParent<TeamManageController>(true);
             isOpen = true;
             Subscribe(true);
             ShowHint();
@@ -60,26 +52,24 @@ namespace TeamManage
 
         private void OnDestroy()
         {
-            Subscribe(false);
+            if (isOpen) Subscribe(false);
             if (!collected) return;
-            foreach (SkillEntryView entry in skillEntries)
-                if (entry != null) entry.Clicked -= HandleEntryClicked;
+            foreach (SkillEntryView entry in skillEntries) entry.Clicked -= HandleEntryClicked;
         }
 
         private void Subscribe(bool on)
         {
             Loc.Changed -= HandleLanguageChanged;
             if (on) Loc.Changed += HandleLanguageChanged;
-            if (Controller == null) return;
 
-            Controller.EquipmentChanged -= HandleUnitChanged;
-            Controller.UnitStepped -= HandleUnitChanged;
-            Controller.MessageRaised -= SetMessage;
+            controller.EquipmentChanged -= HandleUnitChanged;
+            controller.UnitStepped -= HandleUnitChanged;
+            controller.MessageRaised -= SetMessage;
             if (!on) return;
 
-            Controller.EquipmentChanged += HandleUnitChanged;
-            Controller.UnitStepped += HandleUnitChanged;
-            Controller.MessageRaised += SetMessage;
+            controller.EquipmentChanged += HandleUnitChanged;
+            controller.UnitStepped += HandleUnitChanged;
+            controller.MessageRaised += SetMessage;
         }
 
         private void HandleUnitChanged(Unit unit)
@@ -99,7 +89,6 @@ namespace TeamManage
         // 알릴 것이 없으면 사용 방법을 보여 준다.
         private void SetMessage(string message, Color color)
         {
-            if (messageText == null) return;
             bool hint = string.IsNullOrEmpty(message);
             messageText.text = hint ? Loc.Get("manage_hint_skill", EquipmentService.MaxSkillSlots) : message;
             messageText.color = hint ? CharacterBookFormat.Ink2 : color;
@@ -109,8 +98,8 @@ namespace TeamManage
         {
             EnsureCollected();
 
-            Unit unit = Controller != null ? Controller.SelectedUnit : null;
-            equippedPanel.Show(Controller, unit);
+            Unit unit = controller.SelectedUnit;
+            equippedPanel.Show(controller, unit);
 
             List<SkillEntryData> entries = SkillCatalog.BuildPoolEntries(skillGrant, unit);
             var headerUsed = new bool[tierHeaders.Length];
@@ -124,16 +113,16 @@ namespace TeamManage
             }
 
             for (int i = 0; i < tierHeaders.Length; i++) tierHeaders[i].SetActive(headerUsed[i]);
-            if (emptyRoot != null) emptyRoot.SetActive(!any);
-            if (messageText != null) messageText.gameObject.SetActive(any);
+            emptyRoot.SetActive(!any);
+            messageText.gameObject.SetActive(any);
         }
 
         private void HandleEntryClicked(SkillEntryView entry)
         {
-            Unit unit = Controller != null ? Controller.SelectedUnit : null;
+            Unit unit = controller.SelectedUnit;
             if (unit == null) return;
 
-            Controller.CommitEquipment(unit, EquipmentService.ToggleSkill(unit, entry.SkillName),
+            controller.CommitEquipment(unit, EquipmentService.ToggleSkill(unit, entry.SkillName),
                 SkillCatalog.GetDisplayName(skillGrant, unit, entry.SkillName));
         }
 

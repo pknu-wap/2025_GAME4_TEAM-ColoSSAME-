@@ -14,25 +14,14 @@ namespace TeamManage
 
         private TeamManageController controller;
 
-        private TeamManageController Controller
-        {
-            get
-            {
-                if (controller == null) controller = GetComponentInParent<TeamManageController>(true);
-                return controller;
-            }
-        }
-
         private void Awake()
         {
+            controller = GetComponentInParent<TeamManageController>(true);
             characterList.CoroutineHost = this;
             characterList.OnCharacterSelected += HandleCharacterSelected;
         }
 
-        private void OnDestroy()
-        {
-            if (characterList != null) characterList.OnCharacterSelected -= HandleCharacterSelected;
-        }
+        private void OnDestroy() => characterList.OnCharacterSelected -= HandleCharacterSelected;
 
         private void OnEnable()
         {
@@ -45,7 +34,6 @@ namespace TeamManage
         private void Refresh()
         {
             characterList.Refresh();
-            if (countText == null) return;
 
             int count = 0;
             foreach (Unit _ in characterList.OwnedUnits) count++;
@@ -58,16 +46,13 @@ namespace TeamManage
 
             Refresh();
 
-            Unit target = Controller != null ? Controller.SelectedUnit : null;
+            Unit target = controller.SelectedUnit;
             if (target == null) target = characterList.GetFirstUnit();
 
             if (target != null) characterList.Select(target);
-            else if (Controller != null) Controller.ClearSelection();
+            else controller.ClearSelection();
         }
 
-        private void HandleCharacterSelected(Unit unit)
-        {
-            if (unit != null && Controller != null) Controller.SelectUnit(unit.Id);
-        }
+        private void HandleCharacterSelected(Unit unit) => controller.SelectUnit(unit.Id);
     }
 }

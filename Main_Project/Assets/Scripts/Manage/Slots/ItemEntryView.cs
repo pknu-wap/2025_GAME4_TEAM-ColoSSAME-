@@ -31,13 +31,13 @@ namespace TeamManage
         private void Awake()
         {
             button.onClick.AddListener(HandleClicked);
-            if (longPress != null) longPress.Pressed += HandleLongPressed;
+            longPress.Pressed += HandleLongPressed;
         }
 
         private void OnDestroy()
         {
-            if (button != null) button.onClick.RemoveListener(HandleClicked);
-            if (longPress != null) longPress.Pressed -= HandleLongPressed;
+            button.onClick.RemoveListener(HandleClicked);
+            longPress.Pressed -= HandleLongPressed;
         }
 
         public void SetItem(ItemEntryData data)

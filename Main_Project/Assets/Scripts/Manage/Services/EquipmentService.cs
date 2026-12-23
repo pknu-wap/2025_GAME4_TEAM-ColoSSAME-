@@ -93,7 +93,7 @@ namespace TeamManage
         /// <summary>보유한 스킬의 레벨 (없으면 0)</summary>
         public static int GetOwnedSkillLevel(Unit unit, string skillName)
         {
-            UnitSkill owned = unit != null ? FindOwnedSkill(unit, skillName) : null;
+            UnitSkill owned = FindOwnedSkill(unit, skillName);
             return owned != null ? owned.level : 0;
         }
 
@@ -150,12 +150,10 @@ namespace TeamManage
         /// <summary>전투가 끝난 뒤 출전한 용병의 1회용 아이템을 1개 쓰고 장착을 푼다. 바뀐 것이 있으면 true</summary>
         public static bool ConsumeBattleItems(User user, ICollection<string> unitIds, ItemDatabase itemDatabase)
         {
-            if (user?.myUnits == null || unitIds == null || itemDatabase == null) return false;
-
             bool changed = false;
             foreach (Unit unit in user.myUnits)
             {
-                if (unit == null || unit.equippedItemId == NoItem || !unitIds.Contains(unit.Id)) continue;
+                if (unit.equippedItemId == NoItem || !unitIds.Contains(unit.Id)) continue;
 
                 ItemData item = itemDatabase.GetById(unit.equippedItemId);
                 if (item == null || !item.ShouldConsumeAfterBattle()) continue;
@@ -163,7 +161,7 @@ namespace TeamManage
                 string key = item.id.ToString();
                 int left = GetOwnedCount(user, item.id) - 1;
                 if (left > 0) user.inventory[key] = left;
-                else user.inventory?.Remove(key);
+                else user.inventory.Remove(key);
 
                 unit.equippedItemId = NoItem;
                 changed = true;

@@ -45,21 +45,13 @@ namespace TeamManage
         private bool collected;
         private bool isOpen;
 
-        private TeamManageController Controller
-        {
-            get
-            {
-                if (controller == null) controller = GetComponentInParent<TeamManageController>(true);
-                return controller;
-            }
-        }
-
-        private Unit SelectedUnit => Controller != null ? Controller.SelectedUnit : null;
+        private Unit SelectedUnit => controller.SelectedUnit;
 
         private bool IsDetailOpen => detailItemId != EquipmentService.NoItem;
 
         protected override void OnPageOpened()
         {
+            controller = GetComponentInParent<TeamManageController>(true);
             isOpen = true;
             category = 0;
             detailItemId = EquipmentService.NoItem;
@@ -76,12 +68,11 @@ namespace TeamManage
 
         private void OnDestroy()
         {
-            Subscribe(false);
+            if (isOpen) Subscribe(false);
             if (!collected) return;
 
             foreach (ItemEntryView entry in itemEntries)
             {
-                if (entry == null) continue;
                 entry.Clicked -= HandleEntryClicked;
                 entry.LongPressed -= HandleEntryLongPressed;
             }
@@ -91,16 +82,15 @@ namespace TeamManage
         {
             Loc.Changed -= HandleLanguageChanged;
             if (on) Loc.Changed += HandleLanguageChanged;
-            if (Controller == null) return;
 
-            Controller.EquipmentChanged -= HandleUnitChanged;
-            Controller.UnitStepped -= HandleUnitChanged;
-            Controller.MessageRaised -= SetMessage;
+            controller.EquipmentChanged -= HandleUnitChanged;
+            controller.UnitStepped -= HandleUnitChanged;
+            controller.MessageRaised -= SetMessage;
             if (!on) return;
 
-            Controller.EquipmentChanged += HandleUnitChanged;
-            Controller.UnitStepped += HandleUnitChanged;
-            Controller.MessageRaised += SetMessage;
+            controller.EquipmentChanged += HandleUnitChanged;
+            controller.UnitStepped += HandleUnitChanged;
+            controller.MessageRaised += SetMessage;
         }
 
         private void HandleUnitChanged(Unit unit)
@@ -120,7 +110,6 @@ namespace TeamManage
         // 알릴 것이 없으면 사용 방법을 보여 준다.
         private void SetMessage(string message, Color color)
         {
-            if (messageText == null) return;
             bool hint = string.IsNullOrEmpty(message);
             messageText.text = hint ? Loc.Get("manage_hint_item") : message;
             messageText.color = hint ? CharacterBookFormat.Ink2 : color;
@@ -131,13 +120,13 @@ namespace TeamManage
             EnsureCollected();
 
             Unit unit = SelectedUnit;
-            equippedPanel.Show(Controller, unit);
+            equippedPanel.Show(controller, unit);
 
             filter.Clear();
             if (category == 0) filter.AddRange(displayCategories);
             else filter.Add(displayCategories[category - 1]);
 
-            entries = unit != null && UserManager.Instance != null
+            entries = unit != null
                 ? EquipmentService.BuildItemEntries(UserManager.Instance.user, unit, itemDatabase, filter)
                 : new List<ItemEntryData>();
             pager.SetItems(entries, keepPage);
@@ -163,10 +152,10 @@ namespace TeamManage
         private void ToggleItem(int itemId)
         {
             Unit unit = SelectedUnit;
-            if (unit == null || UserManager.Instance == null) return;
+            if (unit == null) return;
 
             EquipResult result = EquipmentService.ToggleItem(UserManager.Instance.user, unit, itemId);
-            Controller.CommitEquipment(unit, result, Loc.ItemName(itemDatabase.GetById(itemId)));
+            controller.CommitEquipment(unit, result, Loc.ItemName(itemDatabase.GetById(itemId)));
         }
 
         private void OpenDetail(int itemId)

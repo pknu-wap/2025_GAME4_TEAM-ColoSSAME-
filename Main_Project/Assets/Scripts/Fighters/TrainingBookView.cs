@@ -410,10 +410,8 @@ public class TrainingBookView : MonoBehaviour
     private static void SetTierLabel(CanvasGroup label, bool unlocked)
     {
         label.alpha = 1f;
-        var plate = label.GetComponentInChildren<Image>(true);
-        if (plate != null) plate.color = new Color(1f, 1f, 1f, unlocked ? 1f : 0.4f);
-        var text = label.GetComponentInChildren<TMP_Text>(true);
-        if (text != null) text.color = unlocked ? TierLabelText : Ink;
+        label.GetComponentInChildren<Image>(true).color = new Color(1f, 1f, 1f, unlocked ? 1f : 0.4f);
+        label.GetComponentInChildren<TMP_Text>(true).color = unlocked ? TierLabelText : Ink;
     }
 
     private int CostAt(int level)

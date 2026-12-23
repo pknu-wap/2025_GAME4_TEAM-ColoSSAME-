@@ -26,7 +26,7 @@ namespace TeamManage
             get
             {
                 if (skillPage == null) skillPage = GetComponentInChildren<SkillPage>(true);
-                return skillPage != null ? skillPage.SkillGrant : null;
+                return skillPage.SkillGrant;
             }
         }
 
@@ -36,7 +36,7 @@ namespace TeamManage
             get
             {
                 if (characterList == null) characterList = GetComponentInChildren<CharacterList>(true);
-                return characterList != null ? new List<Unit>(characterList.OwnedUnits) : new List<Unit>();
+                return new List<Unit>(characterList.OwnedUnits);
             }
         }
 
@@ -44,8 +44,7 @@ namespace TeamManage
 
         public int SelectedIndex => OrderedUnits.FindIndex(u => u.Id == SelectedUnitId);
 
-        public Unit SelectedUnit =>
-            UserManager.Instance != null ? UserManager.Instance.GetMyUnitById(SelectedUnitId) : null;
+        public Unit SelectedUnit => UserManager.Instance.GetMyUnitById(SelectedUnitId);
 
         public event Action<Unit> EquipmentChanged;
 
@@ -66,7 +65,7 @@ namespace TeamManage
 
         public void SelectUnit(string unitId)
         {
-            Unit unit = UserManager.Instance != null ? UserManager.Instance.GetMyUnitById(unitId) : null;
+            Unit unit = UserManager.Instance.GetMyUnitById(unitId);
             if (unit == null) return;
 
             SelectedUnitId = unit.Id;
@@ -95,11 +94,7 @@ namespace TeamManage
             SetEquipButtonInteractable(false);
         }
 
-        public void OpenPage(BookPageId pageId)
-        {
-            var pages = GetComponentInParent<BookPageController>();
-            if (pages != null) pages.OpenPage(pageId);
-        }
+        public void OpenPage(BookPageId pageId) => GetComponentInParent<BookPageController>().OpenPage(pageId);
 
         public void CommitEquipment(Unit unit, EquipResult result, string targetName)
         {
@@ -126,15 +121,9 @@ namespace TeamManage
             }
         }
 
-        private void RefreshMainDetail()
-        {
-            if (detailPanel != null) detailPanel.Show(this, SelectedUnit);
-        }
+        private void RefreshMainDetail() => detailPanel.Show(this, SelectedUnit);
 
-        private void SetEquipButtonInteractable(bool interactable)
-        {
-            if (equipButton != null) equipButton.interactable = interactable;
-        }
+        private void SetEquipButtonInteractable(bool interactable) => equipButton.interactable = interactable;
 
         private void ShowMessage(string message, Color color) => MessageRaised?.Invoke(message, color);
     }

@@ -80,7 +80,6 @@ namespace TeamManage
         public static SkillSO FindSkill(RandomSkillGrantA grant, Unit unit, string skillName, out SkillTier tier)
         {
             tier = SkillTier.Unknown;
-            if (grant == null || unit == null || string.IsNullOrEmpty(skillName)) return null;
 
             List<SkillSO> pool = grant.GetAllSkills(unit.UnitClass);
             for (int i = 0; i < pool.Count; i++)
@@ -103,7 +102,7 @@ namespace TeamManage
         public static List<SkillEntryData> BuildPoolEntries(RandomSkillGrantA grant, Unit unit)
         {
             var result = new List<SkillEntryData>();
-            List<SkillSO> pool = grant != null && unit != null ? grant.GetAllSkills(unit.UnitClass) : null;
+            List<SkillSO> pool = unit != null ? grant.GetAllSkills(unit.UnitClass) : null;
             List<string> equippedNames = EquipmentService.GetEquippedSkillNames(unit);
 
             foreach (int index in DisplayOrder)

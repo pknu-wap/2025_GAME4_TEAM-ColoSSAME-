@@ -390,10 +390,8 @@ public class StoreBookView : MonoBehaviour
             SetText(r, "Short", Loc.GetOr($"item_{item.id}_short", ""));
             SetText(r, "Owned", Loc.Get("shop_owned_short", GetOwned(item.id)));
             // 고른 줄은 바탕이 어두워서 보조 글자도 진하게
-            var shortLine = Find<TMP_Text>(r, "Short");
-            if (shortLine != null) shortLine.color = picked ? Ink : Ink2;
-            var ownedLine = Find<TMP_Text>(r, "Owned");
-            if (ownedLine != null) ownedLine.color = picked ? Ink : Gray;
+            Find<TMP_Text>(r, "Short").color = picked ? Ink : Ink2;
+            Find<TMP_Text>(r, "Owned").color = picked ? Ink : Gray;
             int price = PriceOf(item);
             var pt = Find<TMP_Text>(r, "PriceBox/Price");
             if (pt != null) { pt.text = $"{price:N0} G"; pt.color = money >= price ? Ink : Lose; }
