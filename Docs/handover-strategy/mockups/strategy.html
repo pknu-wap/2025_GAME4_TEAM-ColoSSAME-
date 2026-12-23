@@ -41,15 +41,15 @@ th{background:#333}
   <div id="crest" class="abs"></div><div id="hname" class="abs"></div><div id="tier" class="abs"></div>
 </div></div>
 <div style="width:560px">
-<p style="margin:0 0 8px">상태 <select id="st"><option value="empty">처음</option><option value="placed">3명 배치</option><option value="full">4명 배치</option><option value="record">용병 기록</option><option value="none">용병 0명</option></select>
+<p style="margin:0 0 8px">상태 <select id="st"><option value="empty">처음</option><option value="placed">3명 배치</option><option value="full">4명 배치</option><option value="record">용병 기록</option><option value="tap">기록에서 자리 고르기</option><option value="drag">끄는 중</option><option value="refuse">끄는 중 · 4명 참</option><option value="over">저장 덮어쓰기</option><option value="none">용병 0명</option></select>
  <label><input type="checkbox" id="nm"> 스킬 이름이 들어온 경우</label> <label><input type="checkbox" id="en"> 영어</label></p>
-<p style="margin:0 0 8px;font-size:13px">포스트잇을 누르면 커지면서 말려 올라가고 아래의 용병 기록이 보임. 다시 누르면 덮임. 끌면 배치. 배치판의 용병도 누르면 기록, 끌면 이동, 판 밖에 놓으면 빠짐.</p>
+<p style="margin:0 0 8px;font-size:13px">포스트잇을 누르면 커지면서 말려 올라가고 아래의 용병 기록이 보임. 다시 누르면 덮임. 끌면 배치. 기록을 연 채 빈 칸을 누르면 그 자리에 배치. 배치판의 용병도 누르면 기록, 끌면 이동, 판 밖에 놓으면 빠짐.</p>
 <table>
 <tr><th>자리</th><th>내용</th><th>지금 코드와 연결</th></tr>
 <tr><td>왼쪽 메모지</td><td>3×3 카드 70×88. 이름·직업·Lv·★·배치 상태·부상. 누르면 기록, 끌면 배치</td><td>UIDrag · CharacterID (지금 15개 → 9개)</td></tr>
 <tr><td>용병 기록</td><td>능력치 · 장착 스킬 3 · 아이템 1 · 고른 것의 효과</td><td>새로 만듦 (BattleStats · User 읽기)</td></tr>
 <tr><td>배치판</td><td>3×3 칸, 최대 4명. 오른쪽 열이 적과 가까운 앞줄</td><td>Slot 4개 → 9개</td></tr>
-<tr><td>배치 저장</td><td>1·2·3번. 진형과 상관없이 칸 9개를 저장</td><td>FormationPresetManager</td></tr>
+<tr><td>배치 저장</td><td>1·2·3번. 칸 9개를 저장. 이미 저장한 번호는 한 번 더 눌러야 덮어씀</td><td>FormationPresetManager</td></tr>
 <tr><td>자동 배치</td><td>건강한 용병부터 레벨 높은 4명. 군단병·검투사는 앞줄, 암살자는 가운데, 나머지는 뒷줄</td><td>새로 만듦</td></tr>
 <tr><td>돌아가기</td><td>메인 책으로 돌아감 (지금 씬 파일에서는 나가는 버튼을 찾지 못함)</td><td>새로 만듦</td></tr>
 <tr><td>전투 시작</td><td>1명 이상이면 켜짐</td><td>UnitSpawnBootstrap</td></tr>
@@ -126,20 +126,21 @@ const HEAD=(x0,x1,y,t,extra)=>{T(x0,y,t,10,'ink','lm');const w=T_W(t,10),r=extra
 const CLS=[['군단병','Legionary','f'],['검투사','Gladiator','f'],['군단병','Legionary','f'],['암살자','Assassin','m'],['주술사','Sorcerer','b'],['검투사','Gladiator','f'],['군단병','Legionary','f'],['암살자','Assassin','m'],['척후병','Skirmisher','b']];
 const HI=A+"/Ui/HealingIcons/status_";
 const MAX=4,COL=['뒷줄','가운데','앞줄'],COLE=['Back','Middle','Front'];
-let units=[],cells=Array(9).fill(null),saves=[null,null,null],slot=0,prog=1,rec=null,pick=0,msg=null;
+let units=[],cells=Array(9).fill(null),saves=[null,null,null],slot=0,prog=1,rec=null,pick=0,msg=null,dv=null;
 const U=id=>units.find(u=>u.id==id), cnt=()=>cells.filter(x=>x).length, nm=(u,E)=>E?u.en:u.ko;
 function reset(){const v=$('st').value;units=BASE.map((b,i)=>({id:b[0],ko:b[1],en:b[2],tier:b[3],lv:b[4],st:b[5],pre:b[6],c:CLS[i],own:{},eq:[],item:null,inj:0}));
  units.forEach(u=>{if(u.tier>=3)u.own[u.pre+'_T2_1_S']=2;if(u.tier>=4)u.own[u.pre+'_T3_1_S']=1;if(u.tier>=5)u.own[u.pre+'_U_S']=1;u.eq=Object.keys(u.own).sort((a,b)=>a.includes('T2')?-1:1);});
  units[0].item=25;units[3].item=22;units[1].item=20;units[4].inj=1;units[6].inj=2;if(v=='none')units=[];
- cells=Array(9).fill(null);rec=null;pick=0;msg=null;slot=0;saves=[null,null,null];
- if(v=='placed'||v=='record'){cells[5]=units[0].id;cells[1]=units[3].id;cells[6]=units[8].id;saves[0]=[...cells];}
- if(v=='full'){auto();saves[0]=[...cells];saves[1]=[...cells];}
- prog=1;if(v=='record')rec=units[0].id;}
+ cells=Array(9).fill(null);rec=null;pick=0;msg=null;dv=null;slot=0;saves=[null,null,null];
+ if(['placed','record','tap','drag','over'].includes(v)){cells[5]=units[0].id;cells[1]=units[3].id;cells[6]=units[8].id;saves[0]=[...cells];}
+ if(v=='full'||v=='refuse'){auto();saves[0]=[...cells];saves[1]=[...cells];}
+ prog=1;if(v=='record')rec=units[0].id;if(v=='tap')rec=units[1].id;
+ if(v=='drag')dv={id:units[1].id,over:2,x:478,y:205};if(v=='refuse'){msg=null;dv={id:units[2].id,over:3,x:349,y:264};};if(v=='over'){cells[2]=units[1].id;msg=['ask'];}}
 const ORD={f:[5,2,8],m:[4,1,7],b:[3,0,6]};const spot=u=>[...ORD[u.c[2]],...ORD.m,...ORD.b,...ORD.f].find(i=>!cells[i]);
 function auto(){const s=[...units].sort((a,b)=>(a.inj-b.inj)||(b.lv-a.lv)).slice(0,MAX);cells=Array(9).fill(null);
  s.forEach(u=>{cells[spot(u)]=u.id;});msg=['auto'];}
 function place(id,i){const from=cells.indexOf(id),old=cells[i];if(from==i)return;if(from<0&&!old&&cnt()>=MAX){msg=['max'];return;}
- cells[i]=id;if(from>=0)cells[from]=old;msg=null;}
+ cells[i]=id;if(from>=0)cells[from]=old;msg=from<0&&U(id).inj?['inj',id]:null;}
 const YEL='#f5dc94',YEL2='#d9b45e';
 function PAPER(x,y,w,h,extra=''){H+=`<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;filter:drop-shadow(0 1.5px 0 rgba(89,42,22,.3));${extra}"><div style="left:0;top:0;width:${w}px;height:${h}px;box-sizing:border-box;border:1px solid #b98a3c;background:linear-gradient(${YEL2} 0 5px,${YEL} 5px);clip-path:polygon(0 0,100% 0,100% ${h-11}px,${w-11}px 100%,0 100%)"></div><div style="left:${w-11}px;top:${h-11}px;width:11px;height:11px;background:linear-gradient(135deg,#b98a3c 0 52%,transparent 54%)"></div></div>`;}
 const TAPE=(x,y,w)=>BOX(x,y,w,8,'rgba(226,214,170,.92)','box-shadow:0 0 0 .5px rgba(150,130,80,.5)');
@@ -147,22 +148,22 @@ function WRAP(x,y,w,h,t,size=7.14,cls='ink'){H+=`<div class="t ${cls}" data-chk=
 function STARS(u){return `<span class="gold" style="position:static">${'★'.repeat(u.tier)}</span> Lv.${u.lv}`;}
 function draw(){H="";const EN=$('en').checked,E=EN?1:0;
  P(A+"/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Inventory Book/InventoryBook_01.png",0,0,576,477);
- LEFTPAGE(EN,E);BOARD(EN,E);P('04_bookmarks_tabs/bookmark_text_round_default',566,322,52,22);T(592,333,EN?'◀ Back':'◀ 돌아가기',7.14,'cream','mm');$('bk').innerHTML=H;
+ LEFTPAGE(EN,E);BOARD(EN,E);P('04_bookmarks_tabs/bookmark_text_round_default',566,322,52,22);T(592,333,EN?'◀ Back':'◀ 돌아가기',7.14,'cream','mm');if(dv){H+=`<div id="ghost" style="left:${dv.x-23}px;top:${dv.y-23}px;width:46px;height:46px;transform:scaleX(-1)">`;BODYC(dv.id,0,0,46);H+='</div>';}$('bk').innerHTML=H;
  document.querySelectorAll('#bk .fit1').forEach(e=>{let f=parseFloat(e.style.fontSize);const mn=+e.dataset.min;while(e.scrollWidth>e.clientWidth&&f>mn){f-=.5;e.style.fontSize=f+'px';}});
  $('crest').style.backgroundImage=`url('${A}/Ui/ArmoryEffects/ShieldCrests.png')`;$('crest').style.backgroundPosition='0 0';
  $('hname').textContent=EN?'House Caelus':'카이루스 가문';$('tier').innerHTML=EN?'<b>Round 1</b> vs House Flora':'<b>1라운드</b> 상대 플로라 가문';
  bind();}
-const TILT=[-.9,.6,-.5,.7,-.6,.9,-.7,.5,-.8],CW=70,CH=88,GAP=6,GY=126,NW=222,NH=276,HD=50;
+const TILT=[-.9,.6,-.5,.7,-.6,.9,-.7,.5,-.8],CW=70,CH=88,GAP=6,GY=126,NW=222,NH=276,HD=52;
 const POS=i=>[L0+(i%3)*(CW+GAP),GY+Math.floor(i/3)*(CH+GAP)];
 function TITLE(EN){T(155,91,EN?'Mercenaries':'보유 용병',16,'ink','ma');T(155,111,EN?`${units.length} / 9`:`${units.length} / 9명`,7.14,'ink2','ma');}
 function LIST(EN,E,skip){TITLE(EN);
  for(let i=0;i<9;i++){const [x,y]=POS(i),u=units[i];
   if(!u){N('03_slots/slot_empty_light_outlined',x,y,CW,CH,6,'opacity:.4');continue;}
-  if(u.id==skip)continue;const on=cells.includes(u.id);
-  H+=`<div style="left:0;top:0;width:0;height:0;transform-origin:${x+CW/2}px ${y}px;transform:rotate(${TILT[i]}deg)">`;
+  if(u.id==skip)continue;const on=cells.includes(u.id),lift=dv&&dv.id==u.id&&!on;
+  H+=`<div style="left:0;top:0;width:0;height:0;transform-origin:${x+CW/2}px ${y}px;transform:rotate(${TILT[i]}deg);${lift?'opacity:.4':''}">`;
   PAPER(x,y,CW,CH,on?'filter:brightness(.86) saturate(.75)':'');
   if(!on)TAPE(x+22,y-3,26);BODYC(u.id,x+(CW-42)/2,y+7,42);
-  WRAP(x+3,y+49,CW-6,16,nm(u,E));T(x+4,y+70,`${u.c[E]} Lv.${u.lv}`,7.14,'ink','lm','letter-spacing:-.3px');T(x+4,y+80,'★'.repeat(u.tier),7.14,'gold','lm');
+  WRAP(x+3,y+49,CW-6,16,nm(u,E));T(x+CW/2,y+70.5,`${u.c[E]} Lv.${u.lv}`,7.14,'ink','mm','letter-spacing:-.3px');T(x+CW/2,y+80.5,'★'.repeat(u.tier),7.14,'org','mm');
   if(on){N('jiwon/01_타일/label_brown',x+CW/2-19,y-5,38,13,3);T(x+CW/2,y+1.5,EN?'Placed':'배치 중',7.14,'cream','mm');}
   if(u.inj){const im=HI+(u.inj==1?'injury':'fatal')+'.png';BOX(x+CW-19,y+8,16,16,u.inj==1?'#6b4a2a':'#7e2020','border-radius:3px');H+=`<img src="${im}" style="left:${x+CW-17}px;top:${y+10}px;width:12px;height:12px">`;}
   HIT(x,y,CW,CH,`data-u="${u.id}"`);H+='</div>';}
@@ -190,13 +191,13 @@ function RECORD(u,EN,E){TITLE(EN);
  T(X0,y2+S/2,EN?'Item':'장착 아이템',8,'ink2','lm');SLOT(X1-S,y2,S,it?'':'opacity:.5');
  if(it){ART(it,X1-S+3,y2+3,S-6);PK(X1-S,y2,u.eq.length);T(X1-S-7,y2+S/2,it[EN?4:3],8,'ink','rm');}
  else{T(X1-S/2,y2+S/2,'-',9,'gray','mm');T(X1-S-7,y2+S/2,EN?'None':'장착 없음',8,'gray','rm');}
- LINE(X0,X1,321);
+ BOX(X0-2,320,X1-X0+4,55,'rgba(235,191,140,.35)','box-sizing:border-box;border:1px solid #c9a476');
  if(!list.length)T((X0+X1)/2,350,EN?'Nothing equipped. Equip in Team':'장착한 것이 없습니다. 팀 관리에서 장착하세요',7.14,'gray','mm');
  else{const p=list[pick],demo=$('nm').checked;let a,b,c;
  if(p[0]=='i'){a=p[1][EN?4:3];b=useText(p[1],EN);c=p[1][EN?6:5];}else{const t=tierOf(p[1]),d=DEMO[t=='u'?'u':t+.1];a=demo?d[EN?2:0]:(EN?`${TIER[t][1]} skill`:`${TIER[t][0]} 스킬`);b=(demo?TIER[t][E]+' · ':'')+`Lv.${u.own[p[1]]}`;c=demo?d[EN?3:1]:(EN?'No description yet':'스킬 설명이 아직 없습니다');}
- T(X0,331,a,9,'ink','lm');T(X1,331,b,7.14,'org','rm');
- H+=`<div class="t ink2" data-chk="1" style="left:${X0}px;top:339px;width:${X1-X0}px;height:39px;font-size:${fs(7.6)}px;line-height:13px;white-space:normal;word-break:keep-all">${c}</div>`;}
- const by=380,bh=19;BTN('secondary',X0,by,26,bh,'◀',units.length>1,'prev',8);BTN('secondary',X1-26,by,26,bh,'▶',units.length>1,'next',8);
+ T(X0+4,331,a,9,'ink','lm');T(X1-4,331,b,7.14,'org','rm');
+ H+=`<div class="t ink2" data-chk="1" style="left:${X0+4}px;top:338px;width:${X1-X0-8}px;height:39px;font-size:${fs(7.6)}px;line-height:13px;white-space:normal;word-break:keep-all">${c}</div>`;}
+ const by=381,bh=19;BTN('secondary',X0,by,26,bh,'◀',units.length>1,'prev',8);BTN('secondary',X1-26,by,26,bh,'▶',units.length>1,'next',8);
  BTN('secondary',X0+30,by,X1-X0-60,bh,on>=0?(EN?'Take off board':'배치에서 빼기'):full?(EN?'Board is full (4)':'4명이 모두 찼습니다'):(EN?'Place on board':'배치하기'),on>=0||!full,on>=0?'off':'put',7.6);
  T(155,412,EN?'Tap the note to close, drag to place':'포스트잇을 누르면 덮임, 끌면 배치',7.6,'ink2','mm');
 }
@@ -205,7 +206,7 @@ const ez=t=>1-(1-t)*(1-t);
 function LEFTPAGE(EN,E){if(!rec){LIST(EN,E);return;}const u=U(rec),i=units.indexOf(u),[cx,cy]=POS(i);
  if(prog<.4){const t=ez(prog/.4),m=(a,b)=>a+(b-a)*t;LIST(EN,E,rec);NOTE(u,EN,E,m(cx,L0),m(cy,GY),m(CW,NW),m(CH,NH),false);}
  else{const t=ez((prog-.4)/.6);RECORD(u,EN,E);NOTE(u,EN,E,L0,GY,NW,NH+(HD-NH)*t,true);
-  if(prog>=1){BTN('secondary',L1-68,GY+30,62,17,EN?'Close':'덮기',true,null,7.6);HIT(L0,GY-3,NW,HD+8,`data-u="${u.id}" data-top="1"`);}}}
+  if(prog>=1){BTN('secondary',L1-68,GY+28,62,17,EN?'Close':'덮기',true,null,7.6);HIT(L0,GY-3,NW,HD+8,`data-u="${u.id}" data-top="1"`);}}}
 let anim=0;function go(to,done){cancelAnimationFrame(anim);const from=prog,t0=performance.now(),D=320*Math.abs(to-from);const f=n=>{const t=Math.min(1,(n-t0)/D);prog=from+(to-from)*t;if(t>=1&&done)done();draw();if(t<1)anim=requestAnimationFrame(f);};anim=requestAnimationFrame(f);}
 const openRec=id=>{if(rec){if(rec==id)return closeRec();rec=id;pick=0;prog=.4;go(1);}else{rec=id;pick=0;prog=0;go(1);}}, closeRec=()=>go(0,()=>{rec=null;});
 function BOARD(EN,E){const n=cnt();
@@ -213,31 +214,48 @@ function BOARD(EN,E){const n=cnt();
  // 저장 칸
  const y=126;T(R0,y+9,EN?'Saved':'배치 저장',8,'ink2','lm');
  for(let i=0;i<3;i++){const x=R0+50+i*27,on=slot==i;N('jiwon/03_버튼/'+(on?'tab_on':'tab_off'),x,y,24,18,7);T(x+12,y+9.5,i+1,8.5,on?'cream':'ink','mm');if(saves[i])BOX(x+18,y-1,5,5,'#2e5e22','border-radius:50%;box-shadow:0 0 0 1px #fcd5a9');HIT(x,y,24,18,`data-slot="${i}"`);}
- const can=!!saves[slot];BTN('secondary',R1-88,y,42,18,EN?'Save':'저장',n>0,'save',7.6);BTN('secondary',R1-42,y,42,18,EN?'Load':'불러오기',can,'load',EN?7.6:7.14);
+ const can=!!saves[slot],ask=msg&&msg[0]=='ask';BTN('secondary',R1-88,y,42,18,ask?(EN?'Sure?':'덮어쓰기'):EN?'Save':'저장',n>0,'save',7.6);BTN('secondary',R1-42,y,42,18,EN?'Load':'불러오기',can,'load',EN?7.6:7.14);
  // 배치판
  const bx=R0,by=150,bw=R1-R0,bh=210;H+=`<div class="nine" style="left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px;border-width:6px;border-image:url('${C}/02_panels/panel_parchment_light.png') 12 fill / 6px;filter:drop-shadow(0 2px 0 rgba(89,42,22,.25))"></div>`;
  const S=68,G=4,X=bx+(bw-3*S-2*G)/2,Y=by+22,Hh=58;
  for(let c=0;c<3;c++)T(X+c*(S+G)+S/2,by+13,E?COLE[c]:COL[c]+(c==2?' ▶ 적':''),7.6,c==2?'org':'ink2','mm');
  for(let i=0;i<9;i++){const x=X+(i%3)*(S+G),yy=Y+Math.floor(i/3)*(Hh+G),u=cells[i]&&U(cells[i]);
-  N('03_slots/slot_empty_light_outlined',x,yy,S,Hh,6,u?'filter:brightness(1.05) saturate(1.15)':i%3==2?'filter:saturate(1.35) brightness(.97);opacity:.8':'opacity:.65');
-  if(u){H+=`<div style="left:${x}px;top:${yy}px;width:${S}px;height:${Hh}px;transform:scaleX(-1)">`;BODYC(u.id,(S-39)/2,1,39);H+='</div>';WRAP(x+2,yy+39,S-4,16,nm(u,E));}
+  const orig=dv&&u&&u.id==dv.id,bad=dv&&!u&&!cells.includes(dv.id)&&n>=MAX,over=dv&&dv.over==i&&!orig,tap=!dv&&rec&&!u&&(cells.includes(rec)||n<MAX);
+  N('03_slots/slot_empty_light_outlined',x,yy,S,Hh,6,u&&!orig?'filter:brightness(1.05) saturate(1.15)':i%3==2?'filter:saturate(1.35) brightness(.97);opacity:.8':'opacity:.65');
+  if(u){H+=`<div style="left:${x}px;top:${yy}px;width:${S}px;height:${Hh}px;transform:scaleX(-1);opacity:${orig?.3:1}">`;BODYC(u.id,(S-39)/2,1,39);H+='</div>';if(!orig)WRAP(x+2,yy+39,S-4,16,nm(u,E));
+   if(u.inj&&!orig){BOX(x+S-17,yy+3,14,14,u.inj==1?'#6b4a2a':'#7e2020','border-radius:3px');H+=`<img src="${HI+(u.inj==1?'injury':'fatal')}.png" style="left:${x+S-15}px;top:${yy+5}px;width:10px;height:10px">`;}}
+  if(orig)BOX(x+3,yy+3,S-6,Hh-6,'transparent','box-sizing:border-box;border:1.5px dashed #754b22;border-radius:3px');
+  if(over)BOX(x+1,yy+1,S-2,Hh-2,bad?'rgba(126,32,32,.18)':'rgba(46,94,34,.2)',`box-sizing:border-box;border:2px dashed ${bad?'#7e2020':'#2e5e22'};border-radius:3px`);
+  if(tap){BOX(x+S/2-5,yy+Hh/2-1,10,2,'#754b22');BOX(x+S/2-1,yy+Hh/2-5,2,10,'#754b22');}
+  if(!dv&&rec&&u&&u.id==rec)for(const [cx,cy,bt] of [[0,0,'2px 0 0 2px'],[1,0,'2px 2px 0 0'],[0,1,'0 0 2px 2px'],[1,1,'0 2px 2px 0']])BOX(x-1+cx*(S-8),yy-1+cy*(Hh-8),10,10,'transparent',`box-sizing:border-box;border:solid #a03a2a;border-width:${bt}`);
   HIT(x,yy,S,Hh,`data-c="${i}"`);}
  // 안내
- const m=msg&&{max:[EN?'Only 4 can enter the battle':'4명까지만 출전할 수 있습니다','lose'],auto:[EN?'Auto-placed by level and class':'레벨과 직업에 맞춰 배치했습니다','win'],save:[EN?`Saved to ${slot+1}`:`${slot+1}번에 저장했습니다`,'win'],load:[EN?`Loaded ${slot+1}`:`${slot+1}번 배치를 불러왔습니다`,'win']}[msg[0]]
-  ||(!units.length?[EN?'Recruit a mercenary first':'먼저 용병을 영입하세요','ink2']:n?[EN?'Drag to move, drag off the board to remove':'끌어서 옮기고, 판 밖에 놓으면 빠집니다','ink2']:[EN?'Drag a memo onto a tile':'메모지를 끌어 칸에 놓으세요','ink2']);
+ const m=msg&&{max:[EN?'Only 4 can enter the battle':'4명까지만 출전할 수 있습니다','lose'],auto:[EN?'Auto-placed by level and class':'레벨과 직업에 맞춰 배치했습니다','win'],save:[EN?`Saved to ${slot+1}`:`${slot+1}번에 저장했습니다`,'win'],ask:[EN?`Press again to replace ${slot+1}`:`한 번 더 누르면 ${slot+1}번을 덮어씁니다`,'lose'],inj:[EN?'This mercenary is injured':'부상 중인 용병을 배치했습니다','org'],load:[EN?`Loaded ${slot+1}`:`${slot+1}번 배치를 불러왔습니다`,'win']}[msg[0]]
+  ||(!units.length?[EN?'Recruit a mercenary first':'먼저 용병을 영입하세요','ink2']
+  :dv?(cells.includes(dv.id)?(dv.over==null?[EN?'Release here to remove':'여기에 놓으면 배치에서 빠집니다','lose']:[EN?'Release to move':'놓으면 이 칸으로 옮깁니다','win'])
+    :dv.over==null?[EN?'Drag onto a tile':'칸 위로 끌어 놓으세요','ink2']:cells[dv.over]?[EN?'Release to replace':'놓으면 이 용병과 바꿉니다','win']:n>=MAX?[EN?'Full. Drop on a unit to replace':'4명이 찼습니다. 용병 위에 놓으면 바꿉니다','lose']:[EN?'Release to place':'놓으면 이 칸에 배치합니다','win'])
+  :rec&&!cells.includes(rec)&&n<MAX?[EN?'Tap an empty tile to place':'빈 칸을 누르면 그 자리에 배치됩니다','ink2']
+  :rec&&cells.includes(rec)?[EN?'Tap an empty tile to move':'빈 칸을 누르면 그 자리로 옮깁니다','ink2']
+  :!n?[EN?'Drag a memo onto a tile':'메모지를 끌어 칸에 놓으세요','ink2']
+  :n<Math.min(MAX,units.length)?[EN?`${Math.min(MAX,units.length)-n} more can join`:`${Math.min(MAX,units.length)-n}명 더 배치할 수 있습니다`,'org']
+  :[EN?'Drag to move, drag off the board to remove':'끌어서 옮기고, 판 밖에 놓으면 빠집니다','ink2']);
  T(421,371,m[0],7.6,m[1],'mm');
  const b=382;BTN('secondary',R0,b,50,26,EN?'Auto':'자동 배치',units.length>0,'auto',7.6);BTN('secondary',R0+54,b,50,26,EN?'Reset':'초기화',n>0,'clear',7.6);
  N('01_buttons/btn_primary_'+(n?'default':'disabled'),R0+108,b,bw-108,26,7,n?'':'opacity:.6');T(R0+108+(bw-108)/2,b+13,EN?'Start Battle':'전투 시작',10,'cream','mm');}
 let drag=null;
 function bind(){document.querySelectorAll('#bk .hit').forEach(h=>{const d=h.dataset;
- if(d.u||d.c!==undefined){h.onpointerdown=e=>{const id=d.u||cells[+d.c];if(!id)return;drag={id,x:e.clientX,y:e.clientY,mv:false,c:d.c};e.preventDefault();};return;}
+ if(d.u||d.c!==undefined){h.onpointerdown=e=>{const id=d.u||cells[+d.c];if(!id){if(rec&&d.c!==undefined&&(cells.includes(rec)||cnt()<MAX))drag={id:rec,x:e.clientX,y:e.clientY,mv:false,tap:+d.c};return;}drag={id,x:e.clientX,y:e.clientY,mv:false,c:d.c};e.preventDefault();};return;}
  h.onclick=()=>{if(d.pk)pick=+d.pk;else if(d.slot){slot=+d.slot;msg=null;}
-  else if(d.act=='auto')auto();else if(d.act=='put'){place(rec,spot(U(rec)));}else if(d.act=='off'){cells[cells.indexOf(rec)]=null;msg=null;}else if(d.act=='prev'||d.act=='next'){const i=units.indexOf(U(rec));openRec(units[(i+(d.act=='next'?1:-1)+units.length)%units.length].id);return;}
-  else if(d.act=='clear'){cells=Array(9).fill(null);msg=null;}else if(d.act=='save'){saves[slot]=[...cells];msg=['save'];}else if(d.act=='load'){cells=[...saves[slot]];msg=['load'];}draw();};});}
-onpointermove=e=>{if(!drag)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.mv=true;if(drag.mv){let g=$('ghost');if(!g){g=document.createElement('div');g.id='ghost';H='';BODYC(drag.id,0,0,46);g.innerHTML=H;$('bk').appendChild(g);}const r=$('bk').getBoundingClientRect(),k=r.width/576;g.style.left=(e.clientX-r.left)/k-23+'px';g.style.top=(e.clientY-r.top)/k-23+'px';}};
-onpointerup=e=>{if(!drag)return;const g=drag;drag=null;if(g.mv){$('ghost')&&$('ghost').remove();const t=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.dataset&&x.dataset.c!==undefined);if(t)place(g.id,+t.dataset.c);else if(g.c!==undefined)cells[+g.c]=null;}
- else{msg=null;openRec(g.id);return;}draw();};
-window.CHECK=()=>{const out=[];['empty','placed','full','record','none'].forEach(v=>[false,true].forEach(en=>[false,true].forEach(demo=>{$('st').value=v;$('en').checked=en;$('nm').checked=demo;reset();const us=v=='record'?units.map(u=>u.id):[null];us.forEach(q=>[0,1,2,3].forEach(pk=>{if(q){rec=q;pick=pk;prog=1;}else if(pk)return;draw();const pg=$('bk').getBoundingClientRect(),k=pg.width/576;
+  else if(d.act=='auto')auto();else if(d.act=='put'){place(rec,spot(U(rec)));}else if(d.act=='off'){cells[cells.indexOf(rec)]=null;msg=null;}else if(d.act=='prev'||d.act=='next'){msg=null;const i=units.indexOf(U(rec));openRec(units[(i+(d.act=='next'?1:-1)+units.length)%units.length].id);return;}
+  else if(d.act=='clear'){cells=Array(9).fill(null);msg=null;}else if(d.act=='save'){const old=saves[slot];if(old&&old.join()!=cells.join()&&!(msg&&msg[0]=='ask'))msg=['ask'];else{saves[slot]=[...cells];msg=['save'];}}else if(d.act=='load'){cells=[...saves[slot]];msg=['load'];}draw();};});}
+const cellAt=e=>{const t=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.dataset&&x.dataset.c!==undefined);return t?+t.dataset.c:null;};
+onpointermove=e=>{if(!drag)return;if(drag.tap===undefined&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.mv=true;if(!drag.mv)return;
+ const r=$('bk').getBoundingClientRect(),k=r.width/576,x=(e.clientX-r.left)/k,y=(e.clientY-r.top)/k,over=cellAt(e),first=!dv||dv.over!==over;msg=null;dv={id:drag.id,over,x,y};
+ if(first)draw();else{const g=$('ghost');g.style.left=x-23+'px';g.style.top=y-23+'px';}};
+onpointercancel=()=>{drag=dv=null;draw();};
+onpointerup=e=>{if(!drag)return;const g=drag;drag=null;if(g.mv){const t=cellAt(e);dv=null;if(t!==null)place(g.id,t);else if(g.c!==undefined)cells[+g.c]=null;}
+ else{if(g.tap!==undefined){place(rec,g.tap);draw();return;}msg=null;openRec(g.id);return;}draw();};
+window.CHECK=()=>{const out=[];['empty','placed','full','record','tap','drag','refuse','over','none'].forEach(v=>[false,true].forEach(en=>[false,true].forEach(demo=>{$('st').value=v;$('en').checked=en;$('nm').checked=demo;reset();const us=v=='record'?units.map(u=>u.id):[null];us.forEach(q=>[0,1,2,3].forEach(pk=>{if(q){rec=q;pick=pk;prog=1;}else if(pk)return;draw();const pg=$('bk').getBoundingClientRect(),k=pg.width/576;
  document.querySelectorAll('#bk .t').forEach(e=>{if(!e.textContent.trim())return;const r=e.getBoundingClientRect(),a=(r.left-pg.left)/k,b=(r.right-pg.left)/k,L=a<288;if(a>560)return;if((L&&(a<L0-3||b>L1+3))||(!L&&(a<R0-3||b>R1+3))||e.style.width&&e.scrollWidth>e.clientWidth+1||e.dataset.chk&&e.scrollHeight>e.clientHeight+2)out.push((en?'EN ':'KO ')+v+' '+e.textContent.slice(0,44)+' '+a.toFixed(0)+'-'+b.toFixed(0)+' h'+e.scrollHeight+'/'+e.clientHeight);});}));})));
  // 동작
  const ok=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);$('st').value='empty';reset();[0,1,2,3].forEach(i=>place(units[i].id,i));ok('4 placed',cnt()==4);place(units[4].id,8);ok('5th refused',cnt()==4&&msg[0]=='max');place(units[4].id,0);ok('replace on occupied',cnt()==4&&cells[0]==units[4].id);place(units[1].id,0);ok('swap',cells[0]==units[1].id&&cells[1]==units[4].id);auto();ok('auto 4, no injured',cnt()==4&&!cells.some(c=>c&&U(c).inj));
