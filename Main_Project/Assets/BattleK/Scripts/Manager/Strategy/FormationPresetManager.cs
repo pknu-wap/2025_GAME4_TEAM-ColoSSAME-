@@ -42,6 +42,20 @@ namespace BattleK.Scripts.Manager.Strategy
             LoadPreset(selectedSaveSlotNumber);
         }
 
+        // 전략 책 화면(StrategyBookView)에서 번호를 바로 지정해 저장한다.
+        public void SaveToSlot(int saveSlotNumber) => SavePreset(saveSlotNumber);
+
+        // 저장된 칸별 용병 키. 지금 없는 용병도 그대로 돌려주고, 처리는 화면이 한다.
+        public bool TryGetSavedKeys(int saveSlotNumber, out string[] unitKeys)
+        {
+            unitKeys = null;
+            if (!TryGetContext(saveSlotNumber, out var user, out var formation)) return false;
+            var index = FindPresetIndex(user.formationPresets, formation.FormationId, saveSlotNumber);
+            if (index < 0) return false;
+            unitKeys = user.formationPresets[index].unitKeysBySlot;
+            return unitKeys != null && unitKeys.Length == slotManager.SlotCount;
+        }
+
         private bool ValidateSelectedSaveSlot()
         {
             return selectedSaveSlotNumber >= 1;
