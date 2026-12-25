@@ -328,6 +328,10 @@ public class LeagueManager : MonoBehaviour
         // 순위 계산 및 저장
         CalculateRanking();
         RefreshCurrentMatchInfo();
+
+        // 소식통 승부 예측 정산 (확정한 베팅의 적중금 지급)
+        new PredictionManager().Resolve(league);
+
         saveManager.SaveLeague(league);
 
         Debug.Log(" 라운드 결과 처리 완료");

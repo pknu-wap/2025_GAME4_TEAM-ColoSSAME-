@@ -27,9 +27,11 @@ using System.Collections.Generic;
         public string matchId;
         public int teamAId;
         public int teamBId;
-        public int pickedTeamId;   
+        public int pickedTeamId;   // 0 = 고르지 않음, -1 = 무승부
         public int oddsX100;       
         public bool resolved;      
+        public int stake;          // 베팅 금액 (0 = 예전 저장: 기본 보상 × 배당)
+        public bool confirmed;     // 라운드 일괄 확정 여부 (확정 시 골드 차감)
     }
 
 

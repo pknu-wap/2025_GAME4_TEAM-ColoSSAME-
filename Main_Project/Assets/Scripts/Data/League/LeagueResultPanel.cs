@@ -26,7 +26,7 @@ public class LeagueResultPanel : MonoBehaviour
     {
         if (SceneTransition.Instance.IsBusy) return;
         LeagueManager.Instance.StartNextLeague();
-        ReloadScene();
+        SceneTransition.Instance.Load(SceneManager.GetActiveScene().name);
     }
 
     public void OnClickRetry()
@@ -34,11 +34,5 @@ public class LeagueResultPanel : MonoBehaviour
         if (SceneTransition.Instance.IsBusy) return;
         LeagueManager.Instance.RollbackToLeagueStart();
         SceneTransition.Instance.Load(SceneManager.GetActiveScene().name);
-    }
-
-
-    private void ReloadScene()
-    {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 }
