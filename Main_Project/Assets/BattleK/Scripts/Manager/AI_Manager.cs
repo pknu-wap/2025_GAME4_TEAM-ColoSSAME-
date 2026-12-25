@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using BattleK.Scripts.AI;
 using BattleK.Scripts.HP;
 using BattleK.Scripts.Combat.Damage;
+using BattleK.Scripts.JSON;
 using UnityEngine;
 
 namespace BattleK.Scripts.Manager
@@ -136,12 +138,57 @@ namespace BattleK.Scripts.Manager
         public void LogDamageResults()
         {
             Debug.Log("========== 전투 피해량 ==========");
-            foreach (var record in Combat.Recorder.Records.Values)
+            foreach (var r in Combat.Recorder.Records.Values)
             {
-                var team = record.Layer == PlayerLayer ? "아군" : "적군";
-                Debug.Log($"[{team}] {record.Name} | 입힌 피해량: {record.DamageDealt:N0} | 받은 피해량: {record.DamageTaken:N0} | 처치: {record.Kills} 회복량: {record.HealDone}");
+                var team = r.Layer == PlayerLayer ? "아군" : "적군";
+                Debug.Log($"[{team}] {r.Name} | " +
+                          $"입힌 피해 {r.DamageDealt:N0} (일반 {r.NormalDealt:N0} / 스킬 {r.SkillDealt:N0} / 아이템 {r.ItemDealt:N0} / 기타 {r.OtherDealt:N0}) | " +
+                          $"받은 피해 {r.DamageTaken:N0} | 처치 {r.Kills} | " +
+                          $"회복 {r.HealDone:N0} (스킬 {r.SkillHeal:N0} / 아이템 {r.ItemHeal:N0} / 기타 {r.OtherHeal:N0})");
             }
             Debug.Log("=================================");
+        }
+
+        public void SaveBattleLog(string result)
+        {
+            var log = new BattleLogDto
+            {
+                timestamp = DateTime.Now.ToString("o"),
+                result = result
+            };
+
+            foreach (var r in Combat.Recorder.Records.Values)
+            {
+                log.units.Add(new UnitBattleLogDto
+                {
+                    name = r.Name,
+                    team = r.Layer == PlayerLayer ? "Ally" : "Enemy",
+                    kills = r.Kills,
+                    damageDealt = new DamageBreakdownDto
+                    {
+                        total = r.DamageDealt, normalAttack = r.NormalDealt,
+                        skill = r.SkillDealt, item = r.ItemDealt, other = r.OtherDealt
+                    },
+                    damageTaken = new DamageBreakdownDto
+                    {
+                        total = r.DamageTaken, normalAttack = r.NormalTaken,
+                        skill = r.SkillTaken, item = r.ItemTaken, other = r.OtherTaken
+                    },
+                    heal = new HealBreakdownDto
+                    {
+                        total = r.HealDone, skill = r.SkillHeal,
+                        item = r.ItemHeal, other = r.OtherHeal
+                    }
+                });
+            }
+
+            var path = Path.Combine(Application.persistentDataPath, "BattleLogs",
+                $"battle_{DateTime.Now:yyyyMMdd_HHmmss}.json");
+
+            if (JsonFileHandler.TrySaveJsonFile(path, log, out var message))
+                Debug.Log($"전투 기록 저장: {path}");
+            else
+                Debug.LogError($"전투 기록 저장 실패: {message}");
         }
 
         private void ResolveLayers()
@@ -193,6 +240,7 @@ namespace BattleK.Scripts.Manager
             IsAlreadyDone = true;
             KillAll();
             LogDamageResults();
+            SaveBattleLog(hasPlayers && !hasEnemies ? "Win" : !hasPlayers && hasEnemies ? "Lose" : "Draw");
             switch (hasPlayers)
             {
                 case true when !hasEnemies:

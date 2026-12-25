@@ -6,6 +6,13 @@ using UnityEngine;
 
 namespace BattleK.Scripts.Combat.Damage
 {
+    public enum DamageSpecGroup
+    {
+        Skill = 0,
+        NormalAttack = 1,
+        Item = 2
+    }
+
     [Serializable]
     public class DamageSpec
     {
@@ -18,10 +25,26 @@ namespace BattleK.Scripts.Combat.Damage
         [Min(0), Tooltip("계산 결과가 이 값보다 작으면 이 값으로 올린다")]
         public int MinDamage;
 
-        [Tooltip("비워 두면 기본 'Skill' 프로필을 쓴다")]
+        [Tooltip("비워 두면 아래 Fallback Group에 맞는 기본 프로필을 쓴다")]
         public DamageSourceProfileSO Profile;
 
-        private static readonly IDamageSourceProfile Fallback = new SimpleDamageSourceProfile("Skill", "Skill");
+        [Tooltip("Profile이 비어 있을 때의 통계 분류. 일반 공격 SO는 NormalAttack으로 설정")]
+        public DamageSpecGroup FallbackGroup = DamageSpecGroup.Skill;
+
+        private static readonly IDamageSourceProfile SkillFallback =
+            new SimpleDamageSourceProfile("Skill", DamageGroups.Skill);
+        private static readonly IDamageSourceProfile NormalFallback =
+            new SimpleDamageSourceProfile("NormalAttack", DamageGroups.NormalAttack);
+        private static readonly IDamageSourceProfile ItemFallback =
+            new SimpleDamageSourceProfile("Item", DamageGroups.Item);
+
+        private IDamageSourceProfile ResolveFallback() => FallbackGroup switch
+        {
+            DamageSpecGroup.NormalAttack => NormalFallback,
+            DamageSpecGroup.Item         => ItemFallback,
+            _                            => SkillFallback
+        };
+
         public IDamageSourceProfile GetProfileOrDefault(IDamageSourceProfile fallback) => Profile ? (IDamageSourceProfile)Profile : fallback;
 
         public int Evaluate(StaticAICore owner, StaticAICore target)
@@ -33,7 +56,7 @@ namespace BattleK.Scripts.Combat.Damage
 
         public DamageRequest CreateRequest(StaticAICore owner, StaticAICore target, object origin = null)
         {
-            var profile = Profile ? (IDamageSourceProfile)Profile : Fallback;
+            var profile = Profile ? (IDamageSourceProfile)Profile : ResolveFallback();
             return profile.CreateRequest(owner, target, Evaluate(owner, target), Type, Flags, origin);
         }
     }
