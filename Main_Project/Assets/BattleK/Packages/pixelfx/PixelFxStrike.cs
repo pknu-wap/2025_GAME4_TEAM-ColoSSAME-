@@ -40,6 +40,7 @@ public class PixelFxStrike : MonoBehaviour
         public Vector2 span;        // x가 0보다 크면 기준점에서 이만큼(시트 px, 아래가 +y) 떨어진 끝점이 상대에 닿게 늘이고 돌림 (번개 줄기)
         public float spanHeight;    // 끝점이 닿을 상대 높이 (유닛 기준점 위, 월드)
         public float arc;           // fly와 같이 쓰면 이만큼 위로 포물선을 그리며 상대를 따라가 spanHeight 높이에 떨어짐 (월드)
+        public float aim;           // 0보다 크면 fly로 나는 방향을 바라봄. 그림이 이미 아래로 기울어진 각도 (도)
     }
 
     // 시전자 가문에 맞는 그림인지
@@ -282,6 +283,11 @@ public class PixelFxStrike : MonoBehaviour
             fly.to = dest.Value;
             fly.time = e.fly;
             fly.arc = e.arc;
+            if (e.aim > 0f)
+            {
+                var v = dest.Value + Vector3.up * fly.height - pos;
+                fx.transform.rotation = Quaternion.Euler(0f, 0f, (Mathf.Atan2(v.y, Mathf.Abs(v.x)) * Mathf.Rad2Deg + e.aim) * dir);
+            }
         }
         return fx;
     }

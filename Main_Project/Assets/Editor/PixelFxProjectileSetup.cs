@@ -100,6 +100,8 @@ public static class PixelFxProjectileSetup
             },
             // 루멘: 리본 꼬리를 끌며 휘어 나는 빛의 마법탄 (magic-missile 금색), 맞으면 몸 가운데서 빛 고리
             new FamilyShot { Key = "Lumen", Fx = "lum-shot", Impact = "lum-pop", ImpactScale = PixelArt * 0.8f, ImpactHeight = 0.03f, ImpactLifetime = 0.9f, ImpactFade = 0.3f },
+            // 카이루스: 드릴처럼 감기며 나는 바람 나선, 맞으면 바람이 풀리며 몸을 휘감음
+            new FamilyShot { Key = "Caelus", Fx = "cae-shot", Impact = "cae-hit", ImpactScale = PixelArt, ImpactHeight = -0.25f, ImpactLifetime = 0.66f, ImpactFade = 0.15f },
         },
     };
 

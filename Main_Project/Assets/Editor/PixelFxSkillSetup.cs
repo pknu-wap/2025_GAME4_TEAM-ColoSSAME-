@@ -41,6 +41,7 @@ public static class PixelFxSkillSetup
         public float Grow, GrowCenter; // 이만큼 걸려 점에서 커짐, 중심 높이 (PixelFxStrike.Grow)
         public Vector2 Span; public float SpanHeight; // 기준점에서 Span(시트 px) 떨어진 끝점이 상대 SpanHeight 높이에 닿게 늘임
         public float Arc; // Fly와 같이 쓰면 이만큼 위로 포물선을 그려 상대 SpanHeight 높이에 떨어짐
+        public float Aim; // Fly로 나는 쪽을 바라봄: 그림이 이미 아래로 기울어진 각도 (PixelFxStrike.aim)
         public bool Behind; // 캐릭터 뒤에 그림
         public int Order; // 0보다 크면 이 순서에 그림 (뒤에 여러 겹 깔 때: 유닛은 5)
         public float Shrink; // Lifetime이 끝나기 전 이만큼 동안 한 점으로 빨려듦
@@ -637,6 +638,104 @@ public static class PixelFxSkillSetup
         },
     };
 
+    // 카이루스 (하늘과 바람): 1스킬 깃털 칼날·바람 상처, 2스킬 공기 압축, 3스킬 질풍 회오리, 4스킬 칼바람
+    private static Fx CaeSigil(float s) => new() { Name = "cae-sigil", Scale = PixelArt * s };
+    private static Fx Cae(string name, float delay = 0f, float x = 0f, float y = 0f, float k = 1f, float life = 0f, float fade = 0f, bool flip = false)
+    {
+        var fx = Flo(name, delay, x, y, k, life, fade, flip: flip);
+        fx.Name = "cae-" + name;
+        return fx;
+    }
+
+    private const float CycloneHit = 0.8f, CycloneBurst = 1.65f; // 회오리가 부딪히는, 터지는 시점
+    private const float FeatherFly = 0.24f, FeatherPop = 1.62f; // 깃털이 나는 시간, 꽂힌 깃털이 터지는 시점
+    private const float PressPop = 1f, LastCut = 1.5f; // 압축된 공기가 터지는, 마지막으로 크게 베는 시점
+    private static readonly float[] FeatherShot = { 0.5f, 0.64f, 0.78f, 0.92f, 1.08f }; // 깃털이 떠나는 시점
+    // 시전자 머리 위 (x, y)px에 떠 있던 깃털이 상대 몸 height(발밑 위 px)로 날아감
+    private static Fx CaeFeather(int i, float x, float y, float height) => new()
+    {
+        Name = "cae-feather-fly", X = (x + 11f) * Px, Y = Feet + y * Px, Scale = PixelArt, Aim = 13.2f,
+        Delay = FeatherShot[i], Fly = FeatherFly, Arc = 0.001f, SpanHeight = Feet + height * Px, Lifetime = FeatherFly + 0.01f,
+    };
+    private static Fx CaeAt(string name) => new() { Name = "cae-" + name, FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt };
+    private static FamilyFx Caelus(int skill) => skill switch
+    {
+        // 1스킬 (깃털 칼날): 시전자 위로 떠오른 깃털 5개가 차례로 날아가 꽂히고 1.62초에 한꺼번에 터져 흩어짐. 지속 피해 동안 얇은 바람이 몸을 돌며 벰
+        0 => new FamilyFx
+        {
+            Key = "Caelus", Windup = CaeSigil(0.9f), DamageAt = FeatherPop,
+            Effects = new[]
+            {
+                new Fx { Name = "cae-feather-ready", Scale = PixelArt, Follow = true },
+                CaeFeather(0, 14f, 36f, 14f), CaeFeather(1, 22f, 51f, 8f), CaeFeather(2, -4f, 46f, 21f),
+                CaeFeather(3, -18f, 58f, 18f), CaeFeather(4, -28f, 38f, 22f),
+                CaeAt("feather-stuck"),
+            },
+            Status = new Fx { Name = "cae-feather-wound", Scale = PixelArt }, StatusDelay = FeatherPop + 0.18f,
+            Hits = FeatherShot.Select(t => new Vector3(t + FeatherFly, 0.03f, 0.012f)).Append(new Vector3(FeatherPop, 0.1f, 0.035f)).ToArray(),
+            Shakes = new[] { new Vector3(FeatherPop, 0.06f, 0.24f) },
+        },
+        // 2스킬 (공기 압축): 사방의 공기가 상대에게 빨려들어 투명한 공으로 뭉쳤다가 1초에 터짐
+        1 => new FamilyFx
+        {
+            Key = "Caelus", Windup = CaeSigil(0.9f), DamageAt = PressPop,
+            Effects = new[] { CaeAt("press") },
+            Hits = new[] { new Vector3(PressPop, 0.12f, 0.045f) },
+            Shakes = new[] { new Vector3(PressPop, 0.09f, 0.3f) },
+        },
+        // 3스킬 (질풍 회오리): 시전자 앞에서 생긴 작은 회오리가 0.8초에 달려가 부딪히고, 적을 감싸며 커지다 1.65초에 터짐
+        2 => new FamilyFx
+        {
+            Key = "Caelus", Windup = CaeSigil(1.1f), DamageAt = CycloneBurst,
+            Effects = new[]
+            {
+                new Fx { Name = "cae-cyclone-run", X = 0.35f, Scale = PixelArt, Fly = CycloneHit },
+                new Fx { Name = "cae-cyclone", FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt, Delay = CycloneHit },
+            },
+            Hits = new[]
+            {
+                new Vector3(CycloneHit, 0.06f, 0.025f), new Vector3(1.05f, 0.03f, 0.01f), new Vector3(1.3f, 0.03f, 0.01f),
+                new Vector3(CycloneBurst, 0.14f, 0.05f),
+            },
+            Shakes = new[] { new Vector3(CycloneHit, 0.05f, 0.2f), new Vector3(CycloneBurst, 0.12f, 0.35f) },
+        },
+        // 4스킬 (칼바람): 가는 바람이 여러 방향에서 점점 빠르게 9번 베고, 잠깐 멎었다가 1.5초에 크게 한 번 가름
+        _ => new FamilyFx
+        {
+            Key = "Caelus", Windup = CaeSigil(1.1f), DamageAt = LastCut,
+            Effects = new[] { CaeAt("cuts") },
+            Hits = new[] { 0.15f, 0.36f, 0.54f, 0.69f, 0.81f, 0.91f, 0.99f, 1.06f, 1.12f }
+                .Select(t => new Vector3(t, 0.02f, 0.008f)).Append(new Vector3(LastCut, 0.14f, 0.05f)).ToArray(),
+            Shakes = new[] { new Vector3(LastCut, 0.12f, 0.32f) },
+        },
+    };
+
+    // 카이루스 궁극기 (폭풍의 눈): 상대 위 하늘이 소용돌이로 열리고 회오리가 조여든 뒤 빛기둥이 내리꽂히며 돌풍이 퍼짐
+    // 유니티 시트 한도(4096) 때문에 모이는 부분(gather)과 터지는 부분(blast)을 나눔. 그동안 배경만 40% 어둡게 (유닛 뒤 막)
+    private const float CaeStrike = 44f / 30f; // 빛기둥이 꽂히는 프레임
+    private static Fx CaeUlt(string name, float delay = 0f, bool behind = false) => new()
+    {
+        Name = "cae-ult-" + name, FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt * 0.6f, Delay = delay, Behind = behind,
+    };
+
+    private static FamilyFx CaelusUltimate() => new()
+    {
+        Key = "Caelus", Windup = new Fx { Name = "cae-ult-sigil", Scale = PixelArt * 0.75f }, DamageAt = CaeStrike,
+        Effects = new[]
+        {
+            new Fx { Name = "cae-dim", FromOwner = false, Scale = 160f, Order = 1 },
+            new Fx { Name = "cae-ult-crest", Scale = PixelArt * 0.6f, Follow = true, Behind = true },
+            CaeUlt("gather-back", behind: true), CaeUlt("gather-front"),
+            CaeUlt("blast-back", CaeStrike, true), CaeUlt("blast-front", CaeStrike),
+        },
+        Hits = new[]
+        {
+            new Vector3(CaeStrike, 0.16f, 0.06f), new Vector3(CaeStrike + 0.35f, 0.03f, 0.01f),
+            new Vector3(CaeStrike + 0.65f, 0.03f, 0.01f), new Vector3(CaeStrike + 0.95f, 0.03f, 0.01f),
+        },
+        Shakes = new[] { new Vector3(CaeStrike, 0.22f, 0.6f), new Vector3(CaeStrike + 0.5f, 0.05f, 0.5f) },
+    };
+
     // 마법사: 불 속성. 시트는 캐릭터와 같은 픽셀 크기로 뽑아 0.7
     private static readonly SkillFx[] MageSkills =
     {
@@ -722,7 +821,9 @@ public static class PixelFxSkillSetup
     {
         for (var i = 0; i < MageSkills.Length; i++)
         {
-            MageSkills[i].Families = new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i) };
+            MageSkills[i].Families = i == MageSkills.Length - 1
+                ? new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), CaelusUltimate() }
+                : new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), Caelus(i) };
             MageSkills[i].Families = MageSkills[i].Families.Where(HasSheets).ToArray();
         }
         Import(MageSkills);
@@ -1370,7 +1471,7 @@ public static class PixelFxSkillSetup
         return new PixelFxStrike.Entry
         {
             effect = fx, fromOwner = e.FromOwner, offset = new Vector2(e.X, e.Y), scale = e.Scale, delay = e.Delay,
-            lifetime = e.Lifetime, fade = e.Fade, speed = e.Speed, sortingOrder = e.Order > 0 ? e.Order : e.Behind ? BehindOrder : SortingOrder, maxTilt = e.MaxTilt, skip = e.Skip, fly = e.Fly, arc = e.Arc,
+            lifetime = e.Lifetime, fade = e.Fade, speed = e.Speed, sortingOrder = e.Order > 0 ? e.Order : e.Behind ? BehindOrder : SortingOrder, maxTilt = e.MaxTilt, skip = e.Skip, fly = e.Fly, arc = e.Arc, aim = e.Aim,
             atTarget = e.AtTarget, allies = e.Allies, follow = e.Follow, notSelf = e.NotSelf, flip = e.Flip, familyBig = e.BigRamp, span = e.Span, spanHeight = e.SpanHeight,
             grow = e.Grow, growCenter = e.GrowCenter, shrink = e.Shrink,
         };
