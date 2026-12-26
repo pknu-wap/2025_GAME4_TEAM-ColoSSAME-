@@ -15,6 +15,7 @@ namespace BattleK.Scripts.AI.StaticScoreState.ActionStates
         private Transform _targetForSkill;
         
         public int Priority => 110;
+        public IReadOnlyList<RuntimeSkill> Skills => _runtimeSkills;
 
         public StaticSkillState(StaticAICore ai, List<SkillSO> skillDataList)
         {

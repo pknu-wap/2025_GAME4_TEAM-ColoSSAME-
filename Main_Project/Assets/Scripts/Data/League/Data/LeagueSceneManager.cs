@@ -45,6 +45,12 @@ public class LeagueSceneManager : MonoBehaviour
 
     private int shownWinnerId;
 
+    // 전투 화면(BattleHud)이 읽는 값
+    public int ShownWinnerId => shownWinnerId;
+    public Team MyTeam => myTeam;
+    public Team OpponentTeam => opponentTeam;
+    public int RoundNumber => currentRound != null ? currentRound.roundNumber : 0;
+
     private void HandleLanguageChanged()
     {
         if (myTeam == null || opponentTeam == null) return;
