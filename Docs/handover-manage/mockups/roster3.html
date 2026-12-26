@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>팀 관리 시안</title>
+<style>
+@font-face{font-family:DNF;src:url("../../../Main_Project/Assets/Ui/DNFBitBitv2/DNFBitBitv2.ttf")}
+body{margin:0;background:#1a1410;color:#eee;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;display:flex;gap:20px;padding:16px;align-items:flex-start}
+#wrap{width:960px;height:540px;position:relative;overflow:hidden;flex:none}
+#stage{width:1920px;height:1080px;transform:scale(.5);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden;background:#000;font-family:DNF}
+.abs{position:absolute}
+img{image-rendering:pixelated}
+#table{left:0;top:72px;width:1920px;height:1008px;image-rendering:auto}
+/* 책 좌표계: 책 1px = 화면 2.1px */
+.bkx{left:355.2px;top:17.15px;width:576px;height:477px;transform:scale(2.1);transform-origin:0 0}
+.bkx *{position:absolute;white-space:nowrap}
+.t{line-height:1}
+.ink{color:#592a16}.ink2{color:#754b22}.gray{color:#6e6052}.cream{color:#fcd5a9}.win{color:#2e5e22}.lose{color:#7e2020}.gold{color:#a0521c}
+.nine{box-sizing:border-box;border:solid transparent;image-rendering:pixelated}
+#bar{left:0;top:0;width:1920px;height:72px;background:#210101}
+#frame{left:0;top:0;width:1920px;height:72px;box-sizing:border-box;border:solid transparent;border-width:24px 25px;border-image:url("C/jiwon/02_판/plate_dark.png") 24 25 fill / 24px 25px;image-rendering:pixelated}
+#crest{left:32px;top:10px;width:52px;height:52px;background-repeat:no-repeat;background-size:260px 104px;image-rendering:auto}
+#hname{left:96px;top:24px;font-size:24px;color:#f5e6c8;line-height:1;white-space:nowrap}
+#hlv{top:26px;font-size:20px;color:#ffd98a;line-height:1;white-space:nowrap}
+#tier{left:660px;width:600px;top:24px;text-align:center;font-size:24px;color:#f5e6c8;line-height:1}
+#tier b{color:#ffd98a;font-weight:normal}
+#coin{top:20px;width:32px;height:32px}
+#gold{top:26px;font-size:22px;color:#ffd98a;line-height:1;white-space:nowrap}
+#gear{left:1840px;top:10px;width:52px;height:52px;box-sizing:border-box;border:solid transparent;border-width:12px;border-image:url("C/01_buttons/btn_icon_default.png") 6 fill / 12px;image-rendering:pixelated;display:flex;align-items:center;justify-content:center}
+#gear img{width:32px;height:32px;margin:-12px}
+#bgflag{display:none;left:60px;top:223px;width:240px;height:400px;object-fit:contain;object-position:top;filter:brightness(.8)}
+table{border-collapse:collapse;font-size:12px}
+td,th{border:1px solid #555;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#333}
+.stamp{animation:stamp .25s cubic-bezier(.3,1.6,.6,1)}@keyframes stamp{from{transform:scale(1.8) rotate(-4deg);opacity:0}to{transform:scale(1) rotate(-4deg);opacity:1}}
+.fd{animation:fd .2s ease-out}@keyframes fd{from{opacity:0}to{opacity:1}}
+.bkx .hit{cursor:pointer;pointer-events:auto}
+</style></head><body>
+<div id="wrap"><div id="stage">
+  <img id="table" class="abs" src="A/Ui/CommandDesk.png">
+  <img id="bgflag" class="abs">
+  <div id="bk" class="bkx" class="abs"></div>
+  <div id="bar" class="abs"></div><div id="frame" class="abs"></div>
+  <div id="crest" class="abs"></div><div id="hname" class="abs"></div><div id="hlv" class="abs">Lv.3</div>
+  <div id="tier" class="abs"><b>★1</b> 입문 리그</div>
+  <img id="coin" class="abs" src="C/07_icons_color/item_money.png"><div id="gold" class="abs"></div>
+  <div id="gear" class="abs"><img src="C/07_icons_color/ui_settings.png"></div>
+</div></div>
+
+<div style="width:560px">
+<p style="margin:0 0 8px">
+ 화면 <select id="view"><option value="main">메인</option><option value="skill">스킬 장착</option><option value="item">아이템 장착</option><option value="detail">아이템 상세</option></select>
+ 용병 <select id="roster"><option value="9">9명</option><option value="5">5명</option><option value="0">0명</option></select>
+ <label><input type="checkbox" id="nm"> 스킬 이름·설명이 들어온 경우</label>
+ <label><input type="checkbox" id="en"> 영어</label> <button id="reset">처음 상태로</button></p>
+<p style="margin:0 0 8px;font-size:13px">메인에서 용병을 고르고 스킬 장착 / 아이템 장착을 누름. 아이템은 누르면 장착·해제, 0.4초 누르고 있으면 상세. 돌아가기 책갈피로 메인에 돌아옴.</p>
+<table>
+<tr><th>자리</th><th>내용</th><th>데이터</th></tr>
+<tr><td>메인 왼쪽</td><td>보유 n / 9, 3×3 카드. 고른 용병은 굵은 윤곽선 + '선택' 표</td><td>CharacterList · CharacterItem</td></tr>
+<tr><td>메인 오른쪽</td><td>전신·이름·★·Lv → ① 능력치(아이콘) → ② 장착 현황 → 버튼 2개</td><td>BattleStats · EquippedSkills · equippedItemId</td></tr>
+<tr><td>장착 왼쪽</td><td>용병(◀ n/m ▶로 바꿈) · 능력치 · 장착 중 스킬 3칸과 아이템 1칸(누르면 해제)</td><td>EquipSlotView</td></tr>
+<tr><td>스킬 탭</td><td>궁극기 → 티어 3 → 티어 2. 못 여는 스킬은 자물쇠와 어둡게, 여는 방법 표시</td><td>SkillPool 5개 + OwnedSkills</td></tr>
+<tr><td>아이템 탭</td><td>전체·소모품·장비, 4×4칸. 다른 용병이 모두 쓰는 물품은 어둡게</td><td>EquipmentService.BuildItemEntries</td></tr>
+<tr><td>아이템 상세</td><td>사용 가능 / 보유 · 효과 · 바뀌는 내용 · 이전/다음 · 장착 버튼</td><td>ItemData</td></tr>
+</table></div>
+<script>
+const A="../../../Main_Project/Assets", C=A+"/Ui/Common";
+document.querySelectorAll('style').forEach(s=>s.textContent=s.textContent.replaceAll('url("C/','url("'+C+'/'));
+document.querySelectorAll('img[src]').forEach(i=>{const s=i.getAttribute('src');if(s.startsWith('A/'))i.src=A+s.slice(1);if(s.startsWith('C/'))i.src=C+s.slice(1);});
+const MIN=15/2.1, fs=v=>Math.max(v,MIN);
+let H="";
+const T=(x,y,s,size,cls,anchor='la',extra='')=>{const tx={la:'',ra:'translateX(-100%)',ma:'translateX(-50%)',lm:'translateY(-50%)',mm:'translate(-50%,-50%)',rm:'translate(-100%,-50%)'}[anchor];
+  H+=`<div class="t ${cls}" style="left:${x}px;top:${y}px;font-size:${fs(size)}px;transform:${tx};${extra}">${s}</div>`;};
+const N=(src,x,y,w,h,b,extra='',cls='')=>{const bb=Array.isArray(b)?b:[b,b,b,b];H+=`<div class="nine ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-width:${bb.join('px ')}px;border-image:url('${C}/${src}.png') ${bb.join(' ')} fill / ${bb.join('px ')}px;${extra}"></div>`;};
+const P=(src,x,y,w,h,extra='')=>{H+=`<img src="${src.startsWith('../')?src:C+'/'+src+'.png'}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}">`;};
+const BOX=(x,y,w,h,col,extra='')=>{H+=`<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${col};${extra}"></div>`;};
+const HIT=(x,y,w,h,d)=>{H+=`<div class="hit" ${d} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`;};
+const CLIP=(x,y)=>{H+=`<div style="left:${x}px;top:${y}px;width:9px;height:20px;border:2px solid #8f8a80;border-radius:5px;box-sizing:border-box;box-shadow:inset 0 0 0 1px #d8d2c4"></div><div style="left:${x+2.5}px;top:${y+4}px;width:4px;height:13px;border:1.5px solid #8f8a80;border-radius:3px;box-sizing:border-box"></div>`;};
+const FACE=(id,x,y,s,fx,fy,fw)=>{const w=s/fw,h=w*1440/2560;H+=`<div style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;overflow:hidden"><img src="${A}/BattleK/Family/Caelus/Images/${id}.png" style="left:${-fx*w}px;top:${-fy*h}px;width:${w}px;height:${h}px"></div>`;};
+const TEAM=i=>A+"/Resources/TeamImages/team_"+i+".png";
+// 버튼: kind primary/secondary, 꺼짐은 disabled 그림 + 흐리게
+const BTN=(kind,x,y,w,h,label,on,act,size=7.6)=>{N(`01_buttons/btn_${kind}_${on?'default':'disabled'}`,x,y,w,h,kind=='primary'?7:[6,8,6,8],on?'':'opacity:.55');
+  T(x+w/2,y+h/2,label,size,kind=='primary'?'cream':'ink','mm');if(on&&act)HIT(x,y,w,h,`data-act="${act}"`);};
+const BAR=(x,y,w,h,v)=>{BOX(x,y,w,h,'#ecd3a8','border:1px solid #9b6a3a;box-sizing:border-box;border-radius:1px');if(v>0)BOX(x+1,y+1,(w-2)*Math.min(v,1),h-2,'#a0521c');};
+const L0=44,L1=266,R0=310,R1=532;
+const SHEET=A+"/BattleK/Packages/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Obj Icons Inventory/F_U_ObjectIcon Tile Map 22x22 1.png";
+const ICON=(sx,sy,x,y,s)=>{const k=s/22;H+=`<div style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:url('${SHEET}') -${sx*k}px -${(242-sy-22)*k}px/${396*k}px ${242*k}px;image-rendering:pixelated"></div>`;};
+const SH=A+"/Scripts/Shop/Assets/";
+// id, cat, use(c=1회용 p=상시), 한글, 영어, 설명 ko/en, 그림(파일 또는 [sx,sy])
+const ITEMS=[
+ [1,'potion','c','회복의 열매','Fruit of Recovery','전투 시작 시 최대 체력이 50 증가합니다.','Increases max HP by 50 at the start of battle.','체력 포션03.png'],
+ [2,'potion','c','힘의 영약','Elixir of Strength','전투 시작 시 공격력이 20 증가합니다.','Increases ATK by 20 at the start of battle.','힘의 포션02.png'],
+ [3,'potion','c','수호의 물약','Potion of Protection','전투 시작 시 방어력이 20 증가합니다.','Increases DEF by 20 at the start of battle.',[22,176]],
+ [4,'potion','c','질주의 물약','Potion of Swiftness','전투 시작 시 민첩이 3 증가합니다.','Increases AGI by 3 at the start of battle.',[22,110]],
+ [10,'material','c','강화석','Upgrade Stone','캐릭터를 강화하는데 사용된다.','Used to upgrade a character.','강화석02.png'],
+ [20,'accessory','c','생명의 부적','Amulet of Life','전투 중 사망하면 1회 최대 체력으로 부활합니다.','Revives once with full HP upon death in battle.',[110,198]],
+ [21,'accessory','p','재화 팬던트','Pendant of Wealth','승리 시 승리 수당의 20%를 추가로 얻고, 패배 시 승리 수당만큼 잃습니다.','Gain 20% more prize money on a win, but lose the prize amount on a loss.',[176,198]],
+ [22,'accessory','p','분노의 팬던트','Pendant of Fury','체력이 30% 이하일 때 공격력이 25% 증가합니다.','Increases ATK by 25% when HP is 30% or less.',[198,198]],
+ [23,'accessory','p','복수의 반지','Ring of Vengeance','아군 선수가 사망할 때마다 공격력과 방어력이 10% 증가합니다.','Increases ATK and DEF by 10% each time an ally dies.',[154,154]],
+ [24,'accessory','p','재생의 붕대','Regeneration Bandage','5초마다 최대 체력의 1~2%를 회복합니다.','Restores 1-2% of max HP every 5 seconds.',[308,132]],
+ [25,'accessory','p','피의 검집','Blood Scabbard','적 처치 시 공격력이 5% 증가합니다.','Increases ATK by 5% on each kill.',[154,88]],
+ [26,'accessory','p','폭발 미끼','Explosive Bait','사망 시 자신의 최대 체력 10%만큼 폭발 피해를 줍니다.','On death, deals explosion damage equal to 10% of max HP.',[176,22]]];
+const OWN={1:3,2:2,3:1,4:2,10:5,20:1,21:2,22:1,23:1,24:1,25:1,26:1};
+const PRICE={1:150,2:150,3:150,4:150,10:500};
+const EQUIP={20:[['실바 카이루스','Sylva Caelus']],21:[['테온 카이루스','Theon Caelus'],['아우라 카이루스','Aura Caelus']]};
+const SHORT={1:['먹으면 몸이 튼튼해지는 붉은 열매','A red fruit for toughness'],2:['팔에 힘이 솟는 보랏빛 영약','Violet elixir of strength'],
+ 3:['피부를 단단하게 만드는 푸른 물약','Blue potion for hard skin'],4:['발걸음을 가볍게 하는 초록 물약','Potion for lighter steps'],
+ 10:['용병을 더 강하게 만드는 푸른 돌','Blue stone for upgrades'],20:['죽음을 한 번 막아 주는 부적','Wards off death once'],
+ 21:['큰돈을 걸게 만드는 금빛 팬던트','Pendant for high stakes'],22:['위기일수록 뜨거워지는 팬던트','Burns hotter in danger'],
+ 23:['쓰러진 동료의 몫까지 싸우는 반지','Fights for fallen allies'],24:['상처를 조금씩 아물게 하는 붕대','Slowly mends wounds'],
+ 25:['피를 마실수록 날카로워지는 검집','Sharpens with each kill'],26:['쓰러질 때 터지는 위험한 미끼','Bursts when you fall']};
+
+const CATN={potion:['소모품','Consumable'],material:['재료','Material'],accessory:['장비','Gear']};
+const $=id=>document.getElementById(id);
+const ART=(it,x,y,s)=>{const a=it[7];if(Array.isArray(a))ICON(a[0],a[1],x+s*.06,y+s*.06,s*.88);else H+=`<div style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;overflow:hidden"><img src="${SH+a}" style="left:${-s*.55}px;top:${-s*.3}px;width:${s*2.1}px;height:${s*1.6}px;object-fit:cover;image-rendering:auto"></div>`;};
+const useText=(it,EN)=>it[1]=='material'?(EN?'Upgrade material':'강화 재료'):it[2]=='c'?(EN?'One battle':'전투 1회용'):(EN?'Permanent':'상시 장착');
+
+// id, ko, en, 등급, 레벨, [공,방,체,민] (전투와 같은 계산값), 스킬 ID 앞부분
+const BASE=[["Caelus_Zephyros","제피로스 카이루스","Zephyros Caelus",5,42,[108,83,623,1],"LEG"],["Caelus_Sylva","실바 카이루스","Sylva Caelus",3,12,[48,39,321,4],"GLD"],
+ ["Caelus_Theon","테온 카이루스","Theon Caelus",3,8,[38,36,283,1],"LEG"],["Caelus_Aura","아우라 카이루스","Aura Caelus",4,14,[51,42,342,4],"SKM"],["Caelus_Tempest","템페스트 카이루스","Tempest Caelus",3,3,[30,26,233,2],"MAG"],
+ ["Caelus_Recruit_Gladiator","카이루스 신병 검투사","Caelus Recruit Gladiator",2,15,[54,44,353,1],"GLD"],["Caelus_Recruit_Legionary","카이루스 신병 군단병","Caelus Recruit Legionary",1,10,[42,39,303,1],"LEG"],
+ ["Caelus_Recruit_Assassin","카이루스 신병 암살자","Caelus Recruit Assassin",1,2,[28,24,221,4],"ASN"],["Caelus_Recruit_Skirmisher","카이루스 신병 척후병","Caelus Recruit Skirmisher",1,7,[37,32,272,4],"SKM"]];
+const STAT_IC=[[88,88],[22,44],null,[352,220]], STN=[['공격력','ATK'],['방어력','DEF'],['체력','HP'],['민첩','AGI']];
+const TIER={u:['궁극기','Ultimate',5,'skill_u'],3:['티어 3','Tier 3',4,'skill_t3'],2:['티어 2','Tier 2',3,'skill_t2']};
+const DEMO={u:['별의 심판','적 전체에 큰 피해를 주고 1초간 기절시킨다','Star Judgement','Heavy damage to all, 1s stun'],3.1:['월광 찌르기','앞의 적을 빠르게 세 번 찌른다','Moonlight Thrust','Three quick stabs forward'],3.2:['반격 태세','3초간 받는 피해 30% 감소','Counter Stance','-30% damage taken for 3s'],2.1:['돌진','가장 먼 적에게 돌진해 피해를 준다','Charge','Charges the farthest enemy'],2.2:['회전 베기','주변 적 모두에게 피해를 준다','Whirl Slash','Damages all nearby enemies']};
+let units=[],sel=null,view='main',tab='all',pg=0,det=null,msg=null;
+const INV={1:3,2:2,3:1,10:5,20:1,21:2,22:1,23:1,24:1,25:2};
+const cur=()=>units.find(u=>u.id==sel);
+const pool=u=>[['u','_U_S','u'],[3,'_T3_1_S',3.1],[3,'_T3_2_S',3.2],[2,'_T2_1_S',2.1],[2,'_T2_2_S',2.2]].map(([t,k,d])=>({t,id:u.pre+k,d}));
+function reset(){units=BASE.map(b=>({id:b[0],ko:b[1],en:b[2],tier:b[3],lv:b[4],st:b[5],pre:b[6],own:{},eq:[],item:null}));
+  units.forEach(u=>{if(u.tier>=3)u.own[u.pre+'_T2_1_S']=2;if(u.tier>=4)u.own[u.pre+'_T3_1_S']=1;if(u.tier>=5)u.own[u.pre+'_U_S']=1;u.eq=Object.keys(u.own).sort((a,b)=>a.includes('T2')?-1:1);});
+  units[0].item=25;units[3].item=22;units[1].item=20;units=units.slice(0,+$('roster').value);sel=units.length?(units[3]||units[0]).id:null;tab='all';pg=0;det=null;msg=null;}
+const used=id=>units.filter(u=>u.item==id).length, free=id=>INV[id]-used(id);
+const items=()=>ITEMS.filter(i=>INV[i[0]]&&i[1]!='material'&&(tab=='all'||i[1]==tab));
+const BODYC=(id,x,y,s)=>FACE(id,x,y,s,.21,.085,.5);
+const LINE=(x0,x1,y,a=1)=>BOX(x0,y,x1-x0,1,`rgba(201,164,118,${a})`);
+const SLOT=(x,y,s,o='')=>N('03_slots/slot_empty_light_outlined',x,y,s,s,s>40?6:4,o);
+const SK=(t,x,y,s,o='')=>{H+=`<img src="${TIER[t][3]}.png" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;${o}">`;};
+const STAT=(i,x,y,s)=>{if(STAT_IC[i])ICON(STAT_IC[i][0],STAT_IC[i][1],x,y,s);else P('07_icons_color/stat_hp',x,y,s,s);};
+const tierOf=id=>id.includes('_U_')?'u':id.includes('T3')?3:2;
+const HEAD=(x0,x1,y,t,extra)=>{T(x0,y,t,10,'ink','lm');const w=T_W(t,10),r=extra?T_W(extra,8)+6:0;LINE(x0+w+8,x1-r,y,1);if(extra)T(x1,y,extra,8,'ink2','rm');};
+const STATS4=(u,X0,X1,y,EN,gap=20)=>{const w=(X1-X0-14)/2;[0,1,2,3].forEach(i=>{const k=[0,1,2,3][i],x=X0+(i%2)*(w+14),yy=y+Math.floor(i/2)*gap;STAT(k,x,yy-7,14);T(x+19,yy,STN[k][EN?1:0],8.5,'ink2','lm');T(x+w,yy,u.st[k],10,'ink','rm');});};
+function toggleItem(id){const u=cur();if(u.item==id){u.item=null;msg=['off',id];}else if(free(id)<=0){msg=['use'];}else{u.item=id;msg=['on',id];}}
+function toggleSkill(id){const u=cur(),i=u.eq.indexOf(id);if(i>=0)u.eq.splice(i,1);else if(u.eq.length<3)u.eq.push(id);}
+function draw(){
+  H="";const EN=$('en').checked,E=EN?1:0,u=cur();if(!u)view='main';$('view').value=view;
+  P(A+"/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Inventory Book/InventoryBook_01.png",0,0,576,477);
+  if(view=='main')MAIN(u,EN,E);else{LEFT(u,EN,E);view=='skill'?SKILL(u,EN,E):view=='item'?ITEM(u,EN,E):DETAIL(u,EN,E);}
+  [['home','일정','Home'],['news','소식통','News'],['league','대회','League'],['facility','시설','Facility'],['team','팀관리','Team']].forEach((t,i)=>{const s=i==4,x=566+(s?4:0),y=118+i*34,fl=s?'':'filter:brightness(.6)';
+    P(`04_bookmarks_tabs/bookmark_text_round_${s?'hover':'default'}`,x,y,52,22,fl);P(`07_icons_color/menu_${t[0]}`,x+4,y+3,16,16,fl);
+    H+=`<div class="t" style="left:${x+22}px;top:${y+11}px;font-size:8px;color:#fcd5a9;transform:translateY(-50%);${fl}">${t[1+E]}</div>`;});
+  if(view!='main'){P('04_bookmarks_tabs/bookmark_text_round_default',566,322,52,22);T(592,333,EN?'◀ Back':'◀ 돌아가기',7.14,'cream','mm');HIT(566,322,52,22,'data-v="main"');}
+  $('bk').innerHTML=H;
+  document.querySelectorAll('.bkx .fit1').forEach(e=>{let f=parseFloat(e.style.fontSize);const mn=+e.dataset.min;while(e.scrollWidth>e.clientWidth&&f>mn){f-=.5;e.style.fontSize=f+'px';}});
+  document.querySelectorAll('.bkx .hit').forEach(h=>{const d=h.dataset;
+    if(d.it){let tm=null;h.onpointerdown=()=>{tm=setTimeout(()=>{tm=null;det=+d.it;view='detail';draw();},400);};h.onpointerup=()=>{if(tm){clearTimeout(tm);toggleItem(+d.it);draw();}};h.onpointerleave=()=>{clearTimeout(tm);tm=null;};return;}
+    h.onclick=()=>{msg=null;if(d.u)sel=d.u;else if(d.v){view=d.v;}else if(d.step){const i=units.findIndex(x=>x.id==sel);sel=units[(i+ +d.step+units.length)%units.length].id;}
+      else if(d.sk)toggleSkill(d.sk);else if(d.un){cur().item=null;}else if(d.tab){tab=d.tab;pg=0;}else if(d.eq)toggleItem(+d.eq);
+      else if(d.nx){const l=items(),i=l.findIndex(x=>x[0]==det);det=l[(i+ +d.nx+l.length)%l.length][0];}draw();};});
+  $('crest').style.backgroundImage=`url('${A}/Ui/ArmoryEffects/ShieldCrests.png')`;$('crest').style.backgroundPosition='0 0';
+  $('hname').textContent=EN?'House Caelus':'카이루스 가문';$('hlv').style.left=(96+$('hname').offsetWidth+14)+'px';
+  $('tier').innerHTML='<b>★1</b> '+(EN?'Novice League':'입문 리그');
+  $('gold').textContent='1,250 G';const gw=$('gold').offsetWidth;$('gold').style.left=(1816-gw)+'px';$('coin').style.left=(1816-gw-40)+'px';$('bgflag').src=TEAM(1);
+}
+function SHEETP(cy,ch){H+=`<div class="nine" style="left:${R0+4}px;top:${cy}px;width:214px;height:${ch}px;border-width:6px;border-image:url('${C}/02_panels/panel_parchment_light.png') 12 fill / 6px;transform:rotate(0.6deg);filter:drop-shadow(0 2px 0 rgba(89,42,22,.25))"></div>`;CLIP(R0+105,cy-9);}
+function NAME(x,y,w,t,size=12){H+=`<div class="t ink fit1" data-min="${fs(7.14)}" style="left:${x}px;top:${y}px;width:${w}px;height:16px;font-size:${fs(size)}px;line-height:16px;white-space:nowrap">${t}</div>`;}
+function MAIN(u,EN,E){
+  T(155,91,EN?'Team':'팀 관리',16,'ink','ma');T(155,111,EN?`Mercenaries ${units.length} / 9`:`보유 용병 ${units.length} / 9`,7.14,'ink2','ma');
+  const CW=70,CH=88,G=6,GY=126;
+  for(let i=0;i<9;i++){const x=L0+(i%3)*(CW+G),y=GY+Math.floor(i/3)*(CH+G),v=units[i];
+    if(!v){N('03_slots/slot_empty_light_outlined',x,y,CW,CH,6,'opacity:.4');continue;}
+    const on=v.id==sel;N('03_slots/slot_empty_light_outlined',x,y,CW,CH,6,on?'filter:brightness(1.07) saturate(1.15)':'');
+    if(on)BOX(x-1,y-1,CW+2,CH+2,'transparent','outline:2.5px solid #592a16;border-radius:3px;box-shadow:inset 0 0 0 1.5px #e5a147');
+    BODYC(v.id,x+(CW-52)/2,y+4,52);
+    H+=`<div class="t ink" style="left:${x+3}px;top:${y+57}px;width:${CW-6}px;height:16px;font-size:${fs(7.14)}px;line-height:1.05;white-space:normal;text-align:center;display:flex;align-items:center;justify-content:center;word-break:keep-all">${EN?v.en:v.ko}</div>`;
+    T(x+CW/2,y+79,`<span class="gold" style="position:static">${'★'.repeat(v.tier)}</span> Lv.${v.lv}`,7.14,'ink2','mm');
+    if(on){N('jiwon/01_타일/label_red',x+CW-25,y-3,27,12,3);T(x+CW-11.5,y+3,EN?'Pick':'선택',7.14,'cream','mm');}
+    HIT(x,y,CW,CH,`data-u="${v.id}"`);}
+  T(421,91,EN?'Mercenary':'용병 정보',16,'ink','ma');
+  const cy=120,ch=292,X0=R0+14,X1=R1-14;SHEETP(cy,ch);
+  if(!u){T(421,cy+ch/2-8,EN?'No mercenaries yet':'보유한 용병이 없습니다',8.5,'gray','mm');T(421,cy+ch/2+8,EN?'Recruit at the Bar':'주점에서 용병을 영입할 수 있습니다',7.14,'gray','mm');return;}
+  SLOT(X0,cy+13,76);BODYC(u.id,X0+5,cy+18,66);
+  NAME(X0+86,cy+24,X1-X0-86,EN?u.en:u.ko);
+  T(X0+86,cy+52,`<span class="gold" style="position:static">${'★'.repeat(u.tier)}</span><span style="position:static;color:#cdb08a">${'★'.repeat(5-u.tier)}</span>`,10,'ink','lm');
+  T(X0+86,cy+70,`Lv.${u.lv} <span class="gray" style="position:static">/ ${u.tier*10}</span>`,9,'ink','lm');
+  LINE(X0,X1,cy+97);
+  T(X0,cy+109,EN?'① Stats':'① 능력치',10,'ink','lm');STATS4(u,X0,X1,cy+129,EN,21);
+  LINE(X0,X1,cy+165);
+  T(X0,cy+177,EN?'② Equipped':'② 장착 현황',10,'ink','lm');
+  const y1=cy+189,S=30;
+  T(X0,y1+S/2,`${EN?'Skills':'스킬'} ${u.eq.length} / 3`,8.5,'ink2','lm');
+  for(let i=0;i<3;i++){const x=X1-3*S-2*5+i*(S+5),k=u.eq[i];SLOT(x,y1,S,k?'':'opacity:.5');if(k)SK(tierOf(k),x+5,y1+5,S-10);else T(x+S/2,y1+S/2,'-',9,'gray','mm','opacity:.6');}
+  const y2=y1+S+5,it=ITEMS.find(x=>x[0]==u.item);
+  T(X0,y2+S/2,EN?'Item':'아이템',8.5,'ink2','lm');SLOT(X1-S,y2,S,it?'':'opacity:.5');
+  if(it)ART(it,X1-S+3,y2+3,S-6);else T(X1-S/2,y2+S/2,'-',9,'gray','mm','opacity:.6');
+  T(X1-S-7,y2+S/2,it?it[EN?4:3]:(EN?'None':'장착 없음'),8,it?'ink':'gray','rm');
+  const by=cy+259,bw=(X1-X0-6)/2;
+  [['skill',EN?'Skills':'스킬 장착'],['item',EN?'Items':'아이템 장착']].forEach(([v,l],i)=>{const x=X0+i*(bw+6);N('01_buttons/btn_primary_default',x,by,bw,25,7);T(x+bw/2,by+12.5,l,8.5,'cream','mm');HIT(x,by,bw,25,`data-v="${v}"`);});
+}
+function LEFT(u,EN,E){
+  SLOT(L0,90,84);BODYC(u.id,L0+5,95,74);
+  const x=L0+94;NAME(x,96,L1-x,EN?u.en:u.ko);
+  T(x,123,`<span class="gold" style="position:static">${'★'.repeat(u.tier)}</span> Lv.${u.lv}`,9,'ink','lm');
+  const i=units.indexOf(u);N('01_buttons/btn_secondary_default',x,150,22,20,[6,8,6,8]);T(x+11,160,'◀',8,'ink','mm');HIT(x,150,22,20,'data-step="-1"');
+  T((x+L1)/2,160,`${i+1} / ${units.length}`,8.5,'ink','mm');N('01_buttons/btn_secondary_default',L1-22,150,22,20,[6,8,6,8]);T(L1-11,160,'▶',8,'ink','mm');HIT(L1-22,150,22,20,'data-step="1"');
+  HEAD(L0,L1,196,EN?'Stats':'능력치');STATS4(u,L0,L1,220,EN,22);
+  HEAD(L0,L1,272,EN?'Equipped':'장착 중',EN?`Skills ${u.eq.length} / 3`:`스킬 ${u.eq.length} / 3`);
+  const S=48,y=287;
+  for(let k=0;k<3;k++){const xx=L0+k*(S+6),id=u.eq[k];SLOT(xx,y,S,id?'':'opacity:.5');
+    if(id){SK(tierOf(id),xx+8,y+8,32);T(xx+S/2,y+S+9,TIER[tierOf(id)][E],7.14,'ink','mm');T(xx+S/2,y+S+20,'Lv.'+u.own[id],7.14,'ink2','mm');HIT(xx,y,S,S,`data-sk="${id}"`);}
+    else T(xx+S/2,y+S+9,EN?'Empty':'빈 칸',7.14,'gray','mm');}
+  BOX(L0+3*S+2*6+5,y,1,S+24,'#c9a476');
+  const xi=L1-S,it=ITEMS.find(z=>z[0]==u.item);SLOT(xi,y,S,it?'':'opacity:.5');
+  if(it){ART(it,xi+5,y+5,S-10);HIT(xi,y,S,S,'data-un="1"');}
+  H+=`<div class="t ${it?'ink':'gray'}" style="left:${xi-4}px;top:${y+S+5}px;width:${S+8}px;height:19px;font-size:${fs(7.14)}px;line-height:1.2;white-space:normal;text-align:center;word-break:keep-all" data-chk="1">${it?it[EN?4:3]:(EN?'No item':'아이템 없음')}</div>`;
+  LINE(L0,L1,380);T(155,396,EN?'Tap an equipped slot to remove it':'장착 중인 칸을 누르면 해제됩니다',7.6,'ink2','mm');
+}
+function TABS2(EN){const w=(R1-R0-4)/2;[['skill',EN?'Skills':'스킬'],['item',EN?'Items':'아이템']].forEach(([v,l],i)=>{const x=R0+i*(w+4),on=view==v;N('jiwon/03_버튼/'+(on?'tab_on':'tab_off'),x,88,w,24,[7,7,7,7]);T(x+w/2,100,l,9.5,on?'cream':'ink','mm');if(!on)HIT(x,88,w,24,`data-v="${v}"`);});}
+function SKILL(u,EN,E){TABS2(EN);let y=126,last=null;const full=u.eq.length>=3;
+  pool(u).forEach((p,i)=>{if(p.t!=last){HEAD(R0,R1,y,TIER[p.t][E]);y+=10;last=p.t;}
+    const own=u.own[p.id],on=u.eq.includes(p.id),h=37,demo=$('nm').checked,d=DEMO[p.d];
+    N('03_slots/slot_empty_light_outlined',R0,y,R1-R0,h,6,own?(on?'filter:brightness(1.07) saturate(1.15)':''):'filter:brightness(.76) saturate(.6)');
+    if(on)BOX(R0,y,R1-R0,h,'transparent','outline:1.5px solid #592a16;border-radius:3px;box-shadow:inset 0 0 0 1px #e5a147');
+    SK(p.t,R0+7,y+6,24,own?'':'filter:brightness(.45)');if(!own)H+=`<img src="lock.png" style="left:${R0+9}px;top:${y+8}px;width:20px;height:20px">`;
+    const nm=demo?d[EN?2:0]:p.id;T(R0+39,y+12,nm,8.5,own?'ink':'gray','lm',own?'':'color:#4a2c18');
+    const line=own?`Lv.${own}${demo?' · '+d[EN?3:1]:''}`:u.tier<TIER[p.t][2]?(EN?`Unlocks at ★${TIER[p.t][2]}`:`★${TIER[p.t][2]}이 되면 열립니다`):(EN?'Swap at the Training Grounds':'훈련소에서 교체할 수 있습니다');
+    T(R0+39,y+25,line,7.14,own?'ink2':'gray','lm',own?'':'color:#4a2c18');
+    if(own){N(on?'jiwon/01_타일/label_brown':'01_buttons/btn_secondary_default',R1-48,y+4,42,15,on?3:[6,8,6,8]);T(R1-27,y+11.5,on?(EN?'On':'장착 중'):(EN?'Equip':'장착'),7.14,on?'cream':'ink','mm');HIT(R0,y,R1-R0,h,`data-sk="${p.id}"`);}
+    y+=h+3;const n=pool(u)[i+1];if(n&&n.t!=p.t)y+=10;});
+  T(421,396,EN?'Tap a skill to equip or remove it (max 3)':'스킬을 누르면 장착 / 해제됩니다 (최대 3개)',7.6,'ink2','mm');}
+function ITEM(u,EN,E){TABS2(EN);
+  [['all','전체','All'],['potion','소모품','Potion'],['accessory','장비','Gear']].forEach((t,i)=>{const w=54,x=R0+i*58,on=tab==t[0];N('01_buttons/btn_secondary_'+(on?'pressed':'default'),x,118,w,18,[6,8,6,8]);T(x+w/2,127,t[1+E],7.6,on?'ink':'ink2','mm');HIT(x,118,w,18,`data-tab="${t[0]}"`);});
+  const S=51,G=6,l=items();
+  for(let i=0;i<16;i++){const x=R0+(i%4)*(S+G),y=145+Math.floor(i/4)*(S+G),it=l[i];if(!it){SLOT(x,y,S,'opacity:.35');continue;}
+    const on=u.item==it[0],busy=!on&&free(it[0])<=0;SLOT(x,y,S,on?'filter:brightness(1.07) saturate(1.15)':busy?'filter:brightness(.7)':'');
+    if(on)BOX(x-1,y-1,S+2,S+2,'transparent','outline:2px solid #592a16;border-radius:3px;box-shadow:inset 0 0 0 1px #e5a147');
+    H+=`<div style="left:0;top:0;${busy?'filter:brightness(.55)':''}">`;ART(it,x+5,y+5,S-10);H+='</div>';
+    if(on){N('jiwon/01_타일/label_red',x+2,y+2,34,12,3);T(x+19,y+8,EN?'On':'장착 중',7.14,'cream','mm');}
+    if(busy){N('jiwon/01_타일/label_brown',x+2,y+2,S-4,12,3);T(x+S/2,y+8,EN?'In use':'다른 용병',7.14,'cream','mm');}
+    const c=String(INV[it[0]]),bw=Math.max(14,7+c.length*6.2);BOX(x+S-bw-3,y+S-16,bw,13,'#4a2412','border-radius:2px;box-shadow:0 0 0 1px #c9a476');T(x+S-3-bw/2,y+S-9.5,c,8.5,'cream','mm');
+    HIT(x,y,S,S,`data-it="${it[0]}"`);}
+  const n=id=>ITEMS.find(z=>z[0]==id)[EN?4:3];
+  const m=!msg?[EN?'Tap to equip · hold for details':'누르면 장착 · 길게 누르면 상세 설명','ink2']:msg[0]=='on'?[(EN?'Equipped: ':'장착: ')+n(msg[1]),'win']:msg[0]=='off'?[(EN?'Removed: ':'해제: ')+n(msg[1]),'ink2']:[EN?'Another mercenary is using it':'다른 용병이 사용 중입니다','lose'];
+  T(421,396,m[0],7.6,m[1],'mm');}
+function DETAIL(u,EN,E){const l=items();if(!l.find(x=>x[0]==det))det=l[0][0];const it=l.find(x=>x[0]==det),i=l.indexOf(it),X0=R0+14,X1=R1-14,cy=120,ch=292;
+  T(421,91,EN?'Item Detail':'아이템 상세',16,'ink','ma');SHEETP(cy,ch);
+  BTN('secondary',X0,cy+14,56,17,EN?'◀ List':'◀ 목록으로',true,null);HIT(X0,cy+14,56,17,'data-v="item"');T(X1,cy+22.5,`${i+1} / ${l.length}`,8,'ink2','rm');
+  SLOT(X0,cy+38,54);ART(it,X0+5,cy+43,44);NAME(X0+62,cy+43,X1-X0-62,it[EN?4:3]);
+  T(X0+62,cy+72,EN?`Free ${free(det)} / Owned ${INV[det]}`:`사용 가능 ${free(det)} / 보유 ${INV[det]}`,8,free(det)>0||u.item==det?'ink2':'lose','lm');
+  LINE(X0,X1,cy+100);T(X0,cy+112,EN?'① Effect':'① 효과 설명',10,'ink','lm');
+  N('jiwon/01_타일/label_brown',X0,cy+122,66,15,3);T(X0+33,cy+129.5,CATN[it[1]][E],8,'cream','mm');T(X0+72,cy+129.5,useText(it,EN),8,'ink2','lm');
+  H+=`<div class="t ink" style="left:${X0}px;top:${cy+142}px;width:${X1-X0}px;height:45px;font-size:${fs(8.5)}px;line-height:15px;white-space:normal;word-break:keep-all;overflow:hidden" data-chk="1">${it[EN?6:5]}</div>`;
+  LINE(X0,X1,cy+192);T(X0,cy+204,EN?'② Change':'② 장착 변경',10,'ink','lm');
+  const on=u.item==det,o=ITEMS.find(z=>z[0]==u.item),busy=!on&&free(det)<=0,no=EN?'None':'없음';
+  T(X0,cy+220,on?(EN?'Equipped now':'지금 장착 중입니다'):busy?(EN?'Used by ':'사용 중: ')+units.filter(z=>z.item==det).map(z=>EN?z.en:z.ko).join(', '):`${o?o[EN?4:3]:no} → <span class="win" style="position:static">${it[EN?4:3]}</span>`,EN?7.14:8.5,busy?'lose':'ink','lm');
+  BTN('secondary',X0,cy+232,54,18,EN?'◀ Prev':'◀ 이전',true,null);HIT(X0,cy+232,54,18,'data-nx="-1"');BTN('secondary',X1-54,cy+232,54,18,EN?'Next ▶':'다음 ▶',true,null);HIT(X1-54,cy+232,54,18,'data-nx="1"');
+  const lab=on?(EN?'Remove':'장착 해제'):busy?(EN?'In use':'사용 중'):o?(EN?'Swap to this item':'이 아이템으로 교체'):(EN?'Equip':'장착하기');
+  N('01_buttons/btn_primary_'+(busy?'disabled':'default'),X0,cy+256,X1-X0,26,7,busy?'opacity:.6':'');T(421,cy+269,lab,9.5,'cream','mm');if(!busy)HIT(X0,cy+256,X1-X0,26,`data-eq="${det}"`);}
+window.CHECK=()=>{const out=[];[false,true].forEach(en=>[false,true].forEach(nm=>{$('en').checked=en;$('nm').checked=nm;units.forEach(z=>{sel=z.id;['main','skill','item','detail'].forEach(v=>{const ds=v=='detail'?items().map(q=>q[0]):[null];ds.forEach(q=>{view=v;if(q)det=q;draw();
+  const pg=document.getElementById('bk').getBoundingClientRect(),k=pg.width/576;
+  document.querySelectorAll('.bkx .t').forEach(e=>{const r=e.getBoundingClientRect(),a=(r.left-pg.left)/k,b=(r.right-pg.left)/k;if(!e.textContent.trim())return;const L=a<288;if(a<560&&((L&&(a<L0-5||b>L1+5))||(!L&&(a<R0-3||b>R1+3))||e.scrollWidth>e.clientWidth+1&&e.style.width||e.scrollHeight>e.clientHeight+2&&e.dataset.chk))out.push((en?'EN ':'KO ')+v+' '+e.textContent.slice(0,40)+' '+a.toFixed(0)+'-'+b.toFixed(0));});});});});}));return [...new Set(out)];};
+const cv=document.createElement('canvas').getContext('2d');function T_W(s,size){cv.font=`${fs(size)}px DNF`;return cv.measureText(s).width;}
+['roster'].forEach(id=>$(id).onchange=()=>{reset();draw();});$('en').onchange=$('nm').onchange=draw;$('view').onchange=()=>{view=$('view').value;msg=null;draw();};$('reset').onclick=()=>{reset();view='main';draw();};
+// hash: view,en,roster,det,sel,nm
+
+const INJ=[2,0,1,0,0,0,1,0,0], EXPV=[.3,.55,.9,.7,.2,.6,1,.85,.4];
+const I=(f,x,y,w,h,o='')=>{H+=`<img src="${f}.png" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${o}">`;};
+const XBAR=(x,y,w,h,v)=>{BOX(x,y,w,h,'#8f5e30');BOX(x+1,y+1,w-2,h-2,'#e9cfa4');BOX(x+1,y+1,(w-2)*v,h-2,'#e5a147');};
+
+let EN=false;const L_=(k,e)=>EN?e:k;
+function TAG(x,y){N('jiwon/01_타일/label_red',x,y,27,12,3);T(x+13.5,y+6,L_('선택','Pick'),7.14,'cream','mm');}
+const RING=(x,y,w,h)=>BOX(x,y,w,h,'transparent','outline:2.5px solid #592a16;border-radius:3px;box-shadow:inset 0 0 0 1.5px #e5a147');
+const NM=(x,y,w,h,v,col,al='center')=>{H+=`<div class="t nm" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${fs(7.14)}px;line-height:1.02;color:${col};white-space:normal;text-align:${al};display:flex;align-items:center;justify-content:${al=='center'?'center':'flex-start'};word-break:keep-all">${EN?v.en:v.ko}</div>`;};
+function CMP(k,n,selI,mode){H='';P(A+"/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Inventory Book/InventoryBook_01.png",0,0,576,477);
+  const list=units.slice(0,n),inj=mode=='sick'?[2,1,2,1,1,2,1,1,2]:mode=='well'?INJ.map(_=>0):INJ,ti=[L_('치유소','Healing Center'),L_('훈련소','Training Grounds'),L_('팀 관리','Team')][k],w=T_W(ti,16);
+  T(165,91,ti,16,'ink','ma');const ix=165-w/2-21;if(k==2)P('07_icons_color/menu_team',ix,91,16,16);else I(['icon_heal','icon_train'][k],ix,91,16,16);
+  const c=v=>list.filter((_,i)=>inj[i]==v).length,rd=list.filter((_,i)=>EXPV[i]>=1).length;
+  T(155,111,[L_(`<span class="lose" style="position:static">치명상 ${c(2)}명</span> · 부상 ${c(1)}명 · 건강 ${c(0)}명`,`${c(2)} critical · ${c(1)} injured · ${c(0)} healthy`),(rd?`<span class="win" style="position:static">${L_('승급 가능 '+rd+'명',rd+' ready to rank up')}</span> · `:'')+L_(`용병 ${n}명`,`${n} mercenaries`),L_('보유 용병','Mercenaries')+` ${n} / 9`][k],7.14,'ink2','ma');
+
+  const CW=70,CH=88,G=6,GY=k?126:146,SC=(f,x,y,o='')=>{I(f,x+4,y+4,62,50,o);BOX(x+4,y+4,62,50,'transparent','box-shadow:inset 0 0 0 1px #7a4a1e;'+o);};
+  if(k==0)[['기본순','Default'],['부상순','Injury'],['등급순','Rarity'],['레벨순','Level']].forEach((t,i)=>{const x=L0+i*56.5;N(i?'01_buttons/btn_secondary_default':'01_buttons/btn_secondary_pressed',x,124,52.5,18,[6,8,6,8]);T(x+26.25,133,t[EN?1:0],7.14,i?'ink2':'ink','mm');});
+  for(let i=0;i<9;i++){const x=L0+(i%3)*(CW+G),y=GY+Math.floor(i/3)*(CH+G),v=list[i],on=i==selI,cx=x+CW/2;
+    N('03_slots/slot_empty_light_outlined',x,y,CW,CH,6,!v?'opacity:.45':on?'filter:brightness(1.07) saturate(1.15)':'');
+    if(!v){const o='opacity:.38;';if(k==0){SC('s_heal_bed',x,y,o);I('blanket_made',x+13,y+31,44,22,o);}else SC(k==1?'s_yard':'s_team',x,y,o);T(cx,y+68,[L_('빈 침상','Empty bed'),L_('빈 자리','Empty'),''][k],7.14,'gray','mm');continue;}
+    if(on)RING(x-1,y-1,CW+2,CH+2);
+    const CL=(o,sz)=>{H+=`<div style="left:${x+5}px;top:${y+5}px;width:60px;height:48px;overflow:hidden">`;BODYC(v.id,o,48-sz,sz);H+='</div>';};
+    if(k==0){const j=inj[i];if(j){SC('s_heal_bed',x,y);FACE(v.id,x+18,y+6,34,.335,.115,.30);I(j==2?'blanket_fatal':'blanket_injured',x+13,y+36,44,17);}else{SC('s_heal_ok',x,y);CL(6,48);}}
+    if(k==1){SC(EXPV[i]>=1?'s_yard_done':'s_yard',x,y);CL(-3,48);}
+    if(k==2){SC('s_team',x,y);CL(6,48);}
+    H+=`<div class="t nm ink" style="left:${x+1}px;top:${y+(EN?53.8:54.5)}px;width:${CW-2}px;height:14.5px;font-size:${fs(EN?7.14:8.5)}px;line-height:1.01;white-space:normal;text-align:center;display:flex;align-items:center;justify-content:center;word-break:keep-all">${EN?v.en.replace('Caelus Recruit','Recruit').replace(' Caelus',''):v.ko.replace('카이루스 신병','신병').replace(' 카이루스','')}</div>`;
+    T(cx,y+(EN?72.3:71.5),`<span class="gold" style="position:static">${'★'.repeat(v.tier)}</span> Lv.${v.lv}`,7.14,'ink2','mm');
+    if(k==0){const j=inj[i];if(j){N('jiwon/01_타일/'+['','label_brown','label_red'][j],x+5,y+76,CW-10,11,3);T(cx,y+81.5,['',L_('부상','Injured'),L_('치명상','Critical')][j],7.14,'cream','mm');}else T(cx,y+81,L_('건강함','Healthy'),7.14,'win','mm');}
+    if(k==1){if(EXPV[i]>=1){N('jiwon/01_타일/label_green',x+5,y+76,CW-10,11,3);T(cx,y+81.5,L_('승급 가능','Rank up'),7.14,'cream','mm');}else{XBAR(x+7,y+78,36,6,EXPV[i]);T(x+CW-6,y+81,Math.round(EXPV[i]*100)+'%',7.14,'ink2','rm');}}
+    if(k==2){for(let q=0;q<3;q++){const id=v.eq[q],xx=x+7+q*12;if(id)SK(tierOf(id),xx,y+76,10);else BOX(xx,y+76,10,10,'rgba(122,74,18,.10)','box-shadow:inset 0 0 0 1px #b98a55');}
+      BOX(x+45,y+76,1,10,'#b98a55');const it=ITEMS.find(z=>z[0]==v.item);BOX(x+50,y+75.5,11,11,'rgba(122,74,18,.10)','box-shadow:inset 0 0 0 1px #b98a55;border-radius:6px');if(it)ART(it,x+49.5,y+75,12);}
+    if(on)TAG(x+CW-25,y-4);}
+  return H;}
+reset();function page(){const a=location.hash.slice(1).split(','),n=+(a[0]||9);EN=a[1]=='1';document.body.style.cssText='margin:0;background:#2a1710;width:1880px;height:908px;position:relative;overflow:hidden;font-family:DNF';
+  document.body.innerHTML=[0,1,2].map(k=>`<div style="position:absolute;left:${10+k*623}px;top:4px;width:614px;height:900px;overflow:hidden"><div id="${k?'bk'+k:'bk'}" class="bkx" style="position:absolute;left:0;top:-94px;width:576px;height:477px;transform:scale(2.1);transform-origin:0 0">${CMP(k,n,[0,2,3][k],a[2])}</div></div>`).join('');}
+page();document.fonts.ready.then(()=>{page();document.title='OVER:'+[...document.querySelectorAll('.nm')].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>e.textContent+e.scrollHeight+'/'+e.clientHeight+' '+e.scrollWidth+'/'+e.clientWidth).join('|');});
+</script>
+</body></html>
