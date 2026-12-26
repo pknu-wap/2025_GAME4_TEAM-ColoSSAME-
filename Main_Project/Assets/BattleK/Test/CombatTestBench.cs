@@ -55,13 +55,17 @@ namespace BattleK.Test
         private float _distance = 2f;
         private float _angle; // 적 방향 (0 오른쪽, 양수 위, 음수 아래)
         private bool _fitRange = true;
+        private bool _showArena = true;
+        private SpriteRenderer _arena;
+        private bool _ignoreRange = true; // 끄면 실전처럼 사거리 밖에서는 공격하지 않음
+        private string _rangeText = "";
         private bool _resetBeforeCast = true; // 접근, 후퇴, 순간이동, 넉백으로 바뀐 자리를 쓸 때마다 되돌림
         private bool _repeat;
         private float _interval = 1.5f;
         private bool _autoHeal = true;
         private int _speedIndex = 3;
         private bool _paused;
-        private float _cameraSize = 2.5f;
+        private float _cameraSize = BattleCamera;
         private bool _ready;
         private string _status = "";
         private Coroutine _castRoutine;
@@ -80,7 +84,6 @@ namespace BattleK.Test
         private int _familyIndex;
         private int _characterIndex;
         private bool _swapping;
-        private Vector2 _controlScroll;
         private readonly Dictionary<GameObject, StaticAICore> _spawnedCasters = new();
         private readonly Dictionary<GameObject, List<StaticAICore>> _spawnedEnemies = new();
         private List<StaticAICore> _defaultEnemies = new();
@@ -122,6 +125,7 @@ namespace BattleK.Test
             ClearLog();
             _defaultEnemies = new List<StaticAICore>(_enemies);
             LoadCharacters();
+            LoadArena();
             _ready = true;
             SelectCaster(0);
         }
@@ -219,6 +223,7 @@ namespace BattleK.Test
                 Place(_ally, origin + new Vector3(-0.8f, -0.7f));
                 _ally.LookAt(origin + Vector3.right);
             }
+            Physics2D.SyncTransforms(); // 옮긴 자리로 바로 사거리를 검사하게
             FitCamera();
         }
 
@@ -237,7 +242,45 @@ namespace BattleK.Test
             cam.orthographicSize = _cameraSize;
             var p = cam.transform.position;
             var mid = (Vector3)_casterPosition + Quaternion.Euler(0f, 0f, _angle) * new Vector3(_distance * 0.5f, 0f);
-            cam.transform.position = new Vector3(mid.x, mid.y + 0.3f, p.z);
+            // 가까이 볼 때는 유닛 중심, 멀어질수록 배경 밖이 안 보이게 배경 중심으로
+            var center = mid.y + ArenaUp;
+            var room = Mathf.Max(0f, BattleCamera - _cameraSize);
+            cam.transform.position = new Vector3(mid.x, Mathf.Clamp(mid.y + 0.3f, center - room, center + room), p.z);
+            if (_arena) _arena.transform.position = new Vector3(mid.x, center, 0f);
+        }
+
+        // ---------- 배경 ----------
+
+        private const float BattleCamera = 5f; // 실제 전투 카메라 크기 (Main Camera 프리팹)
+        private const string ArenaPath = "Assets/Ui/Gemini_Generated_Image_gy8vz8gy8vz8gy8v-2.png"; // BattleScene 배경
+        private static readonly Vector2 ArenaSize = new(BattleCamera * 2f * 1440f / 1080f, BattleCamera * 2f); // 실제 전투에서 보이는 크기 (월드)
+        private const float ArenaUp = 1.4f; // 유닛이 경기장 바닥에 서게 그림을 올림
+
+        // 실제 전투 배경을 유닛과 이펙트 뒤에 깔기 (씬 파일은 그대로 두고 플레이할 때만)
+        private void LoadArena()
+        {
+#if UNITY_EDITOR
+            var sprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(ArenaPath);
+            if (!sprite) { Debug.LogWarning($"[전투 테스트] 배경 없음: {ArenaPath}"); return; }
+            _arena = new GameObject("경기장 배경").AddComponent<SpriteRenderer>();
+            _arena.sprite = sprite;
+            _arena.sortingOrder = -1000;
+            var size = sprite.bounds.size;
+            _arena.transform.localScale = new Vector3(ArenaSize.x / size.x, ArenaSize.y / size.y, 1f);
+            // 배경이 4:3이라 16:9 화면 양옆이 비어서 거울처럼 뒤집어 이어 붙임
+            foreach (var side in new[] { -1, 1 })
+            {
+                var edge = new GameObject("경기장 배경 옆").AddComponent<SpriteRenderer>();
+                edge.sprite = sprite;
+                edge.flipX = true;
+                edge.color = new Color(0.45f, 0.45f, 0.5f); // 진짜 경기장과 구분되게 어둡게
+                edge.sortingOrder = _arena.sortingOrder - 1;
+                edge.transform.SetParent(_arena.transform, false);
+                edge.transform.localPosition = new Vector3(side * size.x * 0.999f, 0f, 0f);
+            }
+            _arena.gameObject.SetActive(_showArena);
+            if (Camera.main) Camera.main.backgroundColor = new Color(0.12f, 0.13f, 0.16f);
+#endif
         }
 
         // ---------- 캐릭터 바꾸기 ----------
@@ -269,7 +312,9 @@ namespace BattleK.Test
             var family = Family(prefab);
             var name = prefab.name.StartsWith(family + "_") ? prefab.name.Substring(family.Length + 1) : prefab.name;
             var core = prefab.GetComponent<StaticAICore>();
-            return core && core.runtimeStat != null ? $"{name} ({core.runtimeStat.UnitClass})" : name;
+            if (!core || core.runtimeStat == null) return name;
+            var job = ClassLabel(core.runtimeStat.UnitClass);
+            return name.StartsWith("Recruit_") ? $"훈련병 {job}" : $"{name} ({job})";
         }
 
         private StaticAICore Spawn(GameObject prefab, string unitName)
@@ -353,7 +398,7 @@ namespace BattleK.Test
         {
             if (_characters.Count == 0) return;
             GUILayout.Label("캐릭터 바꾸기");
-            var family = GUILayout.SelectionGrid(_familyIndex, _families, 5);
+            var family = GUILayout.SelectionGrid(_familyIndex, _families.Select(FamilyLabel).ToArray(), 5);
             if (family != _familyIndex) { _familyIndex = family; _characterIndex = 0; }
 
             var list = FamilyCharacters();
@@ -427,6 +472,12 @@ namespace BattleK.Test
                 if (_resetBeforeCast) Layout();
 
                 var target = ResolveTarget(caster, skill);
+                if (!target && !_ignoreRange)
+                {
+                    if (!_repeat) { AddLog($"공격 안 함: {_status}"); break; }
+                    yield return new WaitForSeconds(0.1f); // 반복 중이면 사거리에 들어올 때까지 기다림
+                    continue;
+                }
                 if (target && target != caster.transform) caster.LookAt(target.position);
                 var started = Time.time;
 
@@ -443,27 +494,62 @@ namespace BattleK.Test
             _castRoutine = null;
         }
 
-        // 스킬 조건으로 대상을 찾고, 못 찾으면 첫 번째 적(아군 스킬은 아군)에게 강제로 사용
+        // 스킬 조건으로 대상을 찾음. 못 찾으면 사거리 무시일 때만 첫 번째 적(아군 스킬은 아군)에게 강제로 사용
         private Transform ResolveTarget(StaticAICore caster, SkillSO skill)
         {
-            try
+            if (CheckRange(caster, skill, out var found, out var why))
             {
-                if (skill.CanExecute(caster, out var found) && found)
-                {
-                    _status = "";
-                    return found;
-                }
+                _status = "";
+                return found;
             }
-            catch (Exception e)
+            if (!_ignoreRange)
             {
-                Debug.LogWarning($"[전투 테스트] {skill.name} 조건 검사 실패: {e.Message}");
+                _status = $"{SkillLabel(skill)}: {why}";
+                return null;
             }
 
             var fallback = skill.TargetType == SkillSO.TargetingType.Ally
                 ? (_ally ? _ally.transform : caster.transform)
                 : _enemies.FirstOrDefault(e => e && e.gameObject.activeInHierarchy)?.transform;
-            _status = $"{SkillLabel(skill)}: 조건 불충족(사거리 등), {(fallback ? fallback.name : "-")}에게 강제 사용";
+            _status = $"{SkillLabel(skill)}: {why}, {(fallback ? fallback.name : "-")}에게 강제 사용";
             return fallback;
+        }
+
+        // 실전과 같은 검사. 평타는 StaticAttackState처럼 유닛 사거리로, 스킬은 StaticSkillState처럼 SkillSO의 조건과 범위로
+        private bool CheckRange(StaticAICore caster, SkillSO skill, out Transform target, out string text)
+        {
+            target = null;
+            if (Current != null && skill == Current.NormalAttack)
+            {
+                var from = caster.transform.position;
+                var nearest = _enemies.Where(e => e && e.gameObject.activeInHierarchy && !e.IsDead)
+                    .OrderBy(e => (e.transform.position - from).sqrMagnitude).FirstOrDefault();
+                if (!nearest) { text = "적 없음"; return false; }
+
+                var distance = Vector2.Distance(nearest.transform.position, from);
+                var inside = distance <= Range + 0.1f;
+                text = $"사거리 {(inside ? "안" : "밖")} (거리 {distance:0.0#} / 사거리 {Range:0.0#})";
+                if (inside) target = nearest.transform;
+                return inside;
+            }
+
+            if (skill.TargetType == SkillSO.TargetingType.None)
+            {
+                target = caster.transform;
+                text = "사거리 없이 쓰는 스킬";
+                return true;
+            }
+            if (skill.ExecutionCondition == null || skill.ExecutionCondition.Count == 0 || skill.ExecutionCondition[0] == null)
+            {
+                text = "사용 조건이 비어 있는 스킬 (실전에서는 안 나감)";
+                return false;
+            }
+
+            var ok = skill.CanExecute(caster, out target) && target;
+            var area = $"범위 좌우 {skill.SkillArea.x * 0.5f:0.0#}, 위아래 {skill.SkillArea.y * 0.5f:0.0#}";
+            text = ok ? $"사거리 안 ({area})" : $"사거리 밖이거나 맞는 대상 없음 ({area})";
+            if (!ok) target = null;
+            return ok;
         }
 
         // ---------- 기록 ----------
@@ -478,7 +564,7 @@ namespace BattleK.Test
             var source = r.Request.Origin is UnityEngine.Object o && o ? o.name : r.Request.Profile?.Id;
             var text = r.Evaded ? "회피" : r.Blocked ? "막힘" : r.AppliedDamage.ToString();
             if (r.ShieldAbsorbed > 0) text += $" (보호막 {r.ShieldAbsorbed})";
-            AddLog($"{Time.time - _logStart:0.00}s  {Name(r.Attacker)} → {Name(r.Target)}  {text}  [{source}]");
+            AddLog($"{Time.time - _logStart:0.00}초   {DamageLabel(source)}   <b>{text}</b>   {Name(r.Target)}");
 
             if (!r.Evaded && !r.Blocked)
             {
@@ -555,24 +641,46 @@ namespace BattleK.Test
 
         // ---------- 화면 ----------
 
+        private const float PanelHeight = 720f; // 화면 높이를 이 값으로 보고 그림 (작을수록 글씨가 커짐)
+        private bool _hidePanels;
+        private bool _nextHide;
+        private Vector2 _controlScroll;
+        private GUISkin _skin;
+        private GUIStyle _title, _small, _panel, _accent, _check;
+
         private void OnGUI()
         {
-            var scale = Mathf.Clamp(Screen.height / 900f, 1f, 2f);
+            BuildSkin();
+            var oldSkin = GUI.skin;
+            GUI.skin = _skin;
+            var scale = Mathf.Max(0.8f, Screen.height / PanelHeight);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             var height = Screen.height / scale;
             var width = Screen.width / scale;
 
             HandleKeys();
+            // 그리는 도중에 구성이 바뀌면 IMGUI 오류가 나서 배치 단계에서만 바꿈
+            if (Event.current.type == EventType.Layout) _hidePanels = _nextHide;
 
-            GUILayout.BeginArea(new Rect(8, 8, 460, height - 16), GUI.skin.box);
-            _controlScroll = GUILayout.BeginScrollView(_controlScroll);
-            DrawControls();
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
+            if (_hidePanels)
+            {
+                if (GUI.Button(new Rect(8, 8, 110, 30), "패널 열기 (H)")) _nextHide = false;
+            }
+            else
+            {
+                var left = Mathf.Min(385f, width * 0.34f);
+                var right = Mathf.Min(270f, width * 0.24f);
+                GUILayout.BeginArea(new Rect(8, 8, left, height - 16), _panel);
+                _controlScroll = GUILayout.BeginScrollView(_controlScroll);
+                DrawControls();
+                GUILayout.EndScrollView();
+                GUILayout.EndArea();
 
-            GUILayout.BeginArea(new Rect(width - 438, 8, 430, Mathf.Min(height - 16, 520)), GUI.skin.box);
-            DrawLog();
-            GUILayout.EndArea();
+                GUILayout.BeginArea(new Rect(width - right - 8, 8, right, Mathf.Min(height - 16, 400)), _panel);
+                DrawLog();
+                GUILayout.EndArea();
+            }
+            GUI.skin = oldSkin;
         }
 
         private void HandleKeys()
@@ -586,12 +694,17 @@ namespace BattleK.Test
                 case KeyCode.P: _paused = !_paused; ApplyTime(); e.Use(); break;
                 case KeyCode.Period: if (_paused) StartCoroutine(StepFrame()); e.Use(); break;
                 case KeyCode.B: Layout(); e.Use(); break;
+                case KeyCode.H: _nextHide = !_nextHide; e.Use(); break;
             }
         }
 
         private void DrawControls()
         {
-            GUILayout.Label("<b>전투 테스트</b>   Space 사용 / R 반복 / P 정지 / . 한 프레임 / B 자리 되돌리기", Rich());
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("전투 테스트", _title);
+            if (GUILayout.Button("숨기기 (H)", GUILayout.Width(90))) _nextHide = true;
+            GUILayout.EndHorizontal();
+            GUILayout.Label("Space 사용 / R 반복 / P 정지 / . 한 프레임 / B 자리 되돌리기", _small);
             if (!_ready)
             {
                 GUILayout.Label(string.IsNullOrEmpty(_status) ? "준비 중..." : _status);
@@ -599,47 +712,58 @@ namespace BattleK.Test
             }
 
             GUILayout.Label("시전자");
-            var names = _casters.Select(c => c.UnitClass.ToString()).ToArray();
+            var names = _casters.Select(c => ClassLabel(c.UnitClass)).ToArray();
             var picked = GUILayout.SelectionGrid(_casterIndex, names, 3);
             if (picked != _casterIndex) SelectCaster(picked);
-            if (CurrentActor) GUILayout.Label($"지금 시전자: {CurrentActor.name}");
+            if (CurrentActor) GUILayout.Label($"지금 시전자: <color=#ffc861>{CurrentActor.name}</color>");
 
             GUILayout.Space(4);
             DrawCharacters();
 
             GUILayout.Label("스킬");
             var skills = SkillList();
-            _skillScroll = GUILayout.BeginScrollView(_skillScroll, GUILayout.Height(150));
-            var labels = skills.Select(SkillLabel).ToArray();
+            _skillScroll = GUILayout.BeginScrollView(_skillScroll, GUILayout.Height(192));
+            var labels = skills.Select(ListLabel).ToArray();
             var newSkill = GUILayout.SelectionGrid(Mathf.Clamp(_skillIndex, 0, Mathf.Max(0, labels.Length - 1)), labels, 1);
             if (newSkill != _skillIndex) { StopCast(); _skillIndex = newSkill; }
             GUILayout.EndScrollView();
 
             var skill = CurrentSkill;
             if (skill)
-                GUILayout.Label($"선딜 {skill.WindupTime:0.##}  지속 {skill.ActiveTime:0.##}  후딜 {skill.RecoveryTime:0.##}  쿨 {skill.Cooldown:0.##}\n모션 {skill.AnimationIndex}  대상 {skill.TargetType}  생성 {skill.SpawnAt}  최대타수 {skill.MaxHitTargets}");
+                GUILayout.Label($"선딜 {skill.WindupTime:0.##}  지속 {skill.ActiveTime:0.##}  후딜 {skill.RecoveryTime:0.##}  쿨 {skill.Cooldown:0.##}\n모션 {skill.AnimationIndex}  대상 {skill.TargetType}  생성 {skill.SpawnAt}  최대타수 {skill.MaxHitTargets}", _small);
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("사용")) Cast(false);
+            if (GUILayout.Button("사용", _accent)) Cast(false);
             var repeating = _castRoutine != null && _repeat;
             if (GUILayout.Button(repeating ? "반복 정지" : "반복")) { if (repeating) StopCast(); else Cast(true); }
             if (GUILayout.Button("정지")) StopCast();
             if (GUILayout.Button("자리 되돌리기")) Layout();
             GUILayout.EndHorizontal();
-            _resetBeforeCast = GUILayout.Toggle(_resetBeforeCast, "쓸 때마다 자리 되돌리기 (접근, 후퇴, 순간이동 스킬)");
+            _ignoreRange = Check(_ignoreRange, "사거리 무시하고 공격 (끄면 밖에서는 안 때림)");
+            // 배치 단계와 그리는 단계의 글이 같아야 해서 배치할 때만 검사
+            if (Event.current.type == EventType.Layout)
+            {
+                _rangeText = "";
+                if (CurrentActor && CurrentSkill)
+                    _rangeText = CheckRange(CurrentActor, CurrentSkill, out _, out var range)
+                        ? $"<color=#7be07b>{range}</color>"
+                        : $"<color=#ffa04d>{range}{(_ignoreRange ? "" : ": 공격 안 함")}</color>";
+            }
+            GUILayout.Label(_rangeText);
+            _resetBeforeCast = Check(_resetBeforeCast, "쓸 때마다 자리 되돌리기 (접근, 순간이동 스킬)");
             GUILayout.Label($"반복 간격 {_interval:0.0}초");
             _interval = GUILayout.HorizontalSlider(_interval, 0.3f, 5f);
 
             GUILayout.Space(6);
             GUILayout.Label("적 수");
             var count = GUILayout.Toolbar(_enemyCount - 1, CountLabels.Take(Mathf.Max(1, _enemies.Count)).ToArray()) + 1;
-            var fit = GUILayout.Toggle(_fitRange, $"사거리에 맞춤 (사거리 {Range:0.##})");
+            var fit = Check(_fitRange, $"사거리에 맞춤 (사거리 {Range:0.##})");
             GUILayout.Label($"거리 {_distance:0.00}");
             var distance = GUILayout.HorizontalSlider(_distance, 0.5f, 8f);
             if (!Mathf.Approximately(distance, _distance)) fit = false; // 직접 움직이면 자동 맞춤 끔
             if (fit && !_fitRange) distance = FitDistance();
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"적 방향 {_angle:0}°", GUILayout.Width(90));
+            GUILayout.Label($"적 방향 {_angle:0}°", GUILayout.Width(105));
             var angle = Mathf.Round(GUILayout.HorizontalSlider(_angle, -90f, 90f) / 5f) * 5f;
             if (GUILayout.Button("-45", GUILayout.Width(40))) angle = -45f;
             if (GUILayout.Button("0", GUILayout.Width(30))) angle = 0f;
@@ -653,9 +777,9 @@ namespace BattleK.Test
                 _angle = angle;
                 Layout();
             }
-            if (_distance > Range + 0.1f)
-                GUILayout.Label("<color=orange>사거리 밖: 실전에서는 이 거리에서 평타를 쓰지 않음</color>", Rich());
-            _autoHeal = GUILayout.Toggle(_autoHeal, "적 체력 자동 회복");
+            _showArena = Check(_showArena, "경기장 배경");
+            if (_arena && _arena.gameObject.activeSelf != _showArena) _arena.gameObject.SetActive(_showArena);
+            _autoHeal = Check(_autoHeal, "적 체력 자동 회복");
 
             GUILayout.Space(6);
             GUILayout.Label("시간");
@@ -668,8 +792,8 @@ namespace BattleK.Test
             GUI.enabled = true;
             GUILayout.EndHorizontal();
 
-            GUILayout.Label($"카메라 {_cameraSize:0.0}");
-            var cam = GUILayout.HorizontalSlider(_cameraSize, 1f, 6f);
+            GUILayout.Label($"카메라 {_cameraSize:0.0} (실제 경기 {BattleCamera:0.0#})");
+            var cam = GUILayout.HorizontalSlider(_cameraSize, 1f, BattleCamera);
             if (!Mathf.Approximately(cam, _cameraSize)) { _cameraSize = cam; FitCamera(); }
 
             GUILayout.Space(6);
@@ -679,15 +803,16 @@ namespace BattleK.Test
 
             GUILayout.Space(6);
             if (GUILayout.Button("SO 값 되돌리기 (플레이 시작 때로)")) Restore();
-            if (!string.IsNullOrEmpty(_status)) GUILayout.Label(_status);
+            if (!string.IsNullOrEmpty(_status)) GUILayout.Label(_status, _small);
         }
 
-        private static void DrawUnit(string label, StaticAICore unit)
+        private void DrawUnit(string label, StaticAICore unit)
         {
             if (!unit) return;
             var state = unit.OverrideMachine?.CurrentState?.GetType().Name ?? "-";
             state = state.Replace("Static", "").Replace("State", "");
-            GUILayout.Label($"{label}  HP {unit.Health.Current}/{unit.Health.Max}  공격력 {unit.runtimeStat.AttackDamage}  스킬 포인트 {unit.runtimeStat.SkillPoint}  상태 {state}");
+            GUILayout.Label($"{label}  {unit.name}");
+            GUILayout.Label($"HP {unit.Health.Current}/{unit.Health.Max}\n공격력 {unit.runtimeStat.AttackDamage}   스킬 포인트 {unit.runtimeStat.SkillPoint}   상태 {state}", _small);
         }
 
         private void DrawLog()
@@ -696,15 +821,120 @@ namespace BattleK.Test
             var dps = elapsed > 0.01f ? _total / elapsed : 0f;
             var avg = _hits > 0 ? (float)_total / _hits : 0f;
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"타수 {_hits}  합계 {_total:N0}  평균 {avg:0.#}  DPS {dps:0.#}");
+            GUILayout.Label("피해 기록", _title);
             if (GUILayout.Button("지우기", GUILayout.Width(60))) ClearLog();
             GUILayout.EndHorizontal();
+            GUILayout.Label($"합계 <color=#ffc861>{_total:N0}</color>   타수 {_hits}\n평균 {avg:0.#}   초당 {dps:0.#}");
 
             _logScroll = GUILayout.BeginScrollView(_logScroll);
-            foreach (var line in _log) GUILayout.Label(line);
+            foreach (var line in _log) GUILayout.Label(line, _small);
             GUILayout.EndScrollView();
         }
 
-        private static GUIStyle Rich() => new(GUI.skin.label) { richText = true };
+        private bool Check(bool on, string text) => GUILayout.Toggle(on, (on ? "<color=#ffc861>■</color>  " : "□  ") + text, _check);
+
+        // 버튼용 짧은 이름: 평타, 스킬 1~4, 궁극기 (규칙에 안 맞으면 원래 이름)
+        private string ShortLabel(SkillSO s)
+        {
+            if (!s || _exampleSkills.Contains(s) || (Current != null && s == Current.NormalAttack)) return SkillLabel(s);
+            var id = $"{s.name} {s.SkillName}";
+            if (id.Contains("T2_1")) return "스킬 1";
+            if (id.Contains("T2_2")) return "스킬 2";
+            if (id.Contains("T3_1")) return "스킬 3";
+            if (id.Contains("T3_2")) return "스킬 4";
+            return id.Contains("_U_") || id.Contains("Ultimate") ? "궁극기" : SkillLabel(s);
+        }
+
+        // 목록용: 짧은 이름과 에셋 이름을 같이
+        private string ListLabel(SkillSO s)
+        {
+            var label = ShortLabel(s);
+            return s && label != SkillLabel(s) ? $"{label}   {s.name}" : label;
+        }
+
+        private static string ClassLabel(UnitClass c) => c.ToString() switch
+        {
+            "Gladiator" => "검투사",
+            "Legionary" => "방패병",
+            "Skirmisher" => "궁수",
+            "Magician" => "마법사",
+            "Priest" => "사제",
+            "Assasin" => "암살자",
+            var other => other,
+        };
+
+        private static string FamilyLabel(string key) => key switch
+        {
+            "Astra" => "아스트라",
+            "Caelus" => "카이루스",
+            "Flora" => "플로라",
+            "Fulger" => "풀게르",
+            "Ignis" => "이그니스",
+            "Lumen" => "루멘",
+            "Mare" => "마레",
+            "Mors" => "모르스",
+            "Nox" => "녹스",
+            "Terra" => "테라",
+            _ => key,
+        };
+
+        private static string DamageLabel(string source) =>
+            source == null ? "-"
+            : source.Contains("Dot") ? "<color=#b9a4ff>지속</color>"
+            : source.Contains("Skill") ? "<color=#ffc861>직격</color>"
+            : source;
+
+        // 불투명한 어두운 패널, 큰 글씨, 고른 버튼은 노란색
+        private void BuildSkin()
+        {
+            if (_skin && _skin.button.normal.background) return;
+            _skin = Instantiate(GUI.skin);
+            _skin.hideFlags = HideFlags.HideAndDontSave;
+            _skin.font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Arial" }, 15);
+
+            Texture2D panel = Flat(0x14, 0x17, 0x20), idle = Flat(0x30, 0x37, 0x48), hover = Flat(0x43, 0x4D, 0x66), press = Flat(0x22, 0x27, 0x34), gold = Flat(0xF0, 0xB2, 0x3C), gold2 = Flat(0xFF, 0xC8, 0x61);
+            Color text = new(0.93f, 0.94f, 0.97f), dark = new(0.1f, 0.09f, 0.06f);
+
+            foreach (var s in new[] { _skin.button, _skin.label, _skin.toggle })
+            {
+                s.fontSize = 15;
+                s.richText = true;
+                s.normal.textColor = s.hover.textColor = s.active.textColor = s.focused.textColor = text;
+            }
+            _skin.label.wordWrap = true;
+
+            var b = _skin.button;
+            b.border = new RectOffset(0, 0, 0, 0);
+            b.margin = new RectOffset(2, 2, 2, 2);
+            b.padding = new RectOffset(4, 4, 4, 4);
+            b.alignment = TextAnchor.MiddleCenter;
+            Paint(b.normal, idle, text); Paint(b.focused, idle, text); Paint(b.hover, hover, text); Paint(b.active, press, text);
+            Paint(b.onNormal, gold, dark); Paint(b.onFocused, gold, dark); Paint(b.onHover, gold2, dark); Paint(b.onActive, gold, dark);
+
+            _accent = new GUIStyle(b) { fontStyle = FontStyle.Bold };
+            Paint(_accent.normal, gold, dark); Paint(_accent.focused, gold, dark); Paint(_accent.hover, gold2, dark); Paint(_accent.active, gold, dark);
+            _title = new GUIStyle(_skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, wordWrap = false };
+            _small = new GUIStyle(_skin.label) { fontSize = 13 };
+            _small.normal.textColor = _small.hover.textColor = new Color(0.78f, 0.81f, 0.88f);
+            _check = new GUIStyle(_skin.label) { wordWrap = false, padding = new RectOffset(2, 2, 4, 4) };
+            _check.onNormal.textColor = _check.onHover.textColor = _check.onActive.textColor = text;
+            _panel = new GUIStyle { padding = new RectOffset(10, 10, 8, 8) };
+            _panel.normal.background = panel;
+        }
+
+        private static void Paint(GUIStyleState state, Texture2D background, Color text)
+        {
+            state.background = background;
+            state.scaledBackgrounds = Array.Empty<Texture2D>();
+            state.textColor = text;
+        }
+
+        private static Texture2D Flat(byte r, byte g, byte b)
+        {
+            var t = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            t.SetPixel(0, 0, new Color32(r, g, b, 0xF5));
+            t.Apply();
+            return t;
+        }
     }
 }
