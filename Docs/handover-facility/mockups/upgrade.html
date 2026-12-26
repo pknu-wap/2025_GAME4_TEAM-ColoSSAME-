@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>시설 강화 시안</title>
+<style>
+@font-face{font-family:DNF;src:url("../../../Main_Project/Assets/Ui/DNFBitBitv2/DNFBitBitv2.ttf")}
+body{margin:0;background:#1a1410;color:#eee;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;display:flex;gap:20px;padding:16px;align-items:flex-start}
+#wrap{width:960px;height:540px;position:relative;overflow:hidden;flex:none}
+#stage{width:1920px;height:1080px;transform:scale(.5);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden;background:#000;font-family:DNF}
+.abs{position:absolute}
+img{image-rendering:pixelated}
+#table{left:-115px;top:-140px;width:2150px;height:1280px;image-rendering:auto}
+/* 책 좌표계: 책 1px = 화면 2.1px */
+#bk{left:355.2px;top:17.15px;width:576px;height:477px;transform:scale(2.1);transform-origin:0 0}
+#bk *{position:absolute;white-space:nowrap}
+.t{line-height:1}
+.ink{color:#592a16}.ink2{color:#754b22}.gray{color:#6e6052}.cream{color:#fcd5a9}.win{color:#2e5e22}.lose{color:#7e2020}.gold{color:#a0521c}
+.nine{box-sizing:border-box;border:solid transparent;image-rendering:pixelated}
+#bar{left:0;top:0;width:1920px;height:72px;background:#210101}
+#frame{left:0;top:0;width:1920px;height:72px;box-sizing:border-box;border:solid transparent;border-width:24px 25px;border-image:url("C/jiwon/02_판/plate_dark.png") 24 25 fill / 24px 25px;image-rendering:pixelated}
+#crest{left:32px;top:10px;width:52px;height:52px;background-repeat:no-repeat;background-size:260px 104px;image-rendering:auto}
+#hname{left:96px;top:24px;font-size:24px;color:#f5e6c8;line-height:1;white-space:nowrap}
+#hlv{top:26px;font-size:20px;color:#ffd98a;line-height:1;white-space:nowrap}
+#tier{left:660px;width:600px;top:24px;text-align:center;font-size:24px;color:#f5e6c8;line-height:1}
+#tier b{color:#ffd98a;font-weight:normal}
+#coin{top:20px;width:32px;height:32px}
+#gold{top:26px;font-size:22px;color:#ffd98a;line-height:1;white-space:nowrap}
+#gear{left:1840px;top:10px;width:52px;height:52px;box-sizing:border-box;border:solid transparent;border-width:12px;border-image:url("C/01_buttons/btn_icon_default.png") 6 fill / 12px;image-rendering:pixelated;display:flex;align-items:center;justify-content:center}
+#gear img{width:32px;height:32px;margin:-12px}
+#bgflag{left:60px;top:223px;width:240px;height:400px;object-fit:contain;object-position:top;filter:brightness(.8)}
+table{border-collapse:collapse;font-size:12px}
+td,th{border:1px solid #555;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#333}
+.stamp{animation:stamp .25s cubic-bezier(.3,1.6,.6,1)}@keyframes stamp{from{transform:scale(1.8) rotate(-4deg);opacity:0}to{transform:scale(1) rotate(-4deg);opacity:1}}
+.fd{animation:fd .2s ease-out}@keyframes fd{from{opacity:0}to{opacity:1}}
+#bk .hit{cursor:pointer;pointer-events:auto}
+</style></head><body>
+<div id="wrap"><div id="stage">
+  <img id="table" class="abs" src="A/Ui/ChatGPT Image 2025년 6월 5일 오후 03_08_17.png">
+  <img id="bgflag" class="abs">
+  <div id="bk" class="abs"></div>
+  <div id="bar" class="abs"></div><div id="frame" class="abs"></div>
+  <div id="crest" class="abs"></div><div id="hname" class="abs"></div><div id="hlv" class="abs">Lv.3</div>
+  <div id="tier" class="abs"><b>★1</b> 입문 리그</div>
+  <img id="coin" class="abs" src="C/07_icons_color/item_money.png"><div id="gold" class="abs"></div>
+  <div id="gear" class="abs"><img src="C/07_icons_color/ui_settings.png"></div>
+</div></div>
+
+<div style="width:560px">
+<p style="margin:0 0 8px">
+ 상점 <select id="shop"><option value="1">Lv.1</option><option value="2" selected>Lv.2</option><option value="3">Lv.3 (최고)</option></select>
+ 훈련소 <select id="train"><option value="1" selected>Lv.1</option><option value="2">Lv.2</option><option value="3">Lv.3 (최고)</option></select>
+ 보유 골드 <select id="goldv"><option value="1250">1,250</option><option value="5000">5,000</option><option value="40">40 (부족)</option></select>
+ <label><input type="checkbox" id="en"> 영어</label> <button id="reset">처음 상태로</button></p>
+<p style="margin:0 0 8px;font-size:13px">왼쪽 카드를 눌러 시설을 바꿈. 오른쪽 강화하기를 눌러 볼 수 있음. 들어오면 첫 시설이 골라져 있음.</p>
+<table>
+<tr><th>자리</th><th>내용</th><th>데이터</th></tr>
+<tr><td>왼쪽 · 시설 대장</td><td>요약 한 줄 → 넓은 카드 (아이콘·이름·단계 점·지금 효과·다음 공사비 / '강화 가능' / '최고 단계'). 5칸까지 들어가고 남는 칸은 '빈 터' — 시설이 늘면 그 자리에 들어감</td><td>facilitySlots + facilityTypes (BuildingType)</td></tr>
+<tr><td>오른쪽 · 공사 기록지 머리</td><td>아이콘·이름·Lv.n / 최고</td><td>GetCurrentLevel</td></tr>
+<tr><td>① 단계별 효과</td><td>단계표 (Lv · 할인, 지금/다음 표시) + 어디에 적용되는지</td><td>BuildingUpgradeTableSO.levels</td></tr>
+<tr><td>② 공사</td><td>Lv.n → n+1, 공사비 → 강화하기. 최고 단계면 꺼짐</td><td>TryGetNextUpgradeInfo · Upgrade</td></tr>
+<tr><td>아래 한 줄</td><td>공사 가능 / 골드 부족 n G / 공사 완료 / 최고 단계</td><td>새 표시 칸</td></tr>
+</table>
+<p style="font-size:13px">현재 데이터 그대로: 상점·훈련소 각 3단계 (Lv.2 999 G 10%, Lv.3 2,999 G 20%). 확인 창 없이 바로 공사(기존 동작). 새 에셋 없음, 아이콘은 시설 첫 화면과 같은 그림.</p>
+</div>
+<script>
+const A="../../../Main_Project/Assets", C=A+"/Ui/Common";
+document.querySelectorAll('style').forEach(s=>s.textContent=s.textContent.replaceAll('url("C/','url("'+C+'/'));
+document.querySelectorAll('img[src]').forEach(i=>{const s=i.getAttribute('src');if(s.startsWith('A/'))i.src=A+s.slice(1);if(s.startsWith('C/'))i.src=C+s.slice(1);});
+const MIN=15/2.1, fs=v=>Math.max(v,MIN);
+let H="";
+const T=(x,y,s,size,cls,anchor='la',extra='')=>{const tx={la:'',ra:'translateX(-100%)',ma:'translateX(-50%)',lm:'translateY(-50%)',mm:'translate(-50%,-50%)',rm:'translate(-100%,-50%)'}[anchor];
+  H+=`<div class="t ${cls}" style="left:${x}px;top:${y}px;font-size:${fs(size)}px;transform:${tx};${extra}">${s}</div>`;};
+const N=(src,x,y,w,h,b,extra='',cls='')=>{const bb=Array.isArray(b)?b:[b,b,b,b];H+=`<div class="nine ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-width:${bb.join('px ')}px;border-image:url('${C}/${src}.png') ${bb.join(' ')} fill / ${bb.join('px ')}px;${extra}"></div>`;};
+const P=(src,x,y,w,h,extra='')=>{H+=`<img src="${src.startsWith('../')?src:C+'/'+src+'.png'}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}">`;};
+const BOX=(x,y,w,h,col,extra='')=>{H+=`<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${col};${extra}"></div>`;};
+const HIT=(x,y,w,h,d)=>{H+=`<div class="hit" ${d} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`;};
+const CLIP=(x,y)=>{H+=`<div style="left:${x}px;top:${y}px;width:9px;height:20px;border:2px solid #8f8a80;border-radius:5px;box-sizing:border-box;box-shadow:inset 0 0 0 1px #d8d2c4"></div><div style="left:${x+2.5}px;top:${y+4}px;width:4px;height:13px;border:1.5px solid #8f8a80;border-radius:3px;box-sizing:border-box"></div>`;};
+const FACE=(id,x,y,s,fx,fy,fw)=>{const w=s/fw,h=w*1440/2560;H+=`<div style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;overflow:hidden"><img src="${A}/BattleK/Family/Caelus/Images/${id}.png" style="left:${-fx*w}px;top:${-fy*h}px;width:${w}px;height:${h}px"></div>`;};
+const TEAM=i=>A+"/Resources/TeamImages/team_"+i+".png";
+// 버튼: kind primary/secondary, 꺼짐은 disabled 그림 + 흐리게
+const BTN=(kind,x,y,w,h,label,on,act,size=7.6)=>{N(`01_buttons/btn_${kind}_${on?'default':'disabled'}`,x,y,w,h,kind=='primary'?7:[6,8,6,8],on?'':'opacity:.55');
+  T(x+w/2,y+h/2,label,size,kind=='primary'?'cream':'ink','mm');if(on&&act)HIT(x,y,w,h,`data-act="${act}"`);};
+const BAR=(x,y,w,h,v)=>{BOX(x,y,w,h,'#ecd3a8','border:1px solid #9b6a3a;box-sizing:border-box;border-radius:1px');if(v>0)BOX(x+1,y+1,(w-2)*Math.min(v,1),h-2,'#a0521c');};
+const L0=44,L1=266,R0=310,R1=532;
+const SHEET=A+"/BattleK/Packages/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Obj Icons Inventory/F_U_ObjectIcon Tile Map 22x22 1.png";
+const ICON=(sx,sy,x,y,s)=>{const k=s/22;H+=`<div style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:url('${SHEET}') -${sx*k}px -${(242-sy-22)*k}px/${396*k}px ${242*k}px;image-rendering:pixelated"></div>`;};
+const TABLE=[{lv:1,cost:0,off:0},{lv:2,cost:999,off:10},{lv:3,cost:2999,off:20}];
+const FAC=[{id:'shop',ko:'상점',en:'Shop',sx:220,sy:176,eff:['상품 가격 {0}% 할인','{0}% off shop prices'],where:['상점의 모든 상품 가격에 적용됩니다','Applies to every item in the shop']},
+ {id:'train',ko:'훈련소',en:'Training Ground',sx:264,sy:22,eff:['훈련비 {0}% 할인','{0}% off training'],where:['훈련소의 훈련하기 비용에 적용됩니다','Applies to the Train cost']}];
+let lv={}, sel=0, gold=1250, msg=null, anim='';
+const $=id=>document.getElementById(id);
+const effText=(f,off,EN)=>off>0?f.eff[EN?1:0].replace('{0}',off):(EN?'No discount':'할인 없음');
+const nextOf=f=>TABLE.find(t=>t.lv==lv[f.id]+1);
+function reset(){lv={shop:+$('shop').value,train:+$('train').value};gold=+$('goldv').value;sel=0;msg=null;}
+function draw(){
+  H="";const EN=$('en').checked;
+  P(A+"/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Inventory Book/InventoryBook_01.png",0,0,576,477);
+  // ===== 왼쪽: 시설 대장
+  T(155,91,EN?'Facility Upgrades':'시설 강화',16,'ink','ma');
+  const ready=FAC.filter(f=>{const n=nextOf(f);return n&&gold>=n.cost;}).length, allMax=FAC.every(f=>!nextOf(f));
+  T(155,111,allMax?(EN?'Every facility is at its highest level':'모든 시설이 최고 단계입니다'):(ready?`<span class="win" style="position:static">${EN?ready+' ready to upgrade':'강화 가능 '+ready+'곳'}</span> · `:'')+(EN?FAC.length+' facilities':'시설 '+FAC.length+'곳'),7.14,allMax?'gray':'ink2','ma');
+  const CW=222,CH=52,G=6,GY=126;
+  for(let i=0;i<5;i++){const x=L0,y=GY+i*(CH+G),f=FAC[i];
+    if(!f){N('03_slots/slot_empty_light_outlined',x,y,CW,CH,6,'opacity:.4');T(x+CW/2,y+CH/2,EN?'— Empty lot —':'— 빈 터 —',7.14,'gray','mm','opacity:.7');continue;}
+    const on=i==sel, cur=TABLE.find(t=>t.lv==lv[f.id]), n=nextOf(f);
+    N('03_slots/slot_empty_light_outlined',x,y,CW,CH,6,on?'filter:brightness(.88) sepia(.3)':'');
+    if(on)BOX(x-1,y-1,CW+2,CH+2,'transparent','outline:1.5px solid #592a16;border-radius:3px');
+    BOX(x+6,y+6,40,40,'#e9cfa4','border:1px solid #b98a55;box-sizing:border-box');ICON(f.sx,f.sy,x+8,y+8,36);
+    T(x+54,y+15,EN?f.en:f.ko,9,'ink','lm');
+    // 단계 점
+    TABLE.forEach((t,k)=>BOX(x+CW-10-(TABLE.length-k)*9,y+11,7,7,t.lv<=lv[f.id]?'#a0521c':'transparent','border:1px solid #a0521c;box-sizing:border-box;border-radius:50%'));
+    T(x+54,y+36,effText(f,cur.off,EN),7.14,'ink2','lm',anim=='c'+i?'animation:fd .3s':'');
+    if(!n){N('jiwon/01_타일/label_brown',x+CW-62,y+29,54,14,4);T(x+CW-35,y+36,EN?'Max':'최고 단계',7.14,'cream','mm');}
+    else if(gold>=n.cost){N('jiwon/01_타일/label_green',x+CW-62,y+29,54,14,4);T(x+CW-35,y+36,EN?'Ready':'강화 가능',7.14,'cream','mm');}
+    else{const s=n.cost.toLocaleString()+' G',w=T_W(s,7.14);T(x+CW-8,y+36,s,7.14,'lose','rm');P('07_icons_color/item_money_small',x+CW-8-w-12,y+31,10,10);}
+    HIT(x,y,CW,CH,`data-f="${i}"`);}
+  // ===== 오른쪽: 공사 기록지
+  T(421,91,EN?'Work Order':'공사 기록지',16,'ink','ma');
+  T(421,111,EN?'Bigger facilities, bigger discounts':'시설을 넓히면 할인이 커집니다',7.14,'ink2','ma');
+  const f=FAC[sel], cy=132, ch=274, X0=R0+14, X1=R1-14;
+  H+=`<div class="nine" style="left:${R0+4}px;top:${cy}px;width:214px;height:${ch}px;border-width:6px;border-image:url('${C}/02_panels/panel_parchment_light.png') 12 fill / 6px;transform:rotate(0.6deg);filter:drop-shadow(0 2px 0 rgba(89,42,22,.25))"></div>`;
+  CLIP(R0+105,cy-9);
+  const L=lv[f.id], n=nextOf(f), maxL=TABLE[TABLE.length-1].lv;
+  // 머리
+  N('03_slots/slot_empty_light_outlined',X0,cy+12,40,40,6);ICON(f.sx,f.sy,X0+4,cy+16,32);
+  T(X0+48,cy+24,EN?f.en:f.ko,10,'ink','lm');
+  T(X0+48,cy+41,`Lv.${L} <span class="gray" style="position:static">/ ${maxL}</span>`,8,'ink2','lm',anim=='lv'?'animation:fd .3s':'');
+  BOX(X0,cy+58,X1-X0,1,'#c9a476');
+  // ① 단계별 효과
+  const y0=cy+64;T(X0,y0+6,EN?'① Levels':'① 단계별 효과',8.5,'ink','lm');
+  TABLE.forEach((t,k)=>{const y=y0+14+k*19, now=t.lv==L, nx=n&&t.lv==n.lv, done=t.lv<L;
+    if(now)BOX(X0-2,y,X1-X0+4,18,'rgba(122,74,18,.14)','border-radius:2px');
+    const cls=done?'gray':'ink';
+    T(X0+3,y+9.5,'Lv.'+t.lv,7.6,cls,'lm');
+    T(X0+36,y+9.5,effText(f,t.off,EN),7.14,cls,'lm');
+    if(now){N('jiwon/01_타일/label_brown',X1-40,y+2,40,14,4);T(X1-20,y+9.5,EN?'Now':'지금',7.14,'cream','mm');}
+    else if(nx){N('03_slots/slot_empty_light_outlined',X1-40,y+2,40,14,3);T(X1-20,y+9.5,EN?'Next':'다음',7.14,'ink','mm');}});
+  T(X0,y0+79,f.where[EN?1:0],7.14,'gray','lm');
+  BOX(X0,cy+162,X1-X0,1,'rgba(201,164,118,.6)');
+  // ② 공사
+  const y1=cy+168;T(X0,y1+6,EN?'② Upgrade':'② 공사',8.5,'ink','lm');
+  if(n){T(X1,y1+6,`<span class="gold" style="position:static">Lv.${L} → Lv.${n.lv}</span>`,7.6,'ink2','rm');
+    const short=gold<n.cost;T(X0,y1+24,EN?'Cost':'공사비',7.6,'ink2','lm');
+    const s=n.cost.toLocaleString()+' G',w=T_W(s,8);T(X1,y1+24,s,8,short?'lose':'ink','rm');P('07_icons_color/item_money_small',X1-w-13,y1+19,10,10);
+    BTN('primary',X0,y1+40,X1-X0,22,EN?'Upgrade':'강화하기',!short,'up',8);}
+  else{T(X1,y1+6,`<span class="gold" style="position:static">${EN?'Max':'최고 단계'}</span>`,7.6,'ink2','rm');
+    T(421,y1+36,EN?'This facility is at its highest level':'이 시설은 최고 단계입니다',7.6,'gray','mm');}
+  // 아래 한 줄
+  BOX(X0,cy+252,X1-X0,1,'rgba(201,164,118,.6)');
+  const m=msg||(!n?[EN?`Now: ${effText(f,TABLE.find(t=>t.lv==L).off,EN)}`:`지금 ${effText(f,TABLE.find(t=>t.lv==L).off,EN)} 적용 중`,'win']:gold<n.cost?[EN?`Not enough gold · ${(n.cost-gold).toLocaleString()} G more`:`골드 부족 · ${(n.cost-gold).toLocaleString()} G 더 필요`,'lose']:[EN?'Ready to build!':'공사할 준비가 되었습니다!','win']);
+  T(421,cy+263,m[0],7.6,m[1]+(msg?' fd':''),'mm');
+  // 책갈피
+  [['home','일정','Home'],['news','소식통','News'],['league','대회','League'],['facility','시설','Facility'],['team','팀관리','Team']].forEach((t,i)=>{const s=i==3,x=566+(s?4:0),y=118+i*34,fl=s?'':'filter:brightness(.6)';
+    P(`04_bookmarks_tabs/bookmark_text_round_${s?'hover':'default'}`,x,y,52,22,fl);P(`07_icons_color/menu_${t[0]}`,x+4,y+3,16,16,fl);
+    H+=`<div class="t" style="left:${x+22}px;top:${y+11}px;font-size:8px;color:#fcd5a9;transform:translateY(-50%);${fl}">${EN?t[2]:t[1]}</div>`;});
+  $('bk').innerHTML=H;anim='';
+  document.querySelectorAll('#bk .hit').forEach(h=>h.onclick=()=>{const d=h.dataset;msg=null;
+    if(d.f!=null)sel=+d.f;
+    else if(d.act=='up'){const ff=FAC[sel],nn=nextOf(ff);gold-=nn.cost;lv[ff.id]=nn.lv;anim='lv';
+      msg=[EN?`Lv.${nn.lv} built! Now ${effText(ff,nn.off,EN)}`:`Lv.${nn.lv} 공사 완료! 이제 ${effText(ff,nn.off,EN)}`,'win'];}
+    draw();});
+  $('crest').style.backgroundImage=`url('${A}/Ui/ArmoryEffects/ShieldCrests.png')`;$('crest').style.backgroundPosition='0 0';
+  $('hname').textContent=EN?'House Caelus':'카이루스 가문';$('hlv').style.left=(96+$('hname').offsetWidth+14)+'px';
+  $('tier').innerHTML='<b>★1</b> '+(EN?'Novice League':'입문 리그');
+  $('gold').textContent=gold.toLocaleString()+' G';const gw=$('gold').offsetWidth;$('gold').style.left=(1816-gw)+'px';$('coin').style.left=(1816-gw-40)+'px';
+  $('bgflag').src=TEAM(1);
+}
+const cv=document.createElement('canvas').getContext('2d');function T_W(s,size){cv.font=`${fs(size)}px DNF`;return cv.measureText(s).width;}
+['shop','train','goldv'].forEach(id=>$(id).onchange=()=>{reset();draw();});$('en').onchange=draw;$('reset').onclick=()=>{reset();draw();};
+// hash: shopLv,trainLv,gold,en,sel
+const h=location.hash.slice(1).split(',');if(h[0])$('shop').value=h[0];if(h[1])$('train').value=h[1];if(h[2])$('goldv').value=h[2];if(h[3]=='1')$('en').checked=true;
+reset();if(h[4])sel=+h[4];draw();document.fonts.ready.then(draw);
+</script>
+</body></html>

@@ -30,7 +30,7 @@ public class FacilityNotesView : MonoBehaviour
 
     [Header("데이터")]
     [SerializeField] private BuildingUpgradeManager upgradeManager;
-    [SerializeField] private RecruitUI recruitUI;
+    [SerializeField] private RecruitBookView recruitView;
 
     private const string Gold = "#A0521C";
     private const string Warn = "#9B2D20";
@@ -116,7 +116,7 @@ public class FacilityNotesView : MonoBehaviour
 
         // 주점: 영입 비용 + 숙소 남은 칸
         int free = Mathf.Max(0, UserManager.MaxOwnedUnits - unitCount);
-        int recruitCost = recruitUI != null ? recruitUI.RecruitCost : 0;
+        int recruitCost = recruitView != null ? recruitView.RecruitCost : 0;
         string costText = gold >= recruitCost ? Hi(recruitCost) : Bad(recruitCost);
         Fill(bar, "facility_011",
             free > 0

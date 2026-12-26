@@ -97,6 +97,10 @@ public class AddRarity : MonoBehaviour
         return Mathf.Clamp(baseSuccessRate[index] + unit.bonusSuccessRarity, 0f, 100f);
     }
 
+    // 훈련소 책 화면(TrainingBookView) 표시용
+    public float GetSuccessRateFor(Unit unit) => unit == null ? 0f : GetSuccessRate(unit);
+    public int IncreaseAmount => increaseAmount;
+
     private void UpdateSuccessRateUI(Unit unit)
     {
         if (successRateText == null)

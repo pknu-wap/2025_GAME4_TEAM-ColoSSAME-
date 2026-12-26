@@ -29,6 +29,19 @@ namespace Colosseum.Character
         private bool _sortDescending = true;
 
         public event Action<Unit> OnCharacterSelected;
+        public event Action SortChanged;
+
+        public CharacterSortMode SortMode => _sortMode;
+        public bool SortDescending => _sortDescending;
+
+        /// <summary>마지막 Refresh 때 모은 현재 가문 용병 (정렬된 순서)</summary>
+        public IEnumerable<Unit> OwnedUnits
+        {
+            get
+            {
+                foreach ((Unit unit, CharacterData _) in _ownedUnits) yield return unit;
+            }
+        }
 
         private void OnDestroy()
         {
@@ -98,6 +111,7 @@ namespace Colosseum.Character
             }
 
             Refresh();
+            SortChanged?.Invoke();
         }
 
         public void Select(Unit unit)

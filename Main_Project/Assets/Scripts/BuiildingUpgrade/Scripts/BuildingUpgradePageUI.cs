@@ -1,49 +1,76 @@
 using System.Collections.Generic;
+using BattleK.UI.Book;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// BuildingUpgrade 페이지 UI 담당
-/// - Legacy Text 사용
-/// - 시설 슬롯(F01, F02...)을 리스트로 받아 하위 Name/Level/SelectButton 자동 탐색
-/// - 선택/업그레이드/상세 갱신 처리
+/// 시설 강화 페이지 (책 화면)
+/// - 왼쪽 시설 대장: 시설 카드(facilitySlots) + 빈 터(emptyLots)
+/// - 오른쪽 공사 기록지: 머리 · ① 단계별 효과 · ② 공사 · 아래 한 줄
+/// - 카드 하위 이름으로 자동 탐색: Icon, Name, Pips/Pip0.., Effect, CostRow/CostText, ReadyTag, MaxTag, Selected, SelectButton
+/// - 단계표 줄 하위: Level, Effect, Highlight, NowTag, NextTag
+/// 업그레이드 규칙은 BuildingUpgradeManager 그대로 사용
 /// </summary>
 public class BuildingUpgradePageUI : MonoBehaviour
 {
+    private static readonly Color Ink = new Color32(0x59, 0x2A, 0x16, 0xFF);
+    private static readonly Color Ink2 = new Color32(0x75, 0x4B, 0x22, 0xFF);
+    private static readonly Color Gray = new Color32(0x6E, 0x60, 0x52, 0xFF);
+    private static readonly Color Win = new Color32(0x2E, 0x5E, 0x22, 0xFF);
+    private static readonly Color Lose = new Color32(0x7E, 0x20, 0x20, 0xFF);
+    private const string GoldHex = "#A0521C";
+
     [Header("필수")]
     [SerializeField] private BuildingUpgradeManager upgradeManager;
 
-    [Header("LeftPage - 시설 슬롯 루트들 (F01, F02, F03...)")]
+    [Header("왼쪽 - 시설 카드 (F01, F02...)와 BuildingType 매핑")]
     [SerializeField] private List<Transform> facilitySlots = new List<Transform>();
-
-    [Header("시설 슬롯 순서에 대응하는 BuildingType 매핑")]
-    [Tooltip("facilitySlots[0]은 Shop, facilitySlots[1]은 Training ... 이런 식으로 매핑")]
     [SerializeField] private List<BuildingType> facilityTypes = new List<BuildingType>();
+    [Tooltip("시설 카드가 없는 자리에 보일 빈 터 (앞에서부터 시설 수만큼 숨김)")]
+    [SerializeField] private GameObject[] emptyLots;
+    [SerializeField] private TMP_Text summaryText;
 
-    [Header("RightPage - Detail (Legacy Text)")]
-    [SerializeField] private Text detailNameText;
+    [Header("오른쪽 - 공사 기록지 머리")]
+    [SerializeField] private Image headerIcon;
+    [SerializeField] private TMP_Text headerName;
+    [SerializeField] private TMP_Text headerLevel;
 
-    [SerializeField] private Text curLevelText;
-    [SerializeField] private Text curEffectText;
+    [Header("① 단계별 효과")]
+    [SerializeField] private Transform[] levelRows;
+    [SerializeField] private TMP_Text whereText;
 
-    [SerializeField] private Text nextLevelText;
-    [SerializeField] private Text nextEffectText;
-
-    [SerializeField] private Text costText;
-
-    [Header("RightPage - Buttons")]
+    [Header("② 공사")]
+    [SerializeField] private TMP_Text levelArrowText;
+    [SerializeField] private GameObject costRow;
+    [SerializeField] private TMP_Text costText;
     [SerializeField] private Button upgradeButton;
+    [SerializeField] private GameObject maxText;
 
-    // 슬롯에서 자동으로 찾아 캐싱할 정보
+    [Header("아래 한 줄")]
+    [SerializeField] private TMP_Text noteText;
+
     private readonly List<SlotCache> slotCaches = new List<SlotCache>();
-
-    private BuildingType selectedType;
+    private int selectedIndex;
+    private string resultNote;
+    private Color resultColor;
+    private BookPage bookPage;
 
     private void Awake()
     {
         CacheSlots();
-        BindSlotButtons();
-        BindUpgradeButton();
+        bookPage = GetComponentInParent<BookPage>();
+        if (bookPage != null) bookPage.Opened += ResetView;
+        if (upgradeButton != null)
+        {
+            upgradeButton.onClick.RemoveListener(OnClickUpgrade);
+            upgradeButton.onClick.AddListener(OnClickUpgrade);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (bookPage != null) bookPage.Opened -= ResetView;
     }
 
     private void OnEnable()
@@ -54,13 +81,20 @@ public class BuildingUpgradePageUI : MonoBehaviour
             upgradeManager.OnBuildingUpgraded -= OnBuildingUpgraded;
             upgradeManager.OnBuildingUpgraded += OnBuildingUpgraded;
         }
+        if (UserManager.Instance != null)
+        {
+            UserManager.Instance.OnMoneyChanged -= OnMoneyChanged;
+            UserManager.Instance.OnMoneyChanged += OnMoneyChanged;
+        }
 
-        // 기본 선택: 첫 슬롯이 있으면 첫 슬롯 타입
-        if (facilitySlots.Count > 0)
-            SelectByIndex(0);
-        else
-            selectedType = BuildingType.Shop;
+        ResetView();
+    }
 
+    // 들어올 때마다 첫 시설이 골라져 있고 지난 결과 글은 지운다
+    private void ResetView()
+    {
+        selectedIndex = 0;
+        resultNote = null;
         RefreshAll();
     }
 
@@ -69,184 +103,234 @@ public class BuildingUpgradePageUI : MonoBehaviour
         Loc.Changed -= RefreshAll;
         if (upgradeManager != null)
             upgradeManager.OnBuildingUpgraded -= OnBuildingUpgraded;
+        if (UserManager.Instance != null)
+            UserManager.Instance.OnMoneyChanged -= OnMoneyChanged;
     }
 
+    private void OnMoneyChanged(int _) => RefreshAll();
+
+    private void OnBuildingUpgraded(BuildingType type, int level) => RefreshAll();
+
     // =============================
-    // 슬롯 자동 캐싱/바인딩
+    // 슬롯 캐싱
     // =============================
 
     private void CacheSlots()
     {
         slotCaches.Clear();
-
         for (int i = 0; i < facilitySlots.Count; i++)
         {
-            Transform slotRoot = facilitySlots[i];
-            if (slotRoot == null)
+            var root = facilitySlots[i];
+            var c = new SlotCache();
+            if (root != null)
             {
-                slotCaches.Add(new SlotCache(null, null, null));
-                continue;
+                c.icon = Find<Image>(root, "Icon");
+                c.name = Find<TMP_Text>(root, "Name");
+                c.effect = Find<TMP_Text>(root, "Effect");
+                c.costRow = FindGO(root, "CostRow");
+                c.costText = Find<TMP_Text>(root, "CostRow/CostText");
+                c.readyTag = FindGO(root, "ReadyTag");
+                c.maxTag = FindGO(root, "MaxTag");
+                c.selected = FindGO(root, "Selected");
+                var pips = root.Find("Pips");
+                if (pips != null)
+                    foreach (Transform p in pips) c.pips.Add(p.GetComponent<Image>());
+                var btn = Find<Button>(root, "SelectButton");
+                if (btn != null)
+                {
+                    int idx = i;
+                    btn.onClick.AddListener(() => Select(idx));
+                }
             }
-
-            Text name = null;
-            Text level = null;
-            Button selectBtn = null;
-
-            //  Panel 제거 → slotRoot 바로 아래에서 찾는다
-            Transform nameTf = slotRoot.Find("Name");
-            Transform levelTf = slotRoot.Find("Level");
-            Transform btnTf   = slotRoot.Find("SelectButton");
-
-            if (nameTf != null) name = nameTf.GetComponent<Text>();
-            if (levelTf != null) level = levelTf.GetComponent<Text>();
-            if (btnTf != null) selectBtn = btnTf.GetComponent<Button>();
-
-            slotCaches.Add(new SlotCache(name, level, selectBtn));
+            slotCaches.Add(c);
         }
     }
 
-    private void BindSlotButtons()
+    private static T Find<T>(Transform root, string path) where T : Component
     {
-        for (int i = 0; i < slotCaches.Count; i++)
-        {
-            int idx = i;
-            Button btn = slotCaches[idx].selectButton;
-            if (btn == null) continue;
-
-            // 기존 리스너 건드리지 않기 위해 RemoveAllListeners는 안 씀.
-            // 이 UI가 버튼을 독점한다면 RemoveAllListeners 써도 됨.
-            btn.onClick.AddListener(() => SelectByIndex(idx));
-        }
+        var t = root.Find(path);
+        return t != null ? t.GetComponent<T>() : null;
     }
 
-    private void BindUpgradeButton()
+    private static GameObject FindGO(Transform root, string path)
     {
-        if (upgradeButton == null) return;
-        upgradeButton.onClick.RemoveListener(OnClickUpgrade);
-        upgradeButton.onClick.AddListener(OnClickUpgrade);
+        var t = root.Find(path);
+        return t != null ? t.gameObject : null;
     }
 
     // =============================
     // 선택/갱신
     // =============================
 
-    private void SelectByIndex(int index)
+    private void Select(int index)
     {
-        selectedType = GetTypeByIndex(index);
-        RefreshDetail();
+        selectedIndex = index;
+        resultNote = null;
+        RefreshAll();
     }
 
     private BuildingType GetTypeByIndex(int index)
     {
         if (facilityTypes != null && index >= 0 && index < facilityTypes.Count)
             return facilityTypes[index];
-
-        // 매핑이 부족하면 안전 기본값
         return BuildingType.Shop;
     }
 
+    private int Gold => UserManager.Instance != null && UserManager.Instance.user != null ? UserManager.Instance.user.money : 0;
+
     private void RefreshAll()
     {
-        RefreshLeftList();
+        if (upgradeManager == null) return;
+        RefreshLeft();
         RefreshDetail();
-
-        var upgradeLabel = upgradeButton != null ? upgradeButton.GetComponentInChildren<Text>(true) : null;
-        if (upgradeLabel != null) upgradeLabel.text = Loc.Get("building_upgrade");
     }
 
-    private void RefreshLeftList()
+    private void RefreshLeft()
     {
-        if (upgradeManager == null) return;
+        int gold = Gold, ready = 0;
+        bool allMax = true;
 
         for (int i = 0; i < slotCaches.Count; i++)
         {
-            BuildingType t = GetTypeByIndex(i);
-
+            var c = slotCaches[i];
+            var t = GetTypeByIndex(i);
             int lv = upgradeManager.GetCurrentLevel(t);
+            bool hasNext = upgradeManager.TryGetNextUpgradeInfo(t, out _, out int cost, out _);
+            if (hasNext) allMax = false;
+            if (hasNext && gold >= cost) ready++;
 
-            // 표시명 (원하는 이름이면 여기만 바꾸면 됨)
-            string displayName = GetDisplayName(t);
-
-            if (slotCaches[i].nameText != null)
-                slotCaches[i].nameText.text = displayName;
-
-            if (slotCaches[i].levelText != null)
-                slotCaches[i].levelText.text = $"Lv {lv}";
+            if (c.name != null) c.name.text = GetDisplayName(t);
+            if (c.effect != null) c.effect.text = EffectText(t, upgradeManager.GetCurrentDiscountRate(t));
+            for (int p = 0; p < c.pips.Count; p++)
+            {
+                if (c.pips[p] == null) continue;
+                c.pips[p].gameObject.SetActive(p < upgradeManager.GetMaxLevel(t));
+                c.pips[p].color = p < lv ? Color.white : new Color(1f, 1f, 1f, .3f);
+            }
+            if (c.maxTag != null) c.maxTag.SetActive(!hasNext);
+            if (c.readyTag != null) c.readyTag.SetActive(hasNext && gold >= cost);
+            if (c.costRow != null) c.costRow.SetActive(hasNext && gold < cost);
+            if (c.costText != null) c.costText.text = $"{cost:N0} G";
+            if (c.selected != null) c.selected.SetActive(i == selectedIndex);
         }
+
+        if (emptyLots != null)
+            for (int i = 0; i < emptyLots.Length; i++)
+                if (emptyLots[i] != null) emptyLots[i].SetActive(i >= slotCaches.Count);
+
+        if (summaryText == null) return;
+        if (allMax)
+        {
+            summaryText.text = Loc.Get("upgrade_summary_max");
+            summaryText.color = Gray;
+            return;
+        }
+        string all = Loc.Get("upgrade_summary_count", slotCaches.Count);
+        summaryText.text = ready > 0 ? $"<color=#2E5E22>{Loc.Get("upgrade_summary_ready", ready)}</color> · {all}" : all;
+        summaryText.color = Ink2;
     }
 
     private void RefreshDetail()
     {
-        if (upgradeManager == null) return;
+        var t = GetTypeByIndex(selectedIndex);
+        int lv = upgradeManager.GetCurrentLevel(t);
+        int maxLv = upgradeManager.GetMaxLevel(t);
+        bool hasNext = upgradeManager.TryGetNextUpgradeInfo(t, out int nextLv, out int cost, out _);
+        int gold = Gold;
 
-        // 시설명
-        if (detailNameText != null)
-            detailNameText.text = GetDisplayName(selectedType);
+        // 머리
+        if (headerIcon != null && selectedIndex < slotCaches.Count && slotCaches[selectedIndex].icon != null)
+            headerIcon.sprite = slotCaches[selectedIndex].icon.sprite;
+        if (headerName != null) headerName.text = GetDisplayName(t);
+        if (headerLevel != null) headerLevel.text = $"Lv.{lv} <color=#6E6052>/ {maxLv}</color>";
 
-        // 현재
-        int curLv = upgradeManager.GetCurrentLevel(selectedType);
-        float curDiscount = upgradeManager.GetCurrentDiscountRate(selectedType);
-
-        if (curLevelText != null) curLevelText.text = Loc.Get("building_cur_level", curLv);
-        if (curEffectText != null) curEffectText.text = Loc.Get("building_cur_effect", (curDiscount * 100f).ToString("0"));
-
-        // 다음
-        if (upgradeManager.TryGetNextUpgradeInfo(selectedType, out int nextLv, out int cost, out float nextDiscount))
+        // ① 단계별 효과
+        if (levelRows != null)
         {
-            if (nextLevelText != null) nextLevelText.text = Loc.Get("building_next_level", nextLv);
-            if (nextEffectText != null) nextEffectText.text = Loc.Get("building_next_effect", (nextDiscount * 100f).ToString("0"));
-            if (costText != null) costText.text = Loc.Get("cost", cost);
+            for (int i = 0; i < levelRows.Length; i++)
+            {
+                var row = levelRows[i];
+                if (row == null) continue;
+                int rowLv = i + 1;
+                bool show = rowLv <= maxLv;
+                row.gameObject.SetActive(show);
+                if (!show) continue;
 
-            if (upgradeButton != null) upgradeButton.interactable = true;
+                bool now = rowLv == lv, next = hasNext && rowLv == nextLv, done = rowLv < lv;
+                var lvText = Find<TMP_Text>(row, "Level");
+                var effText = Find<TMP_Text>(row, "Effect");
+                if (lvText != null) { lvText.text = $"Lv.{rowLv}"; lvText.color = done ? Gray : Ink; }
+                if (effText != null) { effText.text = EffectText(t, upgradeManager.GetDiscountRateAt(t, rowLv)); effText.color = done ? Gray : Ink; }
+                var hl = FindGO(row, "Highlight"); if (hl != null) hl.SetActive(now);
+                var nowTag = FindGO(row, "NowTag"); if (nowTag != null) nowTag.SetActive(now);
+                var nextTag = FindGO(row, "NextTag"); if (nextTag != null) nextTag.SetActive(next);
+            }
         }
-        else
+        if (whereText != null) whereText.text = Loc.Get(t == BuildingType.Shop ? "upgrade_where_shop" : "upgrade_where_training");
+
+        // ② 공사
+        if (levelArrowText != null)
+            levelArrowText.text = hasNext ? $"<color={GoldHex}>Lv.{lv} → Lv.{nextLv}</color>" : $"<color={GoldHex}>{Loc.Get("upgrade_max_tag")}</color>";
+        if (costRow != null) costRow.SetActive(hasNext);
+        if (costText != null)
         {
-            if (nextLevelText != null) nextLevelText.text = Loc.Get("building_next_level_max");
-            if (nextEffectText != null) nextEffectText.text = Loc.Get("building_next_effect_none");
-            if (costText != null) costText.text = Loc.Get("cost_none");
-
-            if (upgradeButton != null) upgradeButton.interactable = false;
+            costText.text = $"{cost:N0} G";
+            costText.color = gold < cost ? Lose : Ink;
         }
+        if (upgradeButton != null)
+        {
+            upgradeButton.gameObject.SetActive(hasNext);
+            upgradeButton.interactable = hasNext && gold >= cost;
+        }
+        if (maxText != null) maxText.SetActive(!hasNext);
+
+        // 아래 한 줄
+        if (noteText == null) return;
+        if (resultNote != null) { noteText.text = resultNote; noteText.color = resultColor; }
+        else if (!hasNext) { noteText.text = Loc.Get("upgrade_note_now", EffectText(t, upgradeManager.GetCurrentDiscountRate(t))); noteText.color = Win; }
+        else if (gold < cost) { noteText.text = Loc.Get("upgrade_note_short", $"{cost - gold:N0}"); noteText.color = Lose; }
+        else { noteText.text = Loc.Get("upgrade_note_ready"); noteText.color = Win; }
     }
 
     private void OnClickUpgrade()
     {
         if (upgradeManager == null) return;
+        var t = GetTypeByIndex(selectedIndex);
+        if (!upgradeManager.Upgrade(t)) return;
 
-        bool ok = upgradeManager.Upgrade(selectedType);
-        if (ok) RefreshAll();
-    }
-
-    private void OnBuildingUpgraded(BuildingType type, int level)
-    {
-        // 어떤 시설이든 업그레이드되면 전체 갱신
+        int lv = upgradeManager.GetCurrentLevel(t);
+        resultNote = Loc.Get("upgrade_note_done", lv, EffectText(t, upgradeManager.GetCurrentDiscountRate(t)));
+        resultColor = Win;
         RefreshAll();
     }
 
-    private string GetDisplayName(BuildingType t)
+    private static string EffectText(BuildingType t, float rate)
+    {
+        int off = Mathf.RoundToInt(rate * 100f);
+        if (off <= 0) return Loc.Get("upgrade_eff_none");
+        return Loc.Get(t == BuildingType.Shop ? "upgrade_eff_shop" : "upgrade_eff_training", off);
+    }
+
+    private static string GetDisplayName(BuildingType t)
     {
         switch (t)
         {
-            case BuildingType.Shop: return Loc.Get("building_shop");
-            case BuildingType.Training: return Loc.Get("building_training");
+            case BuildingType.Shop: return Loc.Get("facility_009");
+            case BuildingType.Training: return Loc.Get("facility_001");
             default: return t.ToString();
         }
     }
 
-    // =============================
-    // 내부 캐시 구조
-    // =============================
     private class SlotCache
     {
-        public Text nameText;
-        public Text levelText;
-        public Button selectButton;
-
-        public SlotCache(Text nameText, Text levelText, Button selectButton)
-        {
-            this.nameText = nameText;
-            this.levelText = levelText;
-            this.selectButton = selectButton;
-        }
+        public Image icon;
+        public TMP_Text name;
+        public TMP_Text effect;
+        public GameObject costRow;
+        public TMP_Text costText;
+        public GameObject readyTag;
+        public GameObject maxTag;
+        public GameObject selected;
+        public readonly List<Image> pips = new List<Image>();
     }
 }
