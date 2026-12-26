@@ -53,6 +53,7 @@ public static class PixelFxProjectileSetup
         public string Key, Fx, Impact, Cast;
         public float ImpactScale, ImpactHeight, ImpactLifetime, ImpactFade, ImpactSkip, CastScale;
         public float FxScale = 1f; // 날아가는 그림 크기 (기본 그림의 몇 배)
+        public float Arc; // 포물선 높이 (날아갈 거리의 몇 배, 0이면 직선)
         public string Extra; // 맞을 때 같이 띄울 이펙트
         public float ExtraScale, ExtraHeight;
     }
@@ -102,6 +103,8 @@ public static class PixelFxProjectileSetup
             new FamilyShot { Key = "Lumen", Fx = "lum-shot", Impact = "lum-pop", ImpactScale = PixelArt * 0.8f, ImpactHeight = 0.03f, ImpactLifetime = 0.9f, ImpactFade = 0.3f },
             // 카이루스: 드릴처럼 감기며 나는 바람 나선, 맞으면 바람이 풀리며 몸을 휘감음
             new FamilyShot { Key = "Caelus", Fx = "cae-shot", Impact = "cae-hit", ImpactScale = PixelArt, ImpactHeight = -0.25f, ImpactLifetime = 0.66f, ImpactFade = 0.15f },
+            // 모르스: 포물선으로 던지는 핏빛 구슬, 맞으면 터지며 핏방울이 튐
+            new FamilyShot { Key = "Mors", Fx = "mor-orb", Arc = 0.12f, Impact = "mor-splat", ImpactScale = PixelArt, ImpactHeight = 0.03f, ImpactLifetime = 0.7f, ImpactFade = 0.15f },
         },
     };
 
@@ -406,7 +409,7 @@ public static class PixelFxProjectileSetup
                     impactScale = f.ImpactScale, impactHeight = f.ImpactHeight, impactLifetime = f.ImpactLifetime, impactFade = f.ImpactFade, impactSkip = f.ImpactSkip,
                     cast = string.IsNullOrEmpty(f.Cast) ? null : AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{f.Cast}.prefab"),
                     castScale = f.CastScale,
-                    visualScale = f.FxScale,
+                    visualScale = f.FxScale, arc = f.Arc,
                     extra = string.IsNullOrEmpty(f.Extra) ? null : AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{f.Extra}.prefab"),
                     extraScale = f.ExtraScale, extraHeight = f.ExtraHeight,
                 }).ToArray();

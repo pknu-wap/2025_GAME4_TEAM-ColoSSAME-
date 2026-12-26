@@ -736,6 +736,80 @@ public static class PixelFxSkillSetup
         Shakes = new[] { new Vector3(CaeStrike, 0.22f, 0.6f), new Vector3(CaeStrike + 0.5f, 0.05f, 0.5f) },
     };
 
+    // 모르스 (저주와 죽음): 원혼 소용돌이, 해골 저주, 망자의 손, 사신의 낫. 그림은 적 뒤(back)와 앞(front)으로 나뉨
+    private static Fx MorSigil(float s) => new() { Name = "mor-rune", Scale = PixelArt * s };
+    private const float WraithDive = 1.2f, SkullSlam = 2.12f, BloodBurst = 1.98f, ReapBurst = 1.12f; // 피해가 들어가는 시점
+    private static Fx MorAt(string name, bool behind = false) => new()
+    {
+        Name = "mor-" + name, FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt, Behind = behind,
+    };
+    private static Fx[] MorPair(string name) => new[] { MorAt(name + "-back", true), MorAt(name + "-front") };
+
+    private static FamilyFx Mors(int skill) => skill switch
+    {
+        // 원혼 소용돌이: 땅에서 솟은 해골 여섯이 적을 돌며 조여들다 1.2초에 한꺼번에 파고들어 터짐. 지속 피해 동안 셋이 남아 맴돎
+        0 => new FamilyFx
+        {
+            Key = "Mors", Windup = MorSigil(0.9f), DamageAt = WraithDive,
+            Effects = MorPair("swarm"),
+            Status = new Fx { Name = "mor-haunt", Scale = PixelArt }, StatusDelay = WraithDive + 0.25f,
+            Hits = new[] { new Vector3(WraithDive, 0.12f, 0.045f) },
+            Shakes = new[] { new Vector3(WraithDive, 0.09f, 0.3f) },
+        },
+        // 해골 저주: 적 뒤 허공에 저주 문양이 그려지고, 그 안에서 나온 해골이 2.12초에 내리꽂힘
+        1 => new FamilyFx
+        {
+            Key = "Mors", Windup = MorSigil(0.9f), DamageAt = SkullSlam,
+            Effects = MorPair("brand"),
+            Hits = new[] { new Vector3(1.12f, 0.03f, 0.01f), new Vector3(SkullSlam, 0.14f, 0.05f) },
+            Shakes = new[] { new Vector3(SkullSlam, 0.1f, 0.32f) },
+        },
+        // 망자의 손: 피 웅덩이에서 솟은 손들이 적을 붙잡아 끌어내리고 1.98초에 피가 솟구침
+        2 => new FamilyFx
+        {
+            Key = "Mors", Windup = MorSigil(1.1f), DamageAt = BloodBurst,
+            Effects = MorPair("graves"),
+            Hits = new[] { new Vector3(0.62f, 0.03f, 0.01f), new Vector3(0.8f, 0.04f, 0.015f), new Vector3(BloodBurst, 0.14f, 0.05f) },
+            Shakes = new[] { new Vector3(BloodBurst, 0.1f, 0.32f) },
+        },
+        // 사신의 낫: 큰 낫이 X자로 두 번 베고, 1.12초에 한가운데가 검은 별로 찢어지며 터짐
+        _ => new FamilyFx
+        {
+            Key = "Mors", Windup = MorSigil(1.1f), DamageAt = ReapBurst,
+            Effects = MorPair("harvest"),
+            Hits = new[] { new Vector3(0.26f, 0.05f, 0.02f), new Vector3(0.72f, 0.05f, 0.02f), new Vector3(ReapBurst, 0.15f, 0.055f) },
+            Shakes = new[] { new Vector3(0.26f, 0.04f, 0.15f), new Vector3(0.72f, 0.04f, 0.15f), new Vector3(ReapBurst, 0.13f, 0.35f) },
+        },
+    };
+
+    // 모르스 궁극기 (종말의 계약): 경기장이 핏빛으로 어두워지고 적 뒤에 고딕 석문이 솟아 쇠사슬로 적을 묶고 영혼을 빨아들인 뒤,
+    // 2.62초에 칼 십자가가 번쩍이며 사슬이 끊어지고 붉은 빛기둥이 적을 뚫고 솟음
+    private const float MorGrab = 1.18f, MorStrike = 2.62f; // 사슬에 묶이는, 빛기둥이 솟는 시점
+    private static Fx MorPact(string name, bool behind = false) => new()
+    {
+        Name = "mor-pact-" + name, FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt, Behind = behind,
+    };
+
+    private static FamilyFx MorsUltimate() => new()
+    {
+        Key = "Mors", Windup = MorSigil(1.1f), DamageAt = MorStrike,
+        Effects = new[]
+        {
+            new Fx { Name = "mor-pact-dim", FromOwner = false, Scale = 160f, Order = 1 },
+            MorPact("back", true), MorPact("front"),
+        },
+        Hits = new[]
+        {
+            new Vector3(MorGrab, 0.04f, 0.012f), new Vector3(MorStrike, 0.18f, 0.06f),
+            new Vector3(MorStrike + 0.25f, 0.04f, 0.015f), new Vector3(MorStrike + 0.5f, 0.03f, 0.01f),
+        },
+        Shakes = new[] // 문이 세 번에 나눠 솟을 때, 빛기둥이 솟을 때
+        {
+            new Vector3(0f, 0.05f, 0.2f), new Vector3(0.24f, 0.05f, 0.2f), new Vector3(0.46f, 0.07f, 0.24f),
+            new Vector3(MorStrike, 0.25f, 0.6f),
+        },
+    };
+
     // 마법사: 불 속성. 시트는 캐릭터와 같은 픽셀 크기로 뽑아 0.7
     private static readonly SkillFx[] MageSkills =
     {
@@ -822,8 +896,8 @@ public static class PixelFxSkillSetup
         for (var i = 0; i < MageSkills.Length; i++)
         {
             MageSkills[i].Families = i == MageSkills.Length - 1
-                ? new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), CaelusUltimate() }
-                : new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), Caelus(i) };
+                ? new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), CaelusUltimate(), MorsUltimate() }
+                : new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), Caelus(i), Mors(i) };
             MageSkills[i].Families = MageSkills[i].Families.Where(HasSheets).ToArray();
         }
         Import(MageSkills);

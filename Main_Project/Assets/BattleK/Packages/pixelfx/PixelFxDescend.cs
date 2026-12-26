@@ -14,6 +14,7 @@ public class PixelFxDescend : MonoBehaviour
     public float growTime = 0.2f;     // 쏜 직후 작게 시작해서 커짐 (긴 꼬리가 시전자 뒤로 삐져나오지 않게)
 
     [System.NonSerialized] public float sizeBy = 1f; // 그림 크기 배수 (PixelFxFamilyVisual이 채움)
+    [System.NonSerialized] public float arc; // 포물선 높이 (날아갈 거리의 몇 배, 0이면 직선. PixelFxFamilyVisual이 채움)
 
     [Header("시전 이펙트 (출발 자리에 남음)")]
     public GameObject castEffect;
@@ -57,13 +58,15 @@ public class PixelFxDescend : MonoBehaviour
         Ground = _length > 0f
             ? Vector3.Lerp(_ground0, _ground1, t)
             : transform.position + (Vector3)(Direction * _forward); // 대상이 없으면 루트를 따라감
-        var p = Ground + Vector3.up * Mathf.Lerp(_height0, _height1, t);
+        var rise = arc * Mathf.Max(0f, _length);
+        var p = Ground + Vector3.up * (Mathf.Lerp(_height0, _height1, t) + 4f * rise * t * (1f - t));
         visual.position = new Vector3(p.x, p.y, visual.position.z);
 
         // 그림 머리를 출발점에서 도착점까지의 선 방향으로 (루트의 회전, 좌우 반전 안에서)
         var path = _length > 0f
             ? (_ground1 + Vector3.up * _height1) - (_ground0 + Vector3.up * _height0)
             : (Vector3)Direction;
+        path += Vector3.up * (4f * rise * (1f - 2f * t)); // 포물선이면 그 순간 나는 방향
         var local = transform.InverseTransformVector(path);
         visual.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(local.y, local.x) * Mathf.Rad2Deg);
 
