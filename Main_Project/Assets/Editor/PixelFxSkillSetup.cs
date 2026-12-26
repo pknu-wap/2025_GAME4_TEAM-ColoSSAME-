@@ -470,13 +470,11 @@ public static class PixelFxSkillSetup
     };
 
     // 테라 (대지·바위): 석화 파쇄와 돌조각 저주, 땅 강타, 바위 던지기, 지진과 바위 가시, 전·후경 분리 대지 분쇄 첨탑
-    private const float Coarse = 1.5f; // 테라 시트는 굵은 점(1.5배)으로 뽑아서 그만큼 키움 (마법진만 1배)
     private static Fx TerSigil(float s) => new() { Name = "ter-sigil", Scale = PixelArt * s };
     private static Fx Ter(string name, float delay = 0f, float x = 0f, float y = 0f, float k = 1f, float life = 0f, float fade = 0f, bool follow = false, bool behind = false)
     {
         var fx = Flo(name, delay, x, y, k, life, fade, follow: follow, behind: behind);
         fx.Name = "ter-" + name;
-        fx.Scale *= Coarse;
         return fx;
     }
     private static Fx TerHit(float delay, float k, float y = 0f, float x = 0f) => Ter("hit", delay, x, y + 13f - 26f * k, k, 0.9f, 0.3f);
@@ -493,10 +491,10 @@ public static class PixelFxSkillSetup
             Key = "Terra", Windup = TerSigil(0.9f), DamageAt = PetrifyBreak,
             Effects = new[]
             {
-                new Fx { Name = "ter-shot", X = 0.24f, Y = -0.04f, Scale = PixelArt * 0.9f * Coarse, Fly = TerFly, Arc = 20f * Px, SpanHeight = Feet + 13f * Px, Lifetime = TerFly + 0.02f },
+                new Fx { Name = "ter-shot", X = 0.24f, Y = -0.04f, Scale = PixelArt * 0.9f, Fly = TerFly, Arc = 20f * Px, SpanHeight = Feet + 13f * Px, Lifetime = TerFly + 0.02f },
                 TerHit(TerFly, 0.6f), Ter("petrify", TerFly, follow: true),
             },
-            Status = new Fx { Name = "ter-curse", Scale = PixelArt * Coarse }, StatusDelay = PetrifyBreak + 0.05f,
+            Status = new Fx { Name = "ter-curse", Scale = PixelArt }, StatusDelay = PetrifyBreak + 0.05f,
             Hits = new[] { new Vector3(TerFly, 0.04f, 0.015f), new Vector3(PetrifyBreak, 0.11f, 0.035f) },
             Shakes = new[] { new Vector3(PetrifyBreak, 0.06f, 0.25f) },
         },
