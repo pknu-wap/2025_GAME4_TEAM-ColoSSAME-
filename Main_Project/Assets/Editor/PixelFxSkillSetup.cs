@@ -536,6 +536,107 @@ public static class PixelFxSkillSetup
         },
     };
 
+    // 루멘 (빛과 철): 빛 화살 연사, 태양 폭발, 빛줄기 포, 빛의 핵, 성철 큐브 감옥. 데미지는 그림이 닿는 순간에
+    private static Fx LumSigil(float s) => new() { Name = "lum-sigil", Scale = PixelArt * s };
+    private static Fx Lum(string name, float delay = 0f, float y = 0f, float k = 1f, bool follow = true, bool behind = false, int order = 0)
+    {
+        var fx = Flo(name, delay, y: y, k: k, follow: follow, behind: behind);
+        fx.Name = "lum-" + name;
+        fx.Order = order;
+        return fx;
+    }
+    private const float LumArrow = 0.28f; // 화살 간격이자 날아가는 시간
+    // 지팡이 끝에서 상대 몸 height(발밑 위 px)로 날아가는 빛 화살
+    private static Fx LumBolt(int i, float height) => new()
+    {
+        Name = "lum-bolt", X = 0.24f, Y = -0.04f, Scale = PixelArt, MaxTilt = 90f,
+        Delay = i * LumArrow, Fly = LumArrow, Arc = 0.001f, SpanHeight = Feet + height * Px, Lifetime = LumArrow + 0.01f,
+    };
+    private const float LumSun = 1.17f; // 태양이 줄었다가 터지는 시점
+    private const float LumBeam = 1f, LumBeamHit = 1.15f; // 구슬을 다 모아 쏘는 시점, 빛줄기가 닿는 시점
+    private const float HaloBurst = 2.85f; // 조인 고리가 떨다가 깨지는 시점
+    private const float LumLock = 0.36f, LumPulse1 = 0.92f, LumPulse2 = 1.34f, LumPulse3 = 1.72f, LumBurst = 2.12f;
+
+    private static FamilyFx Lumen(int skill) => skill switch
+    {
+        // 빛 화살 연사: 4발이 차례로 날아가 꽂힘. 지속 피해 동안 가슴에 태양 낙인이 맥박처럼 번쩍임
+        0 => new FamilyFx
+        {
+            Key = "Lumen", Windup = LumSigil(0.9f), DamageAt = LumArrow,
+            Status = new Fx { Name = "lum-brand", Scale = PixelArt, Y = Feet + 11f * Px }, StatusDelay = LumArrow * 4f + 0.05f,
+            Effects = new[]
+            {
+                LumBolt(0, 13f), LumBolt(1, 18f), LumBolt(2, 9f), LumBolt(3, 15f),
+                Lum("hit", LumArrow, 13f, follow: false), Lum("hit", LumArrow * 2f, 18f, follow: false),
+                Lum("hit", LumArrow * 3f, 9f, follow: false), Lum("hit", LumArrow * 4f, 15f, follow: false),
+            },
+            Hits = new[]
+            {
+                new Vector3(LumArrow, 0.04f, 0.015f), new Vector3(LumArrow * 2f, 0.04f, 0.015f),
+                new Vector3(LumArrow * 3f, 0.04f, 0.015f), new Vector3(LumArrow * 4f, 0.08f, 0.03f),
+            },
+        },
+        // 태양 폭발: 상대 몸에서 태양이 1초 동안 커졌다가 터짐
+        1 => new FamilyFx
+        {
+            Key = "Lumen", Windup = LumSigil(0.9f), DamageAt = LumSun,
+            Effects = new[] { Lum("sun", y: 13f) },
+            Hits = new[] { new Vector3(LumSun, 0.12f, 0.04f) },
+            Shakes = new[] { new Vector3(LumSun, 0.08f, 0.3f) },
+        },
+        // 빛줄기 포: 지팡이 끝에 빛을 1초 모았다가 굵은 빛줄기로 (시트는 120px, 상대까지 늘임)
+        2 => new FamilyFx
+        {
+            Key = "Lumen", Windup = LumSigil(1.1f), DamageAt = LumBeamHit,
+            Effects = new[]
+            {
+                new Fx { Name = "lum-beam", X = 0.24f + 9f * Px, Y = -0.04f, Scale = PixelArt, Delay = LumBeam, Span = new Vector2(120f, 0f), SpanHeight = Feet + 12f * Px },
+                new Fx { Name = "lum-ball", X = 0.24f + 9f * Px, Y = -0.04f, Scale = PixelArt, Order = SortingOrder + 1 },
+            },
+            Hits = new[]
+            {
+                new Vector3(LumBeamHit, 0.08f, 0.02f), new Vector3(1.4f, 0.03f, 0.01f), new Vector3(1.65f, 0.03f, 0.01f),
+                new Vector3(1.9f, 0.03f, 0.01f), new Vector3(2.15f, 0.06f, 0.02f),
+            },
+            Shakes = new[] { new Vector3(LumBeamHit, 0.05f, 1f) },
+        },
+        // 빛의 핵: 머리 위 구체를 돌던 고리가 하나씩 떨어져 조이고, 떨다가 깨지며 터짐
+        3 => new FamilyFx
+        {
+            Key = "Lumen", Windup = LumSigil(1.1f), DamageAt = HaloBurst,
+            Effects = new[] { Lum("halo", y: 1f, behind: true), Lum("halo-front", y: 1f) },
+            Hits = new[]
+            {
+                new Vector3(1.15f, 0.04f, 0.01f), new Vector3(1.65f, 0.04f, 0.01f), new Vector3(2.15f, 0.05f, 0.01f),
+                new Vector3(HaloBurst, 0.13f, 0.045f),
+            },
+            Shakes = new[] { new Vector3(HaloBurst, 0.09f, 0.3f) },
+        },
+        // 성철 큐브 감옥 (궁극기): 큐브가 상대를 가두고 조여들다가 깨지며 빛기둥이 내리꽂힘
+        // 큐브는 잘게 그린 시트라 0.6. 유니티 시트 한도(4096) 때문에 가두는 부분(cage)과 폭발(blast)을 나눔
+        _ => new FamilyFx
+        {
+            Key = "Lumen", Windup = LumSigil(1.1f), DamageAt = LumBurst,
+            Effects = new[]
+            {
+                Lum("circle", y: 1f, order: BehindOrder - 1),
+                Lum("cage-back", k: 0.6f, behind: true), Lum("cage-front", k: 0.6f),
+                Lum("blast-back", LumBurst, k: 0.6f, behind: true), Lum("blast-front", LumBurst, k: 0.6f),
+            },
+            Hits = new[]
+            {
+                new Vector3(LumLock, 0.03f, 0.01f), new Vector3(LumPulse1, 0.04f, 0.012f),
+                new Vector3(LumPulse2, 0.05f, 0.015f), new Vector3(LumPulse3, 0.06f, 0.018f),
+                new Vector3(LumBurst, 0.18f, 0.06f),
+            },
+            Shakes = new[]
+            {
+                new Vector3(LumLock, 0.05f, 0.18f), new Vector3(LumPulse3, 0.07f, 0.20f),
+                new Vector3(LumBurst, 0.24f, 0.65f), new Vector3(LumBurst + 0.22f, 0.14f, 0.35f),
+            },
+        },
+    };
+
     // 마법사: 불 속성. 시트는 캐릭터와 같은 픽셀 크기로 뽑아 0.7
     private static readonly SkillFx[] MageSkills =
     {
@@ -599,10 +700,31 @@ public static class PixelFxSkillSetup
         Debug.Log("pixelfx: 검투사 스킬 이펙트 적용");
     }
 
+    // 시트가 없거나 유니티 한도(4096)를 넘는 가문은 빼고 기본 그림으로 (선딜 그림이 하나라도 없으면 전 가문 마법진이 빠지고, 큰 시트는 줄어들며 잘못 잘림)
+    private static bool HasSheets(FamilyFx f)
+    {
+        var missing = f.Effects.Append(f.Windup).Append(f.Status).Where(e => e != null && !SheetReady(e.Name)).Select(e => e.Name).Distinct().ToArray();
+        if (missing.Length > 0) Debug.LogWarning($"pixelfx: {f.Key} 시트가 없거나 너무 큼, 건너뜀 ({string.Join(", ", missing)})");
+        return missing.Length == 0;
+    }
+
+    private static bool SheetReady(string name)
+    {
+        var png = $"{FxDir}/Sheets/{name}.png";
+        if (!File.Exists(png) || !File.Exists($"{FxDir}/Sheets/{name}.json")) return false;
+        using var r = new BinaryReader(File.OpenRead(png));
+        var h = r.ReadBytes(24); // PNG 헤더의 가로, 세로
+        return h.Length == 24 && (h[18] << 8 | h[19]) <= 4096 && (h[22] << 8 | h[23]) <= 4096;
+    }
+
     [MenuItem("Tools/pixelfx/스킬 이펙트 교체 (마법사)")]
     public static void ApplyMage()
     {
-        for (var i = 0; i < MageSkills.Length; i++) MageSkills[i].Families = new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i) };
+        for (var i = 0; i < MageSkills.Length; i++)
+        {
+            MageSkills[i].Families = new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i) };
+            MageSkills[i].Families = MageSkills[i].Families.Where(HasSheets).ToArray();
+        }
         Import(MageSkills);
         foreach (var s in MageSkills) Set(s);
         AssetDatabase.SaveAssets();

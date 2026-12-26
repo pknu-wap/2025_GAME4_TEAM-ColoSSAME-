@@ -98,6 +98,8 @@ public static class PixelFxProjectileSetup
             {
                 Key = "Terra", Fx = "ter-shot", FxScale = 0.95f, Impact = "ter-hit", ImpactScale = PixelArt * 0.55f, ImpactHeight = -0.2f, ImpactLifetime = 0.9f, ImpactFade = 0.3f,
             },
+            // 루멘: 리본 꼬리를 끌며 휘어 나는 빛의 마법탄 (magic-missile 금색), 맞으면 몸 가운데서 빛 고리
+            new FamilyShot { Key = "Lumen", Fx = "lum-shot", Impact = "lum-pop", ImpactScale = PixelArt * 0.8f, ImpactHeight = 0.03f, ImpactLifetime = 0.9f, ImpactFade = 0.3f },
         },
     };
 
