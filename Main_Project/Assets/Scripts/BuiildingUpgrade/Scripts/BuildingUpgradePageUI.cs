@@ -16,10 +16,10 @@ public class BuildingUpgradePageUI : MonoBehaviour
 {
     private static readonly Color Ink = new Color32(0x59, 0x2A, 0x16, 0xFF);
     private static readonly Color Ink2 = new Color32(0x75, 0x4B, 0x22, 0xFF);
-    private static readonly Color Gray = new Color32(0x6E, 0x60, 0x52, 0xFF);
+    private static readonly Color Gray = Colosseum.Character.CharacterBookFormat.Gray;
     private static readonly Color Win = new Color32(0x2E, 0x5E, 0x22, 0xFF);
     private static readonly Color Lose = new Color32(0x7E, 0x20, 0x20, 0xFF);
-    private const string GoldHex = "#A0521C";
+    private const string GoldHex = "#843C0C";
 
     [Header("필수")]
     [SerializeField] private BuildingUpgradeManager upgradeManager;
@@ -242,7 +242,7 @@ public class BuildingUpgradePageUI : MonoBehaviour
         if (headerIcon != null && selectedIndex < slotCaches.Count && slotCaches[selectedIndex].icon != null)
             headerIcon.sprite = slotCaches[selectedIndex].icon.sprite;
         if (headerName != null) headerName.text = GetDisplayName(t);
-        if (headerLevel != null) headerLevel.text = $"Lv.{lv} <color=#6E6052>/ {maxLv}</color>";
+        if (headerLevel != null) headerLevel.text = $"Lv.{lv} <color=#5E5044>/ {maxLv}</color>";
 
         // ① 단계별 효과
         if (levelRows != null)

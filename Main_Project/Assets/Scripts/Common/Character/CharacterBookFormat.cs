@@ -14,6 +14,13 @@ namespace Colosseum.Character
         private const string StarColor = "#A0521C";
         private const string DimStarColor = "#A0521C40";
 
+        // 책 화면 글자색
+        public static readonly Color Ink = new Color32(0x59, 0x2A, 0x16, 0xFF);
+        public static readonly Color Ink2 = new Color32(0x75, 0x4B, 0x22, 0xFF);
+        public static readonly Color Gray = new Color32(0x5E, 0x50, 0x44, 0xFF);
+        public static readonly Color Win = new Color32(0x2E, 0x5E, 0x22, 0xFF);
+        public static readonly Color Lose = new Color32(0x7E, 0x20, 0x20, 0xFF);
+
         /// <summary>★ n개 (showEmpty면 남은 칸을 흐린 ★로 채움)</summary>
         public static string Stars(int tier, bool showEmpty = false)
         {

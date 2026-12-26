@@ -17,10 +17,10 @@ public class StoreBookView : MonoBehaviour
 {
     private static readonly Color Ink = new Color32(0x59, 0x2A, 0x16, 0xFF);
     private static readonly Color Ink2 = new Color32(0x75, 0x4B, 0x22, 0xFF);
-    private static readonly Color Gray = new Color32(0x6E, 0x60, 0x52, 0xFF);
+    private static readonly Color Gray = Colosseum.Character.CharacterBookFormat.Gray;
     private static readonly Color Win = new Color32(0x2E, 0x5E, 0x22, 0xFF);
     private static readonly Color Lose = new Color32(0x7E, 0x20, 0x20, 0xFF);
-    private static readonly Color Gold = new Color32(0xA0, 0x52, 0x1C, 0xFF);
+    private static readonly Color Gold = new Color32(0x84, 0x3C, 0x0C, 0xFF);
     private static readonly Color EmptyRow = new Color(1f, 1f, 1f, .3f);
     private static readonly Color PickedRow = new Color32(0xE6, 0xCF, 0xB0, 0xFF);
     private const int GachaTab = 3;
@@ -389,6 +389,9 @@ public class StoreBookView : MonoBehaviour
             SetText(r, "Name", Loc.ItemName(item));
             SetText(r, "Short", Loc.GetOr($"item_{item.id}_short", ""));
             SetText(r, "Owned", Loc.Get("shop_owned_short", GetOwned(item.id)));
+            // 고른 줄은 바탕이 어두워서 보조 글자도 진하게
+            Find<TMP_Text>(r, "Short").color = picked ? Ink : Ink2;
+            Find<TMP_Text>(r, "Owned").color = picked ? Ink : Gray;
             int price = PriceOf(item);
             var pt = Find<TMP_Text>(r, "PriceBox/Price");
             if (pt != null) { pt.text = $"{price:N0} G"; pt.color = money >= price ? Ink : Lose; }
@@ -495,9 +498,9 @@ public class StoreBookView : MonoBehaviour
             if (!gacha && unit < basePrice)
             {
                 int rate = Mathf.RoundToInt((1f - unit / (float)basePrice) * 100f);
-                p = $"<color=#6E6052><s>{basePrice:N0}</s></color> {p} <color=#2E5E22>-{rate}%</color>";
+                p = $"<color=#5E5044><s>{basePrice:N0}</s></color> {p} <color=#2E5E22>-{rate}%</color>";
             }
-            if (gacha) p += $" <color=#6E6052>· {Loc.Get("shop_no_discount")}</color>";
+            if (gacha) p += $" <color=#5E5044>· {Loc.Get("shop_no_discount")}</color>";
             priceText.text = p;
         }
         if (ownedText != null)

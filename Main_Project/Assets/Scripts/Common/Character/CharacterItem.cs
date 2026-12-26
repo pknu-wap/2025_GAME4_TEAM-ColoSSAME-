@@ -29,6 +29,8 @@ namespace Colosseum.Character
         [SerializeField] private Sprite[] statusIconSprites;
         [Tooltip("슬롯이 비었을 때 보일 칸 (슬롯 바깥 형제 오브젝트)")]
         [SerializeField] private GameObject emptyView;
+        [Tooltip("선택했을 때 초상화 위에 보일 표")]
+        [SerializeField] private GameObject selectedTag;
 
         private Unit _unit;
         private Action<Unit> _onSelected;
@@ -73,6 +75,7 @@ namespace Colosseum.Character
             {
                 selectedHighlight.SetActive(isSelected);
             }
+            if (selectedTag != null) selectedTag.SetActive(isSelected);
         }
 
         private void LoadPortrait(CharacterData data, AddressableAssetLoader<Sprite> portraitLoader, MonoBehaviour coroutineHost)

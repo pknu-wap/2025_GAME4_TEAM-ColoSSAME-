@@ -25,7 +25,7 @@ namespace Colosseum.HealingCenter
         [SerializeField] private GameObject emptyChart;
 
         private static readonly Color InkColor = new Color32(0x75, 0x4B, 0x22, 0xFF);
-        private static readonly Color GrayColor = new Color32(0x6E, 0x60, 0x52, 0xFF);
+        private static readonly Color GrayColor = CharacterBookFormat.Gray;
         private static readonly Color GoodColor = new Color32(0x2E, 0x5E, 0x22, 0xFF);
         private static readonly Color BadColor = new Color32(0x7E, 0x20, 0x20, 0xFF);
         private const string BadHex = "#7E2020";

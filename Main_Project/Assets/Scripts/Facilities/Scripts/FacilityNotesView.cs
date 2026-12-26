@@ -32,8 +32,8 @@ public class FacilityNotesView : MonoBehaviour
     [SerializeField] private BuildingUpgradeManager upgradeManager;
     [SerializeField] private RecruitBookView recruitView;
 
-    private const string Gold = "#A0521C";
-    private const string Warn = "#9B2D20";
+    private const string Gold = "#843C0C";
+    private const string Warn = "#7E2020";
 
     private static string Hi(object v) => $"<color={Gold}>{v}</color>";
     private static string Bad(object v) => $"<color={Warn}>{v}</color>";

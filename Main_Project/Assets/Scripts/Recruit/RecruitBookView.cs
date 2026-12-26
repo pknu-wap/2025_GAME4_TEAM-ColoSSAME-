@@ -22,7 +22,7 @@ using UnityEngine.UI;
 public class RecruitBookView : MonoBehaviour
 {
     private static readonly Color Ink = new Color32(0x59, 0x2A, 0x16, 0xFF);
-    private static readonly Color Gray = new Color32(0x6E, 0x60, 0x52, 0xFF);
+    private static readonly Color Gray = Colosseum.Character.CharacterBookFormat.Gray;
     private static readonly Color Win = new Color32(0x2E, 0x5E, 0x22, 0xFF);
     private static readonly Color Lose = new Color32(0x7E, 0x20, 0x20, 0xFF);
     private static readonly Color Pale = new Color32(0xF5, 0xE6, 0xC8, 0xFF);
