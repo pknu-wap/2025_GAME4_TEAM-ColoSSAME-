@@ -35,6 +35,11 @@ public sealed class BgmSettingsWindow : EditorWindow
         EditorGUILayout.PropertyField(settings.FindProperty("battleClip"), new GUIContent("Battle"));
         EditorGUILayout.Space();
         EditorGUILayout.PropertyField(settings.FindProperty("fadeDuration"), new GUIContent("Fade Duration (s)"));
-        if (settings.ApplyModifiedProperties()) AssetDatabase.SaveAssets();
+        if (settings.ApplyModifiedProperties())
+        {
+            AssetDatabase.SaveAssets();
+            if (EditorApplication.isPlaying)
+                SoundManager.Instance?.RefreshCurrentBgm();
+        }
     }
 }

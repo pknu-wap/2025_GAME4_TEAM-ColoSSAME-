@@ -14,6 +14,8 @@ public sealed class SoundManager : MonoBehaviour
     private float playbackVolume;
     private Coroutine fade;
     private bool changingScene;
+    private bool battleBgmActive;
+    private AudioClip requestedClip;
 
     private void Awake()
     {
@@ -30,6 +32,12 @@ public sealed class SoundManager : MonoBehaviour
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
+    private void Start()
+    {
+        if (Instance == this && !battleBgmActive)
+            PlayCurrentSceneBgm();
+    }
+
     private void OnDestroy()
     {
         if (Instance != this) return;
@@ -41,20 +49,41 @@ public sealed class SoundManager : MonoBehaviour
     {
         if (mode != LoadSceneMode.Single) return;
         changingScene = false;
-        PlayNow(settings.GetSceneClip(scene.path));
+        PlaySceneBgm(scene);
     }
 
     internal void PlayCurrentSceneBgm()
     {
-        if (!changingScene) PlayNow(settings.GetSceneClip(SceneManager.GetActiveScene().path));
+        if (!changingScene) PlaySceneBgm(SceneManager.GetActiveScene());
+    }
+
+    private void PlaySceneBgm(Scene scene)
+    {
+        battleBgmActive = false;
+        PlayNow(settings.GetSceneClip(scene.path));
     }
 
     public void PlayBattleBgm()
     {
+        if (changingScene) return;
+        battleBgmActive = true;
         var clip = settings.BattleClip;
-        if (changingScene || (source.clip == clip && source.isPlaying)) return;
+        if (source.clip == clip && source.isPlaying) return;
         FadeTo(clip);
     }
+
+#if UNITY_EDITOR
+    public void RefreshCurrentBgm()
+    {
+        if (changingScene) return;
+
+        var clip = battleBgmActive
+            ? settings.BattleClip
+            : settings.GetSceneClip(SceneManager.GetActiveScene().path);
+
+        if (clip != requestedClip) PlayNow(clip);
+    }
+#endif
 
     public void BeginSceneFade()
     {
@@ -64,6 +93,7 @@ public sealed class SoundManager : MonoBehaviour
 
     private void FadeTo(AudioClip clip)
     {
+        requestedClip = clip;
         CancelFade();
         float duration = settings.FadeDuration;
         if (source.isPlaying && duration > 0f)
@@ -86,6 +116,7 @@ public sealed class SoundManager : MonoBehaviour
 
     private void PlayNow(AudioClip clip)
     {
+        requestedClip = clip;
         CancelFade();
         if (clip != null && source.clip == clip && source.isPlaying)
         {
