@@ -137,6 +137,7 @@ MonoBehaviour:
     - Lumen
     - Caelus
     - Mors
+    - Recruit
     grow: 0
     shrink: 0
     growCenter: 0
@@ -608,6 +609,93 @@ MonoBehaviour:
     spanHeight: 0
     arc: 0
     aim: 0
+  - effect: {fileID: 4460145329602359093, guid: f7b69d092f004c54d9897be298a85afb, type: 3}
+    fromOwner: 1
+    offset: {x: 0.305625, y: -0.04}
+    scale: 0.7
+    delay: 0
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 1
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Recruit
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+    aim: 0
+  - effect: {fileID: 6058567234250685612, guid: fda290b6bef26084faecdff039bbbd34, type: 3}
+    fromOwner: 1
+    offset: {x: 0.305625, y: -0.04}
+    scale: 0.7
+    delay: 0.9
+    lifetime: 0.32999998
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 90
+    skip: 0
+    fly: 0.32
+    family: 1
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Recruit
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0.056250006
+    arc: 0.001
+    aim: 0
+  - effect: {fileID: 4932352044770398792, guid: 1b45bd2eecbc64646ae47afbbae26c63, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.25}
+    scale: 0.7
+    delay: 1.22
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 1
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 1
+    flip: 0
+    onlyFor:
+    - Recruit
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+    aim: 0
   onHit: []
   hits:
   - time: 0.62
@@ -670,6 +758,12 @@ MonoBehaviour:
     push: 0.05
     onlyFor:
     - Mors
+  - time: 1.22
+    flash: 0.06
+    freeze: 0.12
+    push: 0.045
+    onlyFor:
+    - Recruit
   flashMaterial: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
   maxTilt: 45
   reactAll: 0
@@ -698,6 +792,8 @@ MonoBehaviour:
     time: 1
   - family: Mors
     time: 2.12
+  - family: Recruit
+    time: 1.22
 --- !u!114 &2608150965529016852
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -740,6 +836,12 @@ MonoBehaviour:
     duration: 0.32
     onlyFor:
     - Mors
+    skipFor: []
+  - time: 1.22
+    strength: 0.07
+    duration: 0.25
+    onlyFor:
+    - Recruit
     skipFor: []
 --- !u!1001 &7448113110818589204
 PrefabInstance:

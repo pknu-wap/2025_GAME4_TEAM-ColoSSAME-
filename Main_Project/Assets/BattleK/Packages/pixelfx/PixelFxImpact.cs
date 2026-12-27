@@ -18,6 +18,8 @@ public class PixelFxImpact : MonoBehaviour
     [System.NonSerialized] public GameObject extra; // 같이 띄울 이펙트 (PixelFxFamilyVisual이 채움)
     [System.NonSerialized] public float extraScale, extraHeight;
 
+    [System.NonSerialized] public Material tint; // 타격 이펙트에 칠할 가문 색 (PixelFxFamilyVisual이 채움)
+
     [Header("맞는 반응 (PixelFxHitReact)")]
     public Material flashMaterial;
     public float hitFlash = 0.06f;
@@ -68,6 +70,7 @@ public class PixelFxImpact : MonoBehaviour
         }
 
         var fx = Spawn(effect, pos, scale, dir, sortingOrder, lifetime, fade);
+        PixelFxFamilyColors.Paint(fx, tint);
         if (skip > 0f && fx.TryGetComponent<Animator>(out var anim)) anim.Update(skip);
         if (extra) Spawn(extra, pos + Vector3.up * (extraHeight - height), extraScale, dir, sortingOrder, 0f, 0f);
         React(fwd);

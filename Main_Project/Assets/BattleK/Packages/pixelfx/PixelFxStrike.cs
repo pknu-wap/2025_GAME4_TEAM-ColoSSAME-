@@ -113,14 +113,14 @@ public class PixelFxStrike : MonoBehaviour
         var to = (Vector2)(r.Target.transform.position - owner.transform.position);
         var push = to.sqrMagnitude > 0.0001f ? to.normalized : Vector2.right;
         var age = Time.time - _enabledAt;
-        var hitFamily = PixelFxFamilyColors.KeyOf(owner);
+        var hitFamily = PixelFxFamilyColors.FxKeyOf(owner);
         foreach (var h in hits)
             if (Allowed(h, hitFamily)) PixelFxHitReact.Play(r.Target.transform, push, Mathf.Max(0f, h.time - age), h.flash, h.freeze, h.push, flashMaterial);
 
         if (onHit == null || onHit.Length == 0) return;
         var wait = hits.Length > 0 ? Mathf.Max(0f, hits[0].time - age) : 0f;
         var dir = push.x < 0f ? -1f : 1f;
-        var family = PixelFxFamilyColors.KeyOf(owner);
+        var family = PixelFxFamilyColors.FxKeyOf(owner);
         foreach (var e in onHit)
         {
             if (!e.effect || !Allowed(e, family)) continue;
@@ -157,7 +157,7 @@ public class PixelFxStrike : MonoBehaviour
         // 상대가 없거나 같은 자리(자기 버프, 순간이동)면 시전자가 보는 쪽 (유닛은 x 스케일이 음수면 오른쪽을 봄)
         if (Mathf.Abs(to.x) < 0.01f && owner) dir = owner.transform.localScale.x < 0f ? 1f : -1f;
         var aim = to.sqrMagnitude > 0.0001f ? Mathf.Atan2(to.y, Mathf.Abs(to.x)) * Mathf.Rad2Deg : 0f;
-        var family = PixelFxFamilyColors.KeyOf(owner);
+        var family = PixelFxFamilyColors.FxKeyOf(owner);
 
         foreach (var e in effects)
         {

@@ -41,7 +41,7 @@ public class PixelFxShake : MonoBehaviour
         _played = true;
         if (shakes == null) return;
         var owner = TryGetComponent<LogicProcessor>(out var logic) && OwnerField != null ? OwnerField.GetValue(logic) as Component : null;
-        var family = PixelFxFamilyColors.KeyOf(owner);
+        var family = PixelFxFamilyColors.FxKeyOf(owner);
         foreach (var s in shakes)
         {
             if (!s.ByFamily || PixelFxFamilyColors.Has(s.skipFor, family)) continue;

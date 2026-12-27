@@ -23,7 +23,7 @@ public class PixelFxHitDelay : MonoBehaviour, IHitScheduler
 
     public bool Schedule(StaticAICore owner, StaticAICore target, Action apply)
     {
-        var family = PixelFxFamilyColors.KeyOf(owner);
+        var family = PixelFxFamilyColors.FxKeyOf(owner);
         if (family == null || delays == null) return false;
         var d = Array.Find(delays, x => string.Equals(x.family, family, StringComparison.OrdinalIgnoreCase));
         var wait = d != null ? d.time - (Time.time - _enabledAt) : 0f;

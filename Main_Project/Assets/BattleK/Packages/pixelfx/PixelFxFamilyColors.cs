@@ -50,11 +50,19 @@ public class PixelFxFamilyColors : ScriptableObject
     public static void Apply(GameObject fx, Component owner, bool big = false)
     {
         if (!fx) return;
-        var key = KeyOf(owner);
-        if (key == null) return;
+        Paint(fx, MaterialOf(owner, big));
+    }
 
-        var mat = MaterialFor(key, big);
-        if (!mat) return;
+    // 시전자 가문 색 재질 (없으면 null). 이펙트가 나올 때 시전자가 사라졌을 수 있으면 미리 받아 둠
+    public static Material MaterialOf(Component owner, bool big = false)
+    {
+        var key = KeyOf(owner);
+        return key == null ? null : MaterialFor(key, big);
+    }
+
+    public static void Paint(GameObject fx, Material mat)
+    {
+        if (!fx || !mat) return;
         foreach (var sr in fx.GetComponentsInChildren<SpriteRenderer>()) sr.sharedMaterial = mat;
     }
 
@@ -65,6 +73,17 @@ public class PixelFxFamilyColors : ScriptableObject
         var id = owner.GetComponentInParent<FamilyID>();
         if (!id) id = owner.GetComponentInChildren<FamilyID>();
         return id && !string.IsNullOrWhiteSpace(id.FamilyKey) ? id.FamilyKey.Trim() : null;
+    }
+
+    public const string Recruit = "Recruit"; // 훈련병 마법사 공용 이펙트의 키 (가문이 아님)
+
+    // 이펙트를 고르는 키. 훈련병 마법사는 어느 가문이든 공용 이펙트, 나머지는 가문 키 (색은 언제나 KeyOf 가문)
+    public static string FxKeyOf(Component owner)
+    {
+        if (!owner) return null;
+        var id = owner.GetComponentInParent<CharacterID>();
+        if (!id) id = owner.GetComponentInChildren<CharacterID>();
+        return id && id.characterKey != null && id.characterKey.EndsWith("_Recruit_Sorcerer", System.StringComparison.OrdinalIgnoreCase) ? Recruit : KeyOf(owner);
     }
 
     // 가문 키 목록에 있는지 (대소문자 무시)

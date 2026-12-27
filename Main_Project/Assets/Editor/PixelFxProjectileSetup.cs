@@ -56,6 +56,7 @@ public static class PixelFxProjectileSetup
         public float Arc; // 포물선 높이 (날아갈 거리의 몇 배, 0이면 직선)
         public string Extra; // 맞을 때 같이 띄울 이펙트
         public float ExtraScale, ExtraHeight;
+        public bool Tint; // 파란 기준색 시트를 시전자 가문 색으로 (훈련병 공용)
     }
 
     // 원거리 맞는 반응: 근접보다 짧게 멈춤
@@ -103,6 +104,8 @@ public static class PixelFxProjectileSetup
             new FamilyShot { Key = "Lumen", Fx = "lum-shot", Impact = "lum-pop", ImpactScale = PixelArt * 0.8f, ImpactHeight = 0.03f, ImpactLifetime = 0.9f, ImpactFade = 0.3f },
             // 카이루스: 드릴처럼 감기며 나는 바람 나선, 맞으면 바람이 풀리며 몸을 휘감음
             new FamilyShot { Key = "Caelus", Fx = "cae-shot", Impact = "cae-hit", ImpactScale = PixelArt, ImpactHeight = -0.25f, ImpactLifetime = 0.66f, ImpactFade = 0.15f },
+            // 훈련병 마법사 공용: 고리가 도는 마력 구슬, 맞으면 작게 터짐. 색은 가문 색
+            new FamilyShot { Key = PixelFxFamilyColors.Recruit, Tint = true, Fx = "rec-shot", Impact = "rec-pop", ImpactScale = PixelArt, ImpactHeight = -0.25f, ImpactLifetime = 0.6f, ImpactFade = 0.15f },
             // 모르스: 포물선으로 던지는 핏빛 구슬, 맞으면 터지며 핏방울이 튐
             new FamilyShot { Key = "Mors", Fx = "mor-orb", Arc = 0.12f, Impact = "mor-splat", ImpactScale = PixelArt, ImpactHeight = 0.03f, ImpactLifetime = 0.7f, ImpactFade = 0.15f },
         },
@@ -411,7 +414,7 @@ public static class PixelFxProjectileSetup
                     castScale = f.CastScale,
                     visualScale = f.FxScale, arc = f.Arc,
                     extra = string.IsNullOrEmpty(f.Extra) ? null : AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{f.Extra}.prefab"),
-                    extraScale = f.ExtraScale, extraHeight = f.ExtraHeight,
+                    extraScale = f.ExtraScale, extraHeight = f.ExtraHeight, tint = f.Tint,
                 }).ToArray();
                 foreach (var v in family.variants)
                     if (!v.controller || !v.impact) Debug.LogWarning($"pixelfx: {v.family} 평타 시트 없음");

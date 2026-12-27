@@ -137,6 +137,7 @@ MonoBehaviour:
     - Lumen
     - Caelus
     - Mors
+    - Recruit
     grow: 0
     shrink: 0
     growCenter: 0
@@ -695,6 +696,64 @@ MonoBehaviour:
     spanHeight: 0
     arc: 0
     aim: 0
+  - effect: {fileID: 1930993176245299717, guid: 4dc6622729c6cd34ab8256321526036a, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.25}
+    scale: 0.7
+    delay: 0
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 3
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 1
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 1
+    flip: 0
+    onlyFor:
+    - Recruit
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+    aim: 0
+  - effect: {fileID: 6389452523045857755, guid: b149e5704aaf1f748ad6b8cfdf0fdd86, type: 3}
+    fromOwner: 0
+    offset: {x: 0, y: -0.25}
+    scale: 0.7
+    delay: 0
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 1
+    familyBig: 0
+    atTarget: 1
+    allies: 0
+    notSelf: 0
+    follow: 1
+    flip: 0
+    onlyFor:
+    - Recruit
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 0, y: 0}
+    spanHeight: 0
+    arc: 0
+    aim: 0
   onHit: []
   hits:
   - time: 0.52
@@ -835,6 +894,12 @@ MonoBehaviour:
     push: 0.055
     onlyFor:
     - Mors
+  - time: 1.4
+    flash: 0.06
+    freeze: 0.13
+    push: 0.045
+    onlyFor:
+    - Recruit
   flashMaterial: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
   maxTilt: 45
   reactAll: 0
@@ -862,6 +927,7 @@ MonoBehaviour:
     - Lumen
     - Caelus
     - Mors
+    - Recruit
   - time: 0.52
     strength: 0.06
     duration: 0.3
@@ -910,6 +976,12 @@ MonoBehaviour:
     onlyFor:
     - Mors
     skipFor: []
+  - time: 1.4
+    strength: 0.09
+    duration: 0.3
+    onlyFor:
+    - Recruit
+    skipFor: []
 --- !u!114 &5357047908814375230
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -935,6 +1007,8 @@ MonoBehaviour:
     time: 1.5
   - family: Mors
     time: 1.12
+  - family: Recruit
+    time: 1.4
 --- !u!1001 &138415299584883632
 PrefabInstance:
   m_ObjectHideFlags: 0

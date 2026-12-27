@@ -58,6 +58,7 @@ public static class PixelFxSkillSetup
         public Vector3[] Shakes = { }; // 있으면 기본 화면 흔들림 대신 (시점, 세기, 길이)
         public float StatusDelay = -1f; // 0 이상이면 이 가문의 지속 피해 그림만 이만큼 늦게
         public float DamageAt; // 0보다 크면 데미지도 이만큼 늦게, 그림이 닿는 순간에 (PixelFxHitDelay)
+        public bool Tint; // 파란 기준색 시트를 시전자 가문 색으로 (훈련병 공용)
     }
 
     private class SkillFx
@@ -810,6 +811,68 @@ public static class PixelFxSkillSetup
         },
     };
 
+    // 훈련병 마법사 공용 (모든 가문이 같은 그림, 색만 가문 색): 마력 낙인, 충전탄, 마력 광선, 마력 폭발, 마력 폭주
+    // 시트는 파란 기준색. 선딜 마법진은 가문 것을 그대로 씀
+    private const float BrandPop = 0.5f, BrandRunes = 1.5f; // 낙인이 터지는, 문양이 몸을 돌기 시작하는 시점
+    private const float RecShoot = 0.9f, RecFly = 0.32f;    // 충전탄을 쏘는 시점, 날아가는 시간
+    private const float RayHit = 0.1f, BurstHit = 1.4f, SurgeHit = 1.5f;
+    private static Fx RecAt(string name, float delay = 0f, bool behind = false) => new()
+    {
+        Name = "rec-" + name, FromOwner = false, AtTarget = true, Follow = true, Scale = PixelArt, Delay = delay, Behind = behind,
+    };
+    private static Fx RecHand(string name) => new() { Name = "rec-" + name, X = 0.24f + 3f * Px, Y = -0.04f, Scale = PixelArt }; // 지팡이 끝
+
+    private static FamilyFx RecruitMage(int skill)
+    {
+        var fx = skill switch
+        {
+            // 마력 낙인: 적 몸에 모인 마력이 0.5초에 터지고, 문양 넷이 지속 피해 동안 몸을 돎
+            0 => new FamilyFx
+            {
+                DamageAt = BrandPop, Effects = new[] { RecAt("brand") },
+                Status = new Fx { Name = "rec-runes", Scale = PixelArt }, StatusDelay = BrandRunes,
+                Hits = new[] { new Vector3(BrandPop, 0.09f, 0.03f) },
+            },
+            // 충전탄: 지팡이 끝에 0.9초 동안 모은 큰 마력탄을 던짐
+            1 => new FamilyFx
+            {
+                DamageAt = RecShoot + RecFly, Effects = new[] { RecHand("charge"), RecHand("big"), RecAt("blast", RecShoot + RecFly) },
+                Hits = new[] { new Vector3(RecShoot + RecFly, 0.12f, 0.045f) },
+                Shakes = new[] { new Vector3(RecShoot + RecFly, 0.07f, 0.25f) },
+            },
+            // 마력 광선: 지팡이 끝에서 1초 동안 이어지는 광선 (시트는 109px, 상대까지 늘임)
+            2 => new FamilyFx
+            {
+                DamageAt = RayHit, Effects = new[] { RecHand("ray") },
+                Hits = new[] { new Vector3(RayHit, 0.05f, 0.015f), new Vector3(0.4f, 0.03f, 0.01f), new Vector3(0.7f, 0.03f, 0.01f), new Vector3(1f, 0.05f, 0.015f) },
+                Shakes = new[] { new Vector3(RayHit, 0.03f, 0.9f) },
+            },
+            // 마력 폭발: 적 뒤에서 마력 소용돌이가 세 번 부풀다 오그라들고 1.4초에 터짐
+            3 => new FamilyFx
+            {
+                DamageAt = BurstHit, Effects = new[] { RecAt("burst-back", behind: true), RecAt("burst") },
+                Hits = new[] { new Vector3(BurstHit, 0.13f, 0.045f) },
+                Shakes = new[] { new Vector3(BurstHit, 0.09f, 0.3f) },
+            },
+            // 마력 폭주 (궁극기): 머리 위 마법진 셋이 하나로 합쳐지고 1.5초에 빛기둥이 내리꽂힘
+            _ => new FamilyFx
+            {
+                DamageAt = SurgeHit, Effects = new[] { RecAt("surge-back", behind: true), RecAt("surge") },
+                Hits = new[]
+                {
+                    new Vector3(SurgeHit, 0.15f, 0.05f), new Vector3(1.72f, 0.03f, 0.01f), new Vector3(1.92f, 0.03f, 0.01f),
+                    new Vector3(2.12f, 0.03f, 0.01f), new Vector3(2.32f, 0.03f, 0.01f),
+                },
+                Shakes = new[] { new Vector3(SurgeHit, 0.18f, 0.5f), new Vector3(SurgeHit + 0.3f, 0.04f, 0.5f) },
+            },
+        };
+        fx.Key = PixelFxFamilyColors.Recruit;
+        fx.Tint = true;
+        if (skill == 1) (fx.Effects[1].Delay, fx.Effects[1].Fly, fx.Effects[1].Arc, fx.Effects[1].SpanHeight, fx.Effects[1].Lifetime, fx.Effects[1].MaxTilt) = (RecShoot, RecFly, 0.001f, Feet + 14f * Px, RecFly + 0.01f, 90f);
+        if (skill == 2) (fx.Effects[0].Span, fx.Effects[0].SpanHeight) = (new Vector2(109f, 0f), Feet + 13f * Px);
+        return fx;
+    }
+
     // 마법사: 불 속성. 시트는 캐릭터와 같은 픽셀 크기로 뽑아 0.7
     private static readonly SkillFx[] MageSkills =
     {
@@ -896,14 +959,15 @@ public static class PixelFxSkillSetup
         for (var i = 0; i < MageSkills.Length; i++)
         {
             MageSkills[i].Families = i == MageSkills.Length - 1
-                ? new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), CaelusUltimate(), MorsUltimate() }
-                : new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), Caelus(i), Mors(i) };
+                ? new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), CaelusUltimate(), MorsUltimate(), RecruitMage(i) }
+                : new[] { Astra(i), Nox(i), Fulger(i), Flora(i), Mare(i), Terra(i), Lumen(i), Caelus(i), Mors(i), RecruitMage(i) };
             MageSkills[i].Families = MageSkills[i].Families.Where(HasSheets).ToArray();
         }
         Import(MageSkills);
+        EnsureFamilyColors(); // 훈련병 공용 이펙트의 가문 색
         foreach (var s in MageSkills) Set(s);
         AssetDatabase.SaveAssets();
-        Debug.Log("pixelfx: 마법사 스킬 이펙트 적용");
+        Debug.Log($"pixelfx: 마법사 스킬 이펙트 적용 (훈련병 공용 {MageSkills.Count(s => s.Families.Any(f => f.Key == PixelFxFamilyColors.Recruit))}/{MageSkills.Length}개)");
     }
 
     // 사제: pixelfx holy 이펙트 (캐릭터에 붙는 것은 대역 몸이 유닛 키에 맞게 0.65, 나머지는 크게). 평타와 같은 마법 모션
@@ -1345,6 +1409,7 @@ public static class PixelFxSkillSetup
                     strike.effects = strike.effects.Concat(s.Families.SelectMany(f => f.Effects.Select(ToEntry).Select(e =>
                     {
                         e.onlyFor = new[] { f.Key };
+                        e.family = f.Tint;
                         return e;
                     }))).ToArray();
                 }
@@ -1368,7 +1433,7 @@ public static class PixelFxSkillSetup
                 status.offset = new Vector2(s.Status.X, s.Status.Y);
                 status.variants = s.Families.Where(f => f.Status != null).Select(f => new PixelFxStatus.Variant
                 {
-                    family = f.Key, effect = ToEntry(f.Status).effect, scale = f.Status.Scale, offset = new Vector2(f.Status.X, f.Status.Y), delay = f.StatusDelay,
+                    family = f.Key, effect = ToEntry(f.Status).effect, scale = f.Status.Scale, offset = new Vector2(f.Status.X, f.Status.Y), delay = f.StatusDelay, tint = f.Tint,
                 }).ToArray();
             }
 

@@ -140,6 +140,7 @@ MonoBehaviour:
     - Lumen
     - Caelus
     - Mors
+    - Recruit
     grow: 0
     shrink: 0
     growCenter: 0
@@ -669,6 +670,35 @@ MonoBehaviour:
     spanHeight: 0
     arc: 0
     aim: 0
+  - effect: {fileID: 8491605099026537388, guid: 7447f15fb2222724f958e57ad583c36d, type: 3}
+    fromOwner: 1
+    offset: {x: 0.305625, y: -0.04}
+    scale: 0.7
+    delay: 0
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 1
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+    onlyFor:
+    - Recruit
+    skipFor: []
+    grow: 0
+    shrink: 0
+    growCenter: 0
+    span: {x: 109, y: 0}
+    spanHeight: 0.034374982
+    arc: 0
+    aim: 0
   onHit: []
   hits:
   - time: 0.3
@@ -803,6 +833,30 @@ MonoBehaviour:
     push: 0.05
     onlyFor:
     - Mors
+  - time: 0.1
+    flash: 0.06
+    freeze: 0.05
+    push: 0.015
+    onlyFor:
+    - Recruit
+  - time: 0.4
+    flash: 0.06
+    freeze: 0.03
+    push: 0.01
+    onlyFor:
+    - Recruit
+  - time: 0.7
+    flash: 0.06
+    freeze: 0.03
+    push: 0.01
+    onlyFor:
+    - Recruit
+  - time: 1
+    flash: 0.06
+    freeze: 0.05
+    push: 0.015
+    onlyFor:
+    - Recruit
   flashMaterial: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
   maxTilt: 45
   reactAll: 0
@@ -831,6 +885,8 @@ MonoBehaviour:
     time: 1.65
   - family: Mors
     time: 1.98
+  - family: Recruit
+    time: 0.1
 --- !u!114 &4368351908931442857
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -879,6 +935,12 @@ MonoBehaviour:
     duration: 0.32
     onlyFor:
     - Mors
+    skipFor: []
+  - time: 0.1
+    strength: 0.03
+    duration: 0.9
+    onlyFor:
+    - Recruit
     skipFor: []
 --- !u!1001 &7214444186216514075
 PrefabInstance:
