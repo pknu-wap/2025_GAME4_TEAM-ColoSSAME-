@@ -207,6 +207,7 @@ namespace BattleK.Scripts.AI
         {
             RegisterActionStates();
             ResetBattleStatistics();
+            Combat?.Recorder.MarkBattleStart();
             IsInitialized = true;
             OnStatChanged?.Invoke();
         }

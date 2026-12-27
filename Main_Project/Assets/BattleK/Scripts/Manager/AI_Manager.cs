@@ -154,7 +154,8 @@ namespace BattleK.Scripts.Manager
             var log = new BattleLogDto
             {
                 timestamp = DateTime.Now.ToString("o"),
-                result = result
+                result = result,
+                durationSeconds = (float)Math.Round(Combat.Recorder.ElapsedSeconds, 2)
             };
 
             foreach (var r in Combat.Recorder.Records.Values)
@@ -162,6 +163,7 @@ namespace BattleK.Scripts.Manager
                 log.units.Add(new UnitBattleLogDto
                 {
                     name = r.Name,
+                    unitClass = r.UnitClass,
                     team = r.Layer == PlayerLayer ? "Ally" : "Enemy",
                     kills = r.Kills,
                     damageDealt = new DamageBreakdownDto

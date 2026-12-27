@@ -1,12 +1,14 @@
 ﻿using System.Collections.Generic;
 using BattleK.Scripts.AI;
 using BattleK.Scripts.Combat.Damage;
+using UnityEngine;
 
 namespace BattleK.Scripts.Combat
 {
     public class UnitBattleRecord
     {
         public string Name;
+        public string UnitClass;
         public int Layer;
         public int Kills;
         
@@ -34,6 +36,15 @@ namespace BattleK.Scripts.Combat
         {
             events.Damaged += OnDamaged;
         }
+        
+        private float _battleStartTime = -1f;
+
+        public void MarkBattleStart()
+        {
+            if (_battleStartTime < 0f) _battleStartTime = Time.time;
+        }
+
+        public float ElapsedSeconds => _battleStartTime < 0f ? 0f : Time.time - _battleStartTime;
 
         private void OnDamaged(DamageResult result)
         {
@@ -86,12 +97,21 @@ namespace BattleK.Scripts.Combat
         public long GetTaken(StaticAICore unit) => _records.TryGetValue(unit, out var r) ? r.DamageTaken : 0;
 
         public void ResetUnit(StaticAICore unit) => _records.Remove(unit);
-        public void Clear() => _records.Clear();
+        public void Clear()
+        {
+            _records.Clear();
+            _battleStartTime = -1f;
+        }
 
         private UnitBattleRecord GetOrCreate(StaticAICore unit)
         {
             if (_records.TryGetValue(unit, out var record)) return record;
-            record = new UnitBattleRecord { Name = unit.name, Layer = unit.gameObject.layer };
+            record = new UnitBattleRecord
+            {
+                Name = unit.name,
+                UnitClass = unit.runtimeStat != null ? unit.runtimeStat.UnitClass.ToString() : "Unknown",
+                Layer = unit.gameObject.layer
+            };
             _records[unit] = record;
             return record;
         }

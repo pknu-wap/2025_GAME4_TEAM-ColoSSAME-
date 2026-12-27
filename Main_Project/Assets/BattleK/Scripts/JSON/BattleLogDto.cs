@@ -26,6 +26,7 @@ namespace BattleK.Scripts.JSON
     public class UnitBattleLogDto
     {
         public string name;
+        public string unitClass;
         public string team;
         public int kills;
         public DamageBreakdownDto damageDealt;
@@ -38,6 +39,7 @@ namespace BattleK.Scripts.JSON
     {
         public string timestamp;
         public string result;
+        public float durationSeconds;
         public List<UnitBattleLogDto> units = new();
     }
 }
