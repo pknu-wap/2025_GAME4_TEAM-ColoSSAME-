@@ -1,0 +1,484 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using BattleK.Scripts.Data.Stat;
+using BattleK.Scripts.Manager;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Ending
+{
+    /// <summary>
+    /// 리그 우승 화면.
+    /// 우승 축하 → 회상 → 이미 기록된 책장이 빠르게 넘어감 → 지난 리그의 쪽 → (누르면) 다음 리그 준비
+    /// 저장을 다시 불러왔을 때는 지난 리그의 쪽만 바로 보여 준다.
+    /// </summary>
+    public class LeagueEnding : MonoBehaviour
+    {
+        private const string SeenKey = "LeagueEndingSeen";
+        private const int CastCount = 7;
+        private const int FoeCount = 3;
+
+        [Header("화면 전환 (초)")]
+        [Tooltip("우승 화면과 회상이 어두워지는 시간")]
+        [SerializeField, Min(0f)] private float fadeOutSeconds = 1.5f;
+        [Tooltip("회상과 책이 밝아지는 시간")]
+        [SerializeField, Min(0f)] private float fadeInSeconds = 1.5f;
+
+        [Header("장면을 보여 주는 시간 (초)")]
+        [SerializeField, Min(0f)] private float celebrationSeconds = 3.5f;
+        [SerializeField, Min(0f)] private float introSeconds = 1.2f;
+        [SerializeField, Min(.3f)] private float memorySeconds = 1.3f;
+
+        [Header("책장 넘김 (초)")]
+        [Tooltip("쪽마다 멈춰 있는 시간. 처음은 느리게, 가운데는 빠르게, 끝은 다시 느리게")]
+        [SerializeField] private float[] pageHold = { .5f, .15f, .1f, .1f, .1f, .2f };
+        [Tooltip("쪽마다 넘어가는 그림 한 장의 시간 (한 번 넘길 때 3장)")]
+        [SerializeField] private float[] pageFrame = { .1f, .05f, .05f, .05f, .05f, .1f };
+        [Tooltip("앞 장·다음 장 버튼으로 넘길 때 그림 한 장의 시간")]
+        [SerializeField] private float browseFrame = .13f;
+        [SerializeField, Range(0f, 1f)] private float pageVolume = .5f;
+
+        [Header("화면")]
+        [SerializeField] private CanvasGroup cover;
+        [SerializeField] private GameObject celebration;
+        [SerializeField] private RectTransform celebrationScene;
+        [SerializeField] private EndingCast celebrationCast;
+        [SerializeField] private Image celebrationCrest;
+        [SerializeField] private RectTransform celebrationTitle;
+        [SerializeField] private CanvasGroup celebrationTitleGroup;
+        [SerializeField] private TMP_Text celebrationTeam;
+        [SerializeField] private TMP_Text celebrationLeague;
+        [SerializeField] private GameObject bookScreen;
+        [SerializeField] private Button skipButton;
+        [SerializeField] private TMP_Text skipText;
+
+        [Header("회상")]
+        [SerializeField] private GameObject memoryScreen;
+        [SerializeField] private CanvasGroup intro;
+        [SerializeField] private TMP_Text introTitle;
+        [SerializeField] private TMP_Text introText;
+        [SerializeField] private RectTransform[] frames;
+        [SerializeField] private CanvasGroup[] frameGroups;
+        [SerializeField] private RawImage[] frameImages;
+        [SerializeField] private Image[] frameShades;
+        [SerializeField] private CanvasGroup caption;
+        [SerializeField] private TMP_Text captionRound;
+        [SerializeField] private TMP_Text captionTitle;
+        [SerializeField] private CanvasGroup lineGroup;
+        [SerializeField] private EndingRoundLine roundLine;
+        [SerializeField] private TMP_Text lineFirst;
+        [SerializeField] private TMP_Text lineLast;
+
+        [Header("책")]
+        [SerializeField] private EndingBook book;
+        [SerializeField] private EndingPages pages;
+        [SerializeField] private EndingPicture picture;
+        [SerializeField] private EndingCamera shotCamera;
+        [SerializeField] private CanvasGroup stamp;
+        [SerializeField] private TMP_Text stampText;
+        [SerializeField] private Button chapterButton;
+        [SerializeField] private TMP_Text chapterText;
+        [SerializeField] private Button startButton;
+        [SerializeField] private TMP_Text startText;
+        [SerializeField] private TMP_Text startTier;
+        [SerializeField] private Button prevButton;
+        [SerializeField] private TMP_Text prevText;
+        [SerializeField] private Button nextButton;
+        [SerializeField] private TMP_Text nextText;
+
+        [Header("위쪽 버튼과 순위표")]
+        [SerializeField] private GameObject corner;
+        [SerializeField] private Button rankButton;
+        [SerializeField] private TMP_Text rankText;
+        [SerializeField] private Button quitButton;
+        [SerializeField] private TMP_Text quitText;
+        [SerializeField] private GameObject standings;
+        [SerializeField] private TMP_Text standingsTitle;
+        [SerializeField] private Button standingsClose;
+        [SerializeField] private TMP_Text standingsCloseText;
+        [SerializeField] private TMP_Text[] standingNames;
+        [SerializeField] private TMP_Text[] standingRecords;
+
+        [Header("그림")]
+        [Tooltip("가문 문장. 팀 번호 순서")]
+        [SerializeField] private Sprite[] crests;
+
+        private static readonly Color Gold = new Color32(255, 190, 85, 255);
+        private static readonly Color BadGold = new Color32(226, 150, 120, 255);
+        private static readonly Color Ink = new Color32(89, 42, 22, 255);
+        private static readonly Color MyTeamInk = new Color32(140, 35, 24, 255);
+
+        private readonly AddressableAssetLoader<Sprite> castLoader = new();
+        private readonly AddressableAssetLoader<Sprite> foeLoader = new();
+        private readonly List<Sprite> cast = new();
+        private readonly List<string> castNames = new();
+        private LeagueResultPanel owner;
+        private LeagueStory story;
+        private bool leaving;
+
+        private int RecordPage => story.Moments.Count;
+
+        public static string RoundLabel(int from, int to) => from == to ? Loc.Get("league_round", from) : Loc.Get("ending_rounds", from, to);
+
+        public void Play(LeagueResultPanel resultPanel)
+        {
+            owner = resultPanel;
+            story = new LeagueStory(LeagueQuery.Current);
+            FillTexts();
+            HideAll();
+            cover.alpha = 1f;
+
+            skipButton.onClick.AddListener(Skip);
+            prevButton.onClick.AddListener(() => Browse(-1));
+            nextButton.onClick.AddListener(() => Browse(1));
+            chapterButton.onClick.AddListener(() => Browse(1));
+            startButton.onClick.AddListener(() => Leave(() => owner.OnClickNextLeague()));
+            quitButton.onClick.AddListener(() => Leave(() => SceneTransition.Instance.Load("MainMenu")));
+            rankButton.onClick.AddListener(() => standings.SetActive(true));
+            standingsClose.onClick.AddListener(() => standings.SetActive(false));
+
+            StartCoroutine(Run());
+        }
+
+        private IEnumerator Run()
+        {
+            yield return Prepare();
+            while (SceneTransition.Instance != null && SceneTransition.Instance.IsBusy) yield return null;
+
+            if (PlayerPrefs.GetString(SeenKey) == story.Signature)
+            {
+                yield return OpenRecord(false);
+                yield break;
+            }
+            skipButton.gameObject.SetActive(true);
+            yield return Celebrate();
+            yield return Remember();
+            yield return FlipPages();
+        }
+
+        // ---------- 준비: 용병 그림을 불러와 장면과 쪽을 미리 만든다 ----------
+        private IEnumerator Prepare()
+        {
+            List<Unit> units = (UserManager.Instance != null ? UserManager.Instance.user?.myUnits : null) ?? new List<Unit>();
+            foreach (Unit unit in units.OrderByDescending(u => u.Tier).ThenByDescending(u => u.Level))
+            {
+                castNames.Add(ShortName(unit));
+                if (cast.Count < CastCount) yield return LoadUnit(castLoader, unit.Id, cast);
+            }
+
+            Sprite crest = crests[Mathf.Clamp(story.Team.id - 1, 0, crests.Length - 1)];
+            celebrationCrest.sprite = crest;
+            celebrationCast.Seat(cast);
+
+            var memories = new List<Texture>();
+            foreach (Moment moment in story.Moments)
+            {
+                var foes = new List<Sprite>();
+                yield return LoadFoes(moment, foes);
+                picture.Compose(moment.Kind, cast, foes, crest);
+                memories.Add(shotCamera.Shoot(picture.Root));
+                yield return null;
+            }
+            foeLoader.ReleaseAll();
+
+            for (int i = 0; i < frames.Length; i++)
+            {
+                frames[i].gameObject.SetActive(i < memories.Count);
+                if (i < memories.Count) frameImages[i].texture = memories[i];
+            }
+            roundLine.SetRounds(story.Rounds, story.Moments.Select(Middle));
+
+            Texture shot = shotCamera.Shoot(celebrationScene);
+            yield return pages.Build(book, story, memories, shot, cast, new EndingNotes(story.Signature, castNames));
+        }
+
+        private IEnumerator LoadFoes(Moment moment, List<Sprite> foes)
+        {
+            // 연속 기록은 라운드마다 한 명씩, 한 경기는 그 가문에서 세 명
+            var ids = new List<string>();
+            for (int r = moment.From; r <= moment.To && ids.Count < FoeCount; r++)
+            {
+                List<Unit> team = story.Foe(r) != null ? EnemySaveManager.Instance.GetTeam(story.Foe(r).id)?.units : null;
+                if (team == null) continue;
+                int take = moment.From == moment.To ? FoeCount : 1;
+                ids.AddRange(team.OrderByDescending(u => u.Tier).ThenByDescending(u => u.Level).Select(u => u.Id).Where(id => !ids.Contains(id)).Take(take));
+            }
+            foreach (string id in ids) yield return LoadUnit(foeLoader, id, foes);
+        }
+
+        private static IEnumerator LoadUnit(AddressableAssetLoader<Sprite> loader, string id, List<Sprite> into)
+        {
+            yield return CharacterInfoProvider.LoadPortraitByUnitIdAsync(loader, id, into.Add);
+        }
+
+        // 신병은 가문 이름(앞)을, 나머지는 성(뒤)을 뺀 짧은 이름
+        private static string ShortName(Unit unit)
+        {
+            string[] words = Loc.UnitName(unit.Id, unit.UnitName).Split(' ');
+            if (words.Length < 2) return words[0];
+            if (!unit.Id.Contains("_Recruit_")) return string.Join(" ", words, 0, words.Length - 1);
+            int skip = words.Length > 2 && words[1] == "Recruit" ? 2 : 1;
+            return string.Join(" ", words, skip, words.Length - skip);
+        }
+
+        private void FillTexts()
+        {
+            string team = Loc.TeamName(story.Team), tier = LeagueManager.Instance.GetTierName(story.Tier);
+            int nextTier = Mathf.Min(story.Tier + 1, 6);
+            celebrationTeam.text = Loc.Get("ending_house", team);
+            celebrationLeague.text = Loc.Get("ending_title", story.Tier, tier);
+            introTitle.text = Loc.Get("ending_intro");
+            introText.text = Loc.Get("ending_intro_sub", team, story.Rounds);
+            lineFirst.text = "1";
+            lineLast.text = Loc.Get("league_round", story.Rounds);
+            skipText.text = Loc.Get("ending_skip");
+            stampText.text = Loc.Get("ending_stamp");
+            chapterText.text = Loc.Get("ending_to_next");
+            startText.text = Loc.Get("ending_start");
+            startTier.text = Loc.Get("ending_league", nextTier, LeagueManager.Instance.GetTierName(nextTier));
+            prevText.text = Loc.Get("ending_prev");
+            nextText.text = Loc.Get("ending_next_page");
+            rankText.text = Loc.Get("ending_standings");
+            quitText.text = Loc.Get("menu_quit_game");
+            standingsTitle.text = Loc.Get("ending_standings");
+            standingsCloseText.text = Loc.Get("ending_close");
+
+            List<Team> teams = LeagueQuery.Standings();
+            for (int i = 0; i < standingNames.Length; i++)
+            {
+                bool on = i < teams.Count;
+                standingNames[i].text = on ? Loc.Get("rank_team", teams[i].rank, Loc.TeamName(teams[i])) : "";
+                standingRecords[i].text = on ? Loc.Get("home_record_draw", teams[i].win, teams[i].draw, teams[i].lose) : "";
+                standingNames[i].color = standingRecords[i].color = on && teams[i].id == story.Team.id ? MyTeamInk : Ink;
+            }
+        }
+
+        private void HideAll()
+        {
+            foreach (GameObject part in new[] { celebration, memoryScreen, bookScreen, corner, standings, stamp.gameObject, skipButton.gameObject,
+                chapterButton.gameObject, startButton.gameObject, prevButton.gameObject, nextButton.gameObject })
+                part.SetActive(false);
+        }
+
+        // ---------- 장면 ----------
+        private IEnumerator Celebrate()
+        {
+            celebration.SetActive(true);
+            FillScreen(celebrationScene);
+            celebrationTitleGroup.alpha = 0f;
+            StartCoroutine(Fade(0f, .35f));
+            yield return EndingBook.Wait(.4f);
+            yield return Animate(.35f, t =>
+            {
+                celebrationTitleGroup.alpha = Mathf.Clamp01(t * 1.8f);
+                celebrationTitle.localScale = Vector3.one * (1f + 2.7f * Mathf.Pow(t - 1f, 3f) + 1.7f * (t - 1f) * (t - 1f));
+            });
+            yield return EndingBook.Wait(celebrationSeconds);
+            yield return Fade(1f, fadeOutSeconds);
+            celebration.SetActive(false);
+        }
+
+        private IEnumerator Remember()
+        {
+            memoryScreen.SetActive(true);
+            foreach (CanvasGroup frame in frameGroups) frame.alpha = 0f;
+            intro.alpha = 1f;
+            caption.alpha = lineGroup.alpha = 0f;
+            yield return Fade(0f, fadeInSeconds);
+            yield return EndingBook.Wait(introSeconds);
+
+            int count = story.Moments.Count;
+            float fadeAt = count * memorySeconds - .2f;
+            bool closing = false;
+            for (float time = 0f; time < fadeAt + fadeOutSeconds; time += Step())
+            {
+                float u = time / memorySeconds;
+                int turn = Mathf.Min((int)u, count - 1);
+                // 장면마다 앞의 40% 동안 돌고, 나머지 시간은 멈춰 보여 준다
+                float place = turn - 1 + EaseInOut(Mathf.Clamp01((u - turn) / .4f));
+                float appear = Mathf.Clamp01(time / .35f);
+                intro.alpha = 1f - appear;
+                ShowLantern(place, appear);
+                if (!closing && time >= fadeAt)
+                {
+                    closing = true;
+                    StartCoroutine(Fade(1f, fadeOutSeconds));
+                }
+                yield return null;
+            }
+            yield return Fade(1f, 0f);
+            memoryScreen.SetActive(false);
+        }
+
+        // 주마등처럼 원을 그리며 도는 장면. place는 지금 가운데에 있는 장면의 번호
+        private void ShowLantern(float place, float appear)
+        {
+            int count = story.Moments.Count;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = (i - place) * 1.02f, near = Mathf.Cos(angle);
+                bool visible = Mathf.Abs(angle) < 2f && near > -.1f;
+                frameGroups[i].alpha = visible ? Mathf.Clamp01(.12f + near) * appear : 0f;
+                if (!visible) continue;
+                float size = .62f + .38f * Mathf.Max(0f, near);
+                frames[i].anchoredPosition = new Vector2(Mathf.Sin(angle) * 860f, frames[i].anchoredPosition.y);
+                frames[i].localScale = new Vector3(size * Mathf.Max(.18f, .25f + .75f * near), size, 1f);
+                frameShades[i].color = new Color(.07f, .03f, .016f, .75f * (1f - Mathf.Pow(Mathf.Max(0f, near), 3f)));
+            }
+            int middle = Mathf.Clamp(Mathf.RoundToInt(place), 0, count - 1);
+            frames[middle].SetAsLastSibling();
+
+            Moment moment = story.Moments[middle];
+            captionRound.text = RoundLabel(moment.From, moment.To);
+            captionTitle.text = moment.Title;
+            captionTitle.color = moment.Bad ? BadGold : Gold;
+            caption.alpha = Mathf.Clamp01(1f - Mathf.Abs(place - middle) * 3.2f) * appear;
+
+            int low = Mathf.Clamp(Mathf.FloorToInt(place), 0, count - 1), high = Mathf.Min(low + 1, count - 1);
+            roundLine.SetNow(Mathf.Lerp(Middle(story.Moments[low]), Middle(story.Moments[high]), place - low));
+            lineGroup.alpha = appear;
+        }
+
+        private static float Middle(Moment moment) => (moment.From + moment.To) / 2f;
+
+        private IEnumerator FlipPages()
+        {
+            bookScreen.SetActive(true);
+            book.Show(0);
+            yield return Fade(0f, fadeInSeconds);
+            for (int i = 0; i < RecordPage; i++)
+            {
+                yield return EndingBook.Wait(At(pageHold, i));
+                // 빠르게 넘길 때 소리가 겹치지 않게 한 장 걸러 낸다
+                yield return book.Turn(1, At(pageFrame, i), i % 2 == 0 ? pageVolume : 0f);
+            }
+            yield return OpenRecord(true);
+        }
+
+        private static float At(float[] values, int i) => values.Length == 0 ? .1f : values[Mathf.Min(i, values.Length - 1)];
+
+        // 지난 리그의 쪽. 처음 볼 때만 도장을 찍는다
+        private IEnumerator OpenRecord(bool opened)
+        {
+            PlayerPrefs.SetString(SeenKey, story.Signature);
+            PlayerPrefs.Save();
+            skipButton.gameObject.SetActive(false);
+            celebration.SetActive(false);
+            memoryScreen.SetActive(false);
+            bookScreen.SetActive(true);
+            book.Show(RecordPage);
+            if (opened)
+            {
+                yield return EndingBook.Wait(.35f);
+                stamp.gameObject.SetActive(true);
+                yield return Animate(.18f, t =>
+                {
+                    stamp.alpha = .9f * t;
+                    stamp.transform.localScale = Vector3.one * Mathf.Lerp(2.4f, 1f, t * t);
+                });
+                yield return EndingBook.Wait(.3f);
+                ShowControls();
+            }
+            else
+            {
+                ShowControls();
+                yield return Fade(0f, .35f);
+            }
+        }
+
+        // 화면 비율이 16:9가 아니면 장면을 키워 빈 곳이 없게 한다 (발밑 기준이라 하늘 쪽이 잘린다)
+        private static void FillScreen(RectTransform scene)
+        {
+            Rect screen = ((RectTransform)scene.parent).rect;
+            scene.localScale = Vector3.one * Mathf.Max(screen.width / scene.rect.width, screen.height / scene.rect.height);
+        }
+
+        private void Skip()
+        {
+            skipButton.gameObject.SetActive(false);
+            StopAllCoroutines();
+            StartCoroutine(SkipToRecord());
+        }
+
+        private IEnumerator SkipToRecord()
+        {
+            yield return Fade(1f, .3f);
+            yield return OpenRecord(false);
+        }
+
+        private void Browse(int dir)
+        {
+            if (book.Turning || leaving) return;
+            HideControls();
+            StartCoroutine(BrowseTurn(dir));
+        }
+
+        private IEnumerator BrowseTurn(int dir)
+        {
+            yield return book.Turn(dir, browseFrame, pageVolume);
+            ShowControls();
+        }
+
+        private void HideControls()
+        {
+            foreach (Component part in new Component[] { stamp, chapterButton, startButton, prevButton, nextButton }) part.gameObject.SetActive(false);
+        }
+
+        private void ShowControls()
+        {
+            bool record = book.Page == RecordPage;
+            corner.SetActive(true);
+            stamp.gameObject.SetActive(record);
+            stamp.alpha = .9f;
+            stamp.transform.localScale = Vector3.one;
+            chapterButton.gameObject.SetActive(record);
+            startButton.gameObject.SetActive(book.Page == RecordPage + 1);
+            prevButton.gameObject.SetActive(book.Page > 0);
+            nextButton.gameObject.SetActive(book.Page < RecordPage);
+        }
+
+        private void Leave(System.Action then)
+        {
+            if (leaving || book.Turning || (SceneTransition.Instance != null && SceneTransition.Instance.IsBusy)) return;
+            leaving = true;
+            StartCoroutine(FadeAndLeave(then));
+        }
+
+        private IEnumerator FadeAndLeave(System.Action then)
+        {
+            yield return Fade(1f, .35f);
+            then();
+        }
+
+        // ---------- 공통 ----------
+        private IEnumerator Fade(float to, float seconds)
+        {
+            float from = cover.alpha;
+            cover.blocksRaycasts = leaving;
+            yield return Animate(seconds, t => cover.alpha = Mathf.Lerp(from, to, t));
+        }
+
+        private static IEnumerator Animate(float seconds, System.Action<float> apply)
+        {
+            for (float t = 0f; t < seconds; t += Step())
+            {
+                apply(t / seconds);
+                yield return null;
+            }
+            apply(1f);
+        }
+
+        // 화면이 잠깐 멈춰도 장면을 건너뛰지 않게 한다
+        private static float Step() => Mathf.Min(Time.unscaledDeltaTime, .05f);
+
+        private static float EaseInOut(float k) => k < .5f ? 4f * k * k * k : 1f - Mathf.Pow(-2f * k + 2f, 3f) / 2f;
+
+        private void OnDestroy()
+        {
+            castLoader.ReleaseAll();
+            foeLoader.ReleaseAll();
+        }
+    }
+}
