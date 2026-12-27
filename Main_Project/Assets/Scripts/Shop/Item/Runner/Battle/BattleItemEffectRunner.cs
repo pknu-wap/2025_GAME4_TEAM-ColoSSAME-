@@ -3,6 +3,7 @@ using BattleK.Scripts.AI;
 using BattleK.Scripts.Combat.Damage;
 using BattleK.Scripts.Manager;
 using Shop.Item.Runner.Battle.Stat;
+using TeamManage;
 using UnityEngine;
 
 namespace Shop.Item.Runner.Battle
@@ -19,6 +20,13 @@ namespace Shop.Item.Runner.Battle
         [Header("Auto Start")]
         [SerializeField] private bool waitForCalculatedStats = true;
         [SerializeField, Min(0)] private int calculatedStatsFallbackFrameDelay = 5;
+
+        [Header("전투 후 소모")]
+        [Tooltip("넣으면 전투가 끝난 뒤 출전한 용병의 1회용 아이템을 1개 쓴다")]
+        [SerializeField] private ItemDatabase itemDatabase;
+
+        // 이번 전투에 출전한 아군 용병 ID (죽으면 playerUnits에서 빠지므로 따로 모은다)
+        private readonly HashSet<string> foughtUnitIds = new HashSet<string>();
 
         private BattleItemEffectContext context;
         private BattleItemEffectDispatcher dispatcher;
@@ -98,6 +106,7 @@ namespace Shop.Item.Runner.Battle
         private void RegisterCurrentUnits()
         {
             RegisterUnits(aiManager.playerUnits);
+            CollectFoughtUnits(aiManager.playerUnits);
             RegisterUnits(aiManager.enemyUnits);
         }
 
@@ -114,9 +123,26 @@ namespace Shop.Item.Runner.Battle
             }
         }
 
+        private void CollectFoughtUnits(List<StaticAICore> units)
+        {
+            foreach (StaticAICore unit in units)
+                if (unit && unit.TryGetComponent(out CharacterID id) && !string.IsNullOrWhiteSpace(id.characterKey))
+                    foughtUnitIds.Add(id.characterKey.Trim());
+        }
+
+        // 효과가 적용된 전투가 승패까지 났을 때만 쓴다. 도중에 나가면 쓰지 않는다.
+        private void ConsumeUsedItems()
+        {
+            if (!itemDatabase || !aiManager || !aiManager.IsAlreadyDone || UserManager.Instance == null) return;
+
+            if (EquipmentService.ConsumeBattleItems(UserManager.Instance.user, foughtUnitIds, itemDatabase))
+                UserManager.Instance.SaveUser();
+        }
+
         private void ApplyBattleEndEffects()
         {
             dispatcher.Dispatch(ItemEffectTrigger.BattleEnd);
+            ConsumeUsedItems();
             ClearBattleState();
             calculatedStatsReady = false;
         }
@@ -203,6 +229,7 @@ namespace Shop.Item.Runner.Battle
             dispatcher.RemoveReviveProviders();
             context.StatApplier.RemoveAllAppliedEffects();
             context.Registry.Clear();
+            foughtUnitIds.Clear();
             autoStartReadyFrame = -1;
         }
     }

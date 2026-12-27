@@ -80,7 +80,7 @@ public class MailBetView : MonoBehaviour
     [SerializeField] private Button dialogCancel, dialogOk;
     [SerializeField] private TMP_Text dialogCancelLabel, dialogOkLabel;
 
-    static readonly Color Ink = Hex("#592A16"), Ink2 = Hex("#754B22"), Gray = Hex("#6E6052"),
+    static readonly Color Ink = Hex("#592A16"), Ink2 = Hex("#754B22"), Gray = Colosseum.Character.CharacterBookFormat.Gray,
                           Win = Hex("#2E5E22"), Lose = Hex("#7E2020"), Cream = Hex("#FCD5A9"), OddsInk = Hex("#7A4A12"),
                           OddsSel = Hex("#FFD98A"), CellBg = new Color(0.988f, 0.835f, 0.663f, 0.55f), CellSel = Hex("#7A4A12");
     static readonly int[] Adds = { 10, 50, 100 };
