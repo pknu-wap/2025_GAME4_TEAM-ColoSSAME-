@@ -18,6 +18,8 @@ namespace BattleScreen
     {
         private const float BigHit = .25f; // 최대 체력의 이만큼을 한 번에 잃으면 큰 타격
         private const float ReadyTimeout = 20f;
+        private const float HintFade = .3f;
+        private const string HintSeenKey = "BattleTapHintSeen"; // 이 기기에서 용병을 눌러 본 적이 있는지
 
         [Serializable]
         public class Flag
@@ -34,6 +36,7 @@ namespace BattleScreen
         [SerializeField] private BattleUnitCard[] foeCards;
         [SerializeField] private BattleUnitMark[] marks;
         [SerializeField] private BattleSparks sparks;
+        [SerializeField] private CanvasGroup tapHint; // 용병을 눌러 본 적이 없을 때만 나오는 한 줄 안내
         [SerializeField] private BattleInfoPanel infoPanel;
         [SerializeField] private BattleResultView resultView;
 
@@ -72,6 +75,7 @@ namespace BattleScreen
         private bool paused;
         private bool fast;
         private bool finished;
+        private bool hintSeen;
 
         private void Awake()
         {
@@ -93,6 +97,9 @@ namespace BattleScreen
             SetSlide(0f);
             foreach (BattleUnitMark mark in marks) mark.gameObject.SetActive(false);
             infoPanel.gameObject.SetActive(false);
+            hintSeen = PlayerPrefs.GetInt(HintSeenKey, 0) == 1;
+            tapHint.gameObject.SetActive(!hintSeen);
+            tapHint.alpha = 0f;
             resultView.gameObject.SetActive(false);
             pauseRoot.SetActive(false);
             myFlag.root.gameObject.SetActive(false);
@@ -258,6 +265,15 @@ namespace BattleScreen
             allyCount.text = allies.ToString();
             foeCount.text = foes.ToString();
             if (selected != null) infoPanel.Tick(IsPanelCrowded());
+            TickHint();
+        }
+
+        private void TickHint()
+        {
+            if (!tapHint.gameObject.activeSelf) return;
+            if (paused) tapHint.alpha = 0f;
+            else tapHint.alpha = Mathf.MoveTowards(tapHint.alpha, hintSeen || holding ? 0f : 1f, Time.unscaledDeltaTime / HintFade);
+            if (hintSeen && tapHint.alpha <= 0f) tapHint.gameObject.SetActive(false);
         }
 
         private void TickCards(BattleUnitCard[] cards, bool ally, BattleUnit selected)
@@ -281,6 +297,10 @@ namespace BattleScreen
         {
             if (!ready || finished) return;
             infoPanel.Show(unit == infoPanel.Unit ? null : unit, IsPanelCrowded());
+            if (hintSeen) return;
+            hintSeen = true;
+            PlayerPrefs.SetInt(HintSeenKey, 1);
+            PlayerPrefs.Save();
         }
 
         /// <summary>누른 곳에서 가장 가까운 용병을 고른다. 빈 곳을 누르면 정보창을 닫는다.</summary>
@@ -338,6 +358,7 @@ namespace BattleScreen
             Destroy(ringRoot.gameObject);
             topBar.gameObject.SetActive(false);
             buttons.gameObject.SetActive(false);
+            tapHint.gameObject.SetActive(false);
             resultView.Show(units, league);
         }
 
