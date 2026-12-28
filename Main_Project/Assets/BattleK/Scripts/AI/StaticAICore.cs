@@ -84,6 +84,7 @@ namespace BattleK.Scripts.AI
         public UnitRuntimeStat runtimeStat;
         public SkillSO NormalAttack;
         public List<SkillSO> ResolvedSkills = new();
+        public StaticSkillState SkillState { get; private set; }
 
         public float CurrentMoveSpeed => Stats.MoveSpeed;
         public int CurrentAttackDamage => Stats.AttackDamage;
@@ -144,6 +145,8 @@ namespace BattleK.Scripts.AI
         public async Task PrepareAsync()
         {
             ResolvedSkills = await runtimeStat.ResolveEquippedSkillsAsync();
+            // 불러오는 동안 전투 화면을 나갔으면 바로 해제한다.
+            if (!this) runtimeStat.ReleaseEquippedSkills();
         }
 
         public void InjectSaveDependencies(
@@ -182,6 +185,11 @@ namespace BattleK.Scripts.AI
                 _ => Targeting
             };
             AiManager = AI_Manager.Instance;
+        }
+
+        private void OnDestroy()
+        {
+            runtimeStat?.ReleaseEquippedSkills();
         }
 
         private void Update()
@@ -422,6 +430,7 @@ namespace BattleK.Scripts.AI
                 skillState = new StaticSkillState(this, ResolvedSkills);
                 _actionCandidates.Add(skillState);
             }
+            SkillState = skillState;
             _actionCandidates.Add(new StaticRetreatState(this));
             _actionCandidates.Add(new StaticAttackState(this, NormalAttack));
             _actionCandidates.Add(new StaticChaseState(this, NormalAttack, skillState));
