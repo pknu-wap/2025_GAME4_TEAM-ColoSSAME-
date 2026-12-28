@@ -47,6 +47,8 @@ namespace StrategyBook
         [Header("위쪽 바")]
         [SerializeField] private Image crest;
         [SerializeField] private Sprite[] crestSprites;
+        [Tooltip("책상 왼쪽 상자에 놓이는 가문 소품 (책 화면과 같음)")]
+        [SerializeField] private Image strategyKey;
         [SerializeField] private TMP_Text houseText;
         [SerializeField] private TMP_Text roundText;
 
@@ -123,6 +125,7 @@ namespace StrategyBook
         private bool animating;
 
         private StrategyUnit dragged;
+        private int dragPointer; // 끌고 있는 손가락. 다른 손가락은 끝날 때까지 무시한다
         private int hover = -1;
 
         // =============================
@@ -435,11 +438,13 @@ namespace StrategyBook
             switch (phase)
             {
                 case PointerPhase.Click:
+                    if (dragged != null) return;
                     Click(unit, cell);
                     break;
                 case PointerPhase.Begin:
                     if (unit == null || dragged != null) return;
                     dragged = unit;
+                    dragPointer = e.pointerId;
                     message = Msg.None;
                     StrategyUnit.ApplyPortrait(ghostImage, unit.Portrait);
                     ghost.gameObject.SetActive(true);
@@ -447,13 +452,13 @@ namespace StrategyBook
                     Refresh();
                     break;
                 case PointerPhase.Move:
-                    if (dragged == null) return;
+                    if (dragged == null || e.pointerId != dragPointer) return;
                     int before = hover;
                     MoveDrag(e);
                     if (before != hover) Refresh();
                     break;
                 case PointerPhase.End:
-                    if (dragged == null) return;
+                    if (dragged == null || e.pointerId != dragPointer) return;
                     MoveDrag(e);
                     StrategyUnit dropped = dragged;
                     int target = hover;
@@ -607,6 +612,7 @@ namespace StrategyBook
             Team mine = LeagueQuery.PlayerTeam;
             houseText.text = mine != null ? Loc.Get("home_team", Loc.TeamName(mine)) : string.Empty;
             SetCrest(crest, mine);
+            StrategyRoomKey.Display(strategyKey, mine?.fid);
             SetCrest(foeTabCrest, foeTeam);
             roundText.text = foeTeam != null
                 ? Loc.Get("formation_versus", LeagueQuery.CurrentRound, Loc.Get("home_team", Loc.TeamName(foeTeam)))
