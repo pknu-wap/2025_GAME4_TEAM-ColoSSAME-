@@ -1,9 +1,9 @@
-using System.Collections;
 using UnityEngine;
 using TMPro;
 using System.Collections.Generic;
 using BattleK.Scripts.AI.Skill.Base;
 using BattleK.Scripts.Data.Stat;
+using TeamManage;
 
 public class SkillTrainManager : MonoBehaviour
 {
@@ -12,46 +12,21 @@ public class SkillTrainManager : MonoBehaviour
     [SerializeField] private SkillSelectUI skillSelectUI;
 
     private Unit currentUnit;
-    private Dictionary<string, UnitSkill> skillMap;
 
     public void RefreshUnit()
     {
-        StopAllCoroutines();
-        StartCoroutine(RefreshRoutine());
-    }
-
-    private IEnumerator RefreshRoutine()
-    {
-        ClearUI();
-
-        currentUnit = null;
-        skillMap = null;
-
-        if (UserManager.Instance == null)
-            yield break;
-
-        string unitId = UserManager.Instance.selectedUnitId;
-
-        currentUnit = UserManager.Instance.GetMyUnitById(unitId);
-
-        if (currentUnit == null)
-            yield break;
-
-        BuildSkillMap();
+        currentUnit = UserManager.Instance != null
+            ? UserManager.Instance.GetMyUnitById(UserManager.Instance.selectedUnitId)
+            : null;
 
         ShowSkillInfo();
-
-        yield break;
     }
 
-    private void ClearUI()
+    // 고른 스킬을 그 티어 칸에 장착한다
+    public void EquipSkill(Unit unit, int slotIndex, string skillName)
     {
-        for (int i = 0; i < skillTexts.Length; i++)
-        {
-            skillTexts[i].text = "";
-        }
+        EquipmentService.EquipSkillInTier(randomSkillGrantA, unit, slotIndex, skillName);
     }
-
 
     public void UpgradeSkill(int skillIndex)
     {
@@ -80,7 +55,7 @@ public class SkillTrainManager : MonoBehaviour
 
             if (skill != null)
             {
-                skillTexts[i].text = $"{skill.skillName} Lv.{skill.level}";
+                skillTexts[i].text = $"{SkillCatalog.GetDisplayName(randomSkillGrantA, currentUnit, skill.skillName)} Lv.{skill.level}";
             }
         }
 
@@ -88,33 +63,14 @@ public class SkillTrainManager : MonoBehaviour
 
     private UnitSkill GetSelectedSkill(int index)
     {
-        if (currentUnit == null || skillMap == null)
+        if (currentUnit == null)
             return null;
 
-        if (currentUnit.EquippedSkills == null || index >= currentUnit.EquippedSkills.Count)
-            return null;
-
-        string skillName = currentUnit.EquippedSkills[index].skillName;
-
-        if (skillMap.TryGetValue(skillName, out UnitSkill skill))
-        {
-            return skill;
-        }
-
-        return null;
-    }
-
-    private void BuildSkillMap()
-    {
-        skillMap = new Dictionary<string, UnitSkill>();
-
-        if (currentUnit.OwnedSkills == null)
-            return;
-
-        foreach (UnitSkill skill in currentUnit.OwnedSkills)
-        {
-            skillMap[skill.skillName] = skill;
-        }
+        // 팀 관리에서 순서가 바뀌어도 티어에 맞는 스킬을 찾는다
+        int equipped = SkillCatalog.GetEquippedIndexByTier(randomSkillGrantA, currentUnit)[index];
+        return equipped < 0
+            ? null
+            : EquipmentService.GetOrAddOwnedSkill(currentUnit, currentUnit.EquippedSkills[equipped].skillName);
     }
 
     private void ChangeSkill(int rarity, int slotIndex)

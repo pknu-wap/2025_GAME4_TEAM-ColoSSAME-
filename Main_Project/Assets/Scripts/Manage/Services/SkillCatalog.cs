@@ -127,6 +127,29 @@ namespace TeamManage
             return result;
         }
 
+        /// <summary>티어 2, 티어 3, 궁극기 칸마다 장착 목록의 몇 번째 스킬인지 (없으면 -1). 장착 순서와 상관없다.</summary>
+        public static int[] GetEquippedIndexByTier(RandomSkillGrantA grant, Unit unit)
+        {
+            SkillTier[] tiers = { SkillTier.Tier2, SkillTier.Tier3, SkillTier.Ultimate };
+            int[] result = { -1, -1, -1 };
+            if (grant == null || unit?.EquippedSkills == null) return result;
+
+            List<SkillSO> pool = grant.GetAllSkills(unit.UnitClass);
+            for (int slot = 0; slot < tiers.Length; slot++)
+            {
+                for (int i = 0; i < unit.EquippedSkills.Count && result[slot] < 0; i++)
+                {
+                    if (System.Array.IndexOf(result, i) >= 0) continue; // 두 티어에 같이 든 스킬은 한 칸에만
+                    string name = unit.EquippedSkills[i]?.skillName;
+                    for (int p = 0; p < pool.Count; p++)
+                        if (pool[p] != null && pool[p].name == name && GetTierByPoolIndex(p) == tiers[slot])
+                            result[slot] = i;
+                }
+            }
+
+            return result;
+        }
+
         private static bool IsRepeatedInTier(List<SkillSO> pool, int index)
         {
             int first = pool.IndexOf(pool[index]);
