@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>치유소 시안</title>
+<style>
+@font-face{font-family:DNF;src:url("../../../Main_Project/Assets/Ui/DNFBitBitv2/DNFBitBitv2.ttf")}
+body{margin:0;background:#1a1410;color:#eee;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;display:flex;gap:20px;padding:16px;align-items:flex-start}
+#wrap{width:960px;height:540px;position:relative;overflow:hidden;flex:none}
+#stage{width:1920px;height:1080px;transform:scale(.5);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden;background:#000;font-family:DNF}
+.abs{position:absolute}
+img{image-rendering:pixelated}
+#table{left:-115px;top:-140px;width:2150px;height:1280px;image-rendering:auto}
+/* 책 좌표계: 책 1px = 화면 2.1px */
+#bk{left:355.2px;top:17.15px;width:576px;height:477px;transform:scale(2.1);transform-origin:0 0}
+#bk *{position:absolute;white-space:nowrap}
+.t{line-height:1}
+.ink{color:#592a16}.ink2{color:#754b22}.gray{color:#6e6052}.cream{color:#fcd5a9}.win{color:#2e5e22}.lose{color:#7e2020}.gold{color:#a0521c}
+.nine{box-sizing:border-box;border:solid transparent;image-rendering:pixelated}
+#bar{left:0;top:0;width:1920px;height:72px;background:#210101}
+#frame{left:0;top:0;width:1920px;height:72px;box-sizing:border-box;border:solid transparent;border-width:24px 25px;border-image:url("C/jiwon/02_판/plate_dark.png") 24 25 fill / 24px 25px;image-rendering:pixelated}
+#crest{left:32px;top:10px;width:52px;height:52px;background-repeat:no-repeat;background-size:260px 104px;image-rendering:auto}
+#hname{left:96px;top:24px;font-size:24px;color:#f5e6c8;line-height:1;white-space:nowrap}
+#hlv{top:26px;font-size:20px;color:#ffd98a;line-height:1;white-space:nowrap}
+#tier{left:660px;width:600px;top:24px;text-align:center;font-size:24px;color:#f5e6c8;line-height:1}
+#tier b{color:#ffd98a;font-weight:normal}
+#coin{top:20px;width:32px;height:32px}
+#gold{top:26px;font-size:22px;color:#ffd98a;line-height:1;white-space:nowrap}
+#gear{left:1840px;top:10px;width:52px;height:52px;box-sizing:border-box;border:solid transparent;border-width:12px;border-image:url("C/01_buttons/btn_icon_default.png") 6 fill / 12px;image-rendering:pixelated;display:flex;align-items:center;justify-content:center}
+#gear img{width:32px;height:32px;margin:-12px}
+#bgflag{left:60px;top:223px;width:240px;height:400px;object-fit:contain;object-position:top;filter:brightness(.8)}
+table{border-collapse:collapse;font-size:12px}
+td,th{border:1px solid #555;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#333}
+.stamp{animation:stamp .25s cubic-bezier(.3,1.6,.6,1)}@keyframes stamp{from{transform:scale(1.8) rotate(-4deg);opacity:0}to{transform:scale(1) rotate(-4deg);opacity:1}}
+.fd{animation:fd .2s ease-out}@keyframes fd{from{opacity:0}to{opacity:1}}
+#bk .hit{cursor:pointer;pointer-events:auto}
+</style></head><body>
+<div id="wrap"><div id="stage">
+  <img id="table" class="abs" src="A/Ui/ChatGPT Image 2025년 6월 5일 오후 03_08_17.png">
+  <img id="bgflag" class="abs">
+  <div id="bk" class="abs"></div>
+  <div id="bar" class="abs"></div><div id="frame" class="abs"></div>
+  <div id="crest" class="abs"></div><div id="hname" class="abs"></div><div id="hlv" class="abs">Lv.3</div>
+  <div id="tier" class="abs"><b>★1</b> 입문 리그</div>
+  <img id="coin" class="abs" src="C/07_icons_color/item_money.png"><div id="gold" class="abs"></div>
+  <div id="gear" class="abs"><img src="C/07_icons_color/ui_settings.png"></div>
+</div></div>
+
+<div style="width:560px">
+<p style="margin:0 0 8px">
+ 용병 <select id="roster"><option value="9">9명 (부상 2·치명상 1)</option><option value="5">5명</option><option value="h">9명 모두 건강</option><option value="0">0명</option></select>
+ 보유 골드 <select id="goldv"><option value="1250">1,250</option><option value="40">40 (부족)</option></select>
+ 치료비 <select id="costs"><option value="ex">예시 30 / 60 G</option><option value="cur">현재 코드 1 / 2 G</option></select>
+ <label><input type="checkbox" id="en"> 영어</label> <button id="reset">처음 상태로</button></p>
+<p style="margin:0 0 8px;font-size:13px">왼쪽 줄·정렬 버튼, 오른쪽 치유하기를 눌러 볼 수 있음. 같은 정렬을 다시 누르면 ▼/▲ 뒤집힘 (기존 CharacterList 동작).</p>
+<table>
+<tr><th>자리</th><th>내용</th><th>데이터</th></tr>
+<tr><td>왼쪽 · 병상 명부</td><td>요약 한 줄 → 정렬 4개 → 9줄 명부 (얼굴·이름·★·Lv·상태 표). 빈 침상은 줄만 남음</td><td>CharacterList / CharacterItem (+이름·★·Lv 칸 추가, 비워 두면 표시 안 함)</td></tr>
+<tr><td>오른쪽 · 진료 기록지</td><td>클립으로 꽂은 기록지: 이름·Lv, 얼굴, ★, 능력치 4개, 상태 표, 치료비 → 안내 한 줄 → 치유하기</td><td>CharacterDetail (기존 칸 그대로 + ★) / HealingService</td></tr>
+<tr><td>상태 표</td><td>건강함 초록 · 부상 갈색 · 치명상 빨강 (jiwon label_*). 치료하면 표가 '건강함'으로 다시 찍힘</td><td>InjuryStatus</td></tr>
+<tr><td>버튼 상태</td><td>치료 가능 → 켜짐 / 골드 부족 → 꺼짐 + 빨간 안내 / 건강함 → 꺼짐. 안내 한 줄은 기록지 맨 아래</td><td>HasEnoughGold · IsInjured</td></tr>
+</table>
+<p style="font-size:13px">새 에셋 없음: 종이 Common panel_parchment_light, 상태 표 jiwon label_red/brown/green, 버튼 Common 01_buttons, 얼굴 틀 03_slots. 얼굴은 전신 그림을 마스크로 잘라 씀.</p>
+</div>
+<script>
+const A="../../../Main_Project/Assets", C=A+"/Ui/Common";
+document.querySelectorAll('style').forEach(s=>s.textContent=s.textContent.replaceAll('url("C/','url("'+C+'/'));
+document.querySelectorAll('img[src]').forEach(i=>{const s=i.getAttribute('src');if(s.startsWith('A/'))i.src=A+s.slice(1);if(s.startsWith('C/'))i.src=C+s.slice(1);});
+const MIN=15/2.1, fs=v=>Math.max(v,MIN);
+let H="";
+const T=(x,y,s,size,cls,anchor='la',extra='')=>{const tx={la:'',ra:'translateX(-100%)',ma:'translateX(-50%)',lm:'translateY(-50%)',mm:'translate(-50%,-50%)',rm:'translate(-100%,-50%)'}[anchor];
+  H+=`<div class="t ${cls}" style="left:${x}px;top:${y}px;font-size:${fs(size)}px;transform:${tx};${extra}">${s}</div>`;};
+const N=(src,x,y,w,h,b,extra='',cls='')=>{const bb=Array.isArray(b)?b:[b,b,b,b];H+=`<div class="nine ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-width:${bb.join('px ')}px;border-image:url('${C}/${src}.png') ${bb.join(' ')} fill / ${bb.join('px ')}px;${extra}"></div>`;};
+const P=(src,x,y,w,h,extra='')=>{H+=`<img src="${src.startsWith('../')?src:C+'/'+src+'.png'}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}">`;};
+const BOX=(x,y,w,h,col,extra='')=>{H+=`<div style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background:${col};${extra}"></div>`;};
+const HIT=(x,y,w,h,d)=>{H+=`<div class="hit" ${d} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`;};
+const CLIP=(x,y)=>{H+=`<div style="left:${x}px;top:${y}px;width:9px;height:20px;border:2px solid #8f8a80;border-radius:5px;box-sizing:border-box;box-shadow:inset 0 0 0 1px #d8d2c4"></div><div style="left:${x+2.5}px;top:${y+4}px;width:4px;height:13px;border:1.5px solid #8f8a80;border-radius:3px;box-sizing:border-box"></div>`;};
+// 전신 그림(2560×1440)에서 얼굴~상반신을 잘라 보여 줌 = Unity에선 RectMask2D + 큰 자식 Image
+const FACE=(id,x,y,s,fx,fy,fw)=>{const w=s/fw,h=w*1440/2560;H+=`<div style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;overflow:hidden"><img src="${A}/BattleK/Family/Caelus/Images/${id}.png" style="left:${-fx*w}px;top:${-fy*h}px;width:${w}px;height:${h}px"></div>`;};
+const TEAM=i=>A+"/Resources/TeamImages/team_"+i+".png";
+const L0=44,L1=266,R0=310,R1=532;
+// 용병: id, 한글, 영어, 등급, Lv, 부상(0 건강 1 부상 2 치명상), 능력치
+const BASE=[["Caelus_Zephyros","제피로스 카이루스","Zephyros Caelus",5,6,0,[4,2,3,1]],["Caelus_Sylva","실바 카이루스","Sylva Caelus",4,5,2,[4,1,1,4]],
+ ["Caelus_Theon","테온 카이루스","Theon Caelus",4,5,1,[2,4,3,1]],["Caelus_Aura","아우라 카이루스","Aura Caelus",4,4,0,[3,1,2,4]],["Caelus_Tempest","템페스트 카이루스","Tempest Caelus",4,4,0,[4,1,3,2]],
+ ["Caelus_Recruit_Gladiator","카이루스 신병 검투사","Caelus Recruit Gladiator",1,3,1,[4,2,3,1]],["Caelus_Recruit_Legionary","카이루스 신병 군단병","Caelus Recruit Legionary",1,2,0,[2,4,3,1]],
+ ["Caelus_Recruit_Assassin","카이루스 신병 암살자","Caelus Recruit Assassin",1,2,0,[4,1,1,4]],["Caelus_Recruit_Skirmisher","카이루스 신병 척후병","Caelus Recruit Skirmisher",1,1,0,[3,1,2,4]]];
+let units=[], sel=0, sortMode='def', desc=true, gold=1250, anim='', toast='';
+function reset(){const r=$('roster').value;units=BASE.map(u=>({id:u[0],ko:u[1],en:u[2],tier:u[3],lv:u[4],inj:u[5],st:u[6]}));
+  if(r=='5')units=units.slice(0,5);if(r=='0')units=[];if(r=='h')units.forEach(u=>u.inj=0);
+  sel=units.length?units[0].id:null;sortMode='def';desc=true;gold=+$('goldv').value;toast='';}
+const $=id=>document.getElementById(id);
+function sorted(){if(sortMode=='def')return units.slice();const k={inj:u=>u.inj,tier:u=>u.tier,lv:u=>u.lv}[sortMode];return units.slice().sort((a,b)=>desc?k(b)-k(a):k(a)-k(b));}
+function draw(){
+  H="";const EN=$('en').checked, cost=$('costs').value=='ex'?[0,30,60]:[0,1,2];
+  const INJ=EN?['Healthy','Injured','Critical']:['건강함','부상','치명상'], LAB=['label_green','label_brown','label_red'];
+  P(A+"/2D Pixel Quest Vol.3 - The UI-GUI/Sprites/Inventory Book/InventoryBook_01.png",0,0,576,477);
+  // ===== 왼쪽: 병상 명부
+  T(155,91,EN?'Infirmary':'치유소',16,'ink','ma');
+  const n1=units.filter(u=>u.inj==1).length,n2=units.filter(u=>u.inj==2).length;
+  if(!units.length) T(155,111,EN?'All beds are empty':'병상이 모두 비어 있습니다',7.14,'gray','ma');
+  else if(!n1&&!n2) T(155,111,EN?`All ${units.length} are healthy`:`${units.length}명 모두 건강합니다`,7.14,'win','ma');
+  else{const parts=[];if(n2)parts.push(`<span class="lose" style="position:static">${EN?n2+' critical':'치명상 '+n2+'명'}</span>`);if(n1)parts.push(EN?n1+' injured':'부상 '+n1+'명');parts.push(EN?(units.length-n1-n2)+' healthy':'건강 '+(units.length-n1-n2)+'명');T(155,111,parts.join(' · '),7.14,'ink2','ma');}
+  // 정렬 4개
+  [['def','기본순','Default'],['inj','부상순','Injury'],['tier','등급순','Rarity'],['lv','레벨순','Level']].forEach(([k,ko,en],i)=>{const bw=52.5,x=L0+i*(bw+4),y=124,on=sortMode==k;
+    N(on?'01_buttons/btn_secondary_pressed':'01_buttons/btn_secondary_default',x,y,bw,18,[6,8,6,8]);
+    T(x+bw/2,y+9,(EN?en:ko)+(on&&k!='def'?(desc?' ▼':' ▲'):''),7.14,on?'ink':'ink2','mm');HIT(x,y,bw,18,`data-sort="${k}"`);});
+  // 9줄 명부 (줄 선은 항상 9개 = 빈 침상도 명부 칸이 보임)
+  const RY=146,RH=30, list=sorted();
+  for(let i=0;i<9;i++){const y=RY+i*RH,u=list[i];
+    BOX(L0,y+RH-1,222,1,'rgba(160,110,60,.45)');
+    if(!u){T(L0+30,y+RH/2,EN?'— empty bed —':'— 빈 침상 —',7.14,'gray','lm','opacity:.55');continue;}
+    const on=u.id==sel;
+    if(on)BOX(L0-2,y+1,226,RH-2,'rgba(122,74,18,.16)','outline:1.5px solid #592a16;border-radius:2px');
+    BOX(L0+2,y+3,24,24,'#e9cfa4','border:1px solid #b98a55;box-sizing:border-box');FACE(u.id,L0+3,y+4,22,.37,.17,.22);
+    T(L0+32,y+10,EN?u.en:u.ko,7.14,'ink','lm');
+    T(L0+32,y+21,`<span class="gold" style="position:static">${'★'.repeat(u.tier)}</span> · Lv.${u.lv}`,7.14,'ink2','lm');
+    N('jiwon/01_타일/'+LAB[u.inj],L1-50,y+7,50,16,[4,4,4,4]);T(L1-25,y+15,INJ[u.inj],7.14,'cream','mm');
+    HIT(L0,y,222,RH,`data-u="${u.id}"`);}
+  // ===== 오른쪽: 진료 기록지
+  T(421,91,EN?'Medical Chart':'진료 기록',16,'ink','ma');
+  T(421,111,EN?'Pick a wounded mercenary and treat them':'다친 용병을 골라 치료하세요',7.14,'ink2','ma');
+  const u=units.find(x=>x.id==sel);
+  const cy=132,ch=240;
+  H+=`<div class="nine" style="left:${R0+4}px;top:${cy}px;width:214px;height:${ch}px;border-width:6px;border-image:url('${C}/02_panels/panel_parchment_light.png') 12 fill / 6px;transform:rotate(0.6deg);filter:drop-shadow(0 2px 0 rgba(89,42,22,.25))"></div>`;
+  CLIP(R0+105,cy-9);
+  if(!u){T(421,cy+ch/2,EN?'No one to treat':'치료할 용병이 없습니다',8,'gray','mm');}
+  else{
+    T(R0+16,cy+20,EN?u.en:u.ko,10,'ink','lm');T(R1-16,cy+20,'Lv.'+u.lv,8.5,'ink2','rm');
+    BOX(R0+16,cy+32,190,1,'#c9a476');
+    // 얼굴 + 등급 + 능력치 (세로 4줄, 점선 이음)
+    N('03_slots/slot_empty_light_outlined',R0+16,cy+40,88,88,6);FACE(u.id,R0+20,cy+44,80,.30,.07,.38);
+    T(R0+114,cy+50,'★'.repeat(u.tier)+`<span style="position:static;opacity:.25">${'★'.repeat(5-u.tier)}</span>`,9.5,'gold','lm');
+    const SN=EN?['ATK','DEF','HP','AGI']:['공격력','방어력','체력','민첩'];
+    [0,1,2,3].forEach(i=>{const y=cy+70+i*16;T(R0+114,y,SN[i],7.14,'ink2','lm');BOX(R0+146,y+3,R1-16-R0-146-10,0,'transparent','border-bottom:1px dotted #b98a55');T(R1-16,y,u.st[i],8,'ink','rm');});
+    BOX(R0+16,cy+138,190,1,'#c9a476');
+    // 상태 표 + 치료비
+    T(R0+16,cy+156,EN?'Condition':'상태',8,'ink2','lm');
+    N('jiwon/01_타일/'+LAB[u.inj],R1-96,cy+145,80,22,[4,4,4,4],'transform:rotate(-4deg)',anim=='stamp'?'stamp':'');
+    T(R1-56,cy+156,INJ[u.inj],9,'cream','mm','transform:translate(-50%,-50%) rotate(-4deg)');
+    T(R0+16,cy+186,EN?'Treatment fee':'치료비',8,'ink2','lm');
+    const c=cost[u.inj], short=u.inj&&gold<c;
+    if(u.inj){P('07_icons_color/item_money_small',R1-16-T_W(c+' G',10)-14,cy+179,12,12);T(R1-16,cy+186,c+' G',10,short?'lose':'ink','rm');}
+    else T(R1-16,cy+186,'—',10,'gray','rm');
+    BOX(R0+16,cy+202,190,1,'rgba(201,164,118,.6)');
+    // 치유사 한 줄 (상태별, 기록지 안)
+    const msg=toast?[toast,'win']:short?[EN?`Not enough gold · ${c-gold} G more`:`골드 부족 · ${c-gold} G 더 필요`,'lose']:!u.inj?[EN?'In good shape. Nothing to treat.':'몸 상태가 좋습니다. 치료할 곳이 없습니다.','gray']:[EN?'Treatment makes them healthy at once.':'치료하면 곧바로 건강해집니다.','ink2'];
+    T(421,cy+220,msg[0],7.6,msg[1]+(toast?' fd':''),'ma');
+    const can=u.inj&&!short;
+    N(can?'01_buttons/btn_primary_default':'01_buttons/btn_primary_disabled',R0,391,222,28,7,can?'':'opacity:.55');
+    T(421,405,EN?'Treat':'치유하기',10,'cream','mm');
+    if(can)HIT(R0,391,222,28,'data-act="heal"');
+  }
+  if(!u){N('01_buttons/btn_primary_disabled',R0,391,222,28,7,'opacity:.55');T(421,405,EN?'Treat':'치유하기',10,'cream','mm');}
+  // 책갈피 (시설 선택)
+  [['home','일정','Home'],['news','소식통','News'],['league','대회','League'],['facility','시설','Facility'],['team','팀관리','Team']].forEach((t,i)=>{const s=i==3,x=566+(s?4:0),y=118+i*34,f=s?'':'filter:brightness(.6)';
+    P(`04_bookmarks_tabs/bookmark_text_round_${s?'hover':'default'}`,x,y,52,22,f);P(`07_icons_color/menu_${t[0]}`,x+4,y+3,16,16,f);
+    H+=`<div class="t" style="left:${x+22}px;top:${y+11}px;font-size:8px;color:#fcd5a9;transform:translateY(-50%);${f}">${EN?t[2]:t[1]}</div>`;});
+  $('bk').innerHTML=H;anim='';
+  document.querySelectorAll('#bk .hit').forEach(h=>h.onclick=()=>{const d=h.dataset;toast='';
+    if(d.u){sel=d.u;}
+    else if(d.sort){if(d.sort==sortMode){if(d.sort!='def')desc=!desc;}else{sortMode=d.sort;desc=true;}}
+    else if(d.act=='heal'){const uu=units.find(x=>x.id==sel),c=cost[uu.inj];gold-=c;uu.inj=0;anim='stamp';toast=EN?'Healing complete.':'치유가 완료되었습니다.';}
+    draw();});
+  $('crest').style.backgroundImage=`url('${A}/Ui/ArmoryEffects/ShieldCrests.png')`;$('crest').style.backgroundPosition='0 0';
+  $('hname').textContent=EN?'House Caelus':'카이루스 가문';$('hlv').style.left=(96+$('hname').offsetWidth+14)+'px';
+  $('tier').innerHTML='<b>★1</b> '+(EN?'Novice League':'입문 리그');
+  $('gold').textContent=gold.toLocaleString()+' G';const gw=$('gold').offsetWidth;$('gold').style.left=(1816-gw)+'px';$('coin').style.left=(1816-gw-40)+'px';
+  $('bgflag').src=TEAM(1);
+}
+// 글자 폭 재기 (동전 아이콘 위치용)
+const cv=document.createElement('canvas').getContext('2d');function T_W(s,size){cv.font=`${fs(size)}px DNF`;return cv.measureText(s).width;}
+['roster','goldv'].forEach(id=>$(id).onchange=()=>{reset();draw();});['en','costs'].forEach(id=>$(id).onchange=draw);$('reset').onclick=()=>{reset();draw();};
+const h=location.hash.slice(1).split(',');if(h[0])$('roster').value=h[0];if(h[1])$('goldv').value=h[1];if(h[2]=='1')$('en').checked=true;
+reset();if(h[3])sel=BASE[+h[3]][0];if(h[4])sortMode=h[4];draw();document.fonts.ready.then(draw);
+</script>
+</body></html>

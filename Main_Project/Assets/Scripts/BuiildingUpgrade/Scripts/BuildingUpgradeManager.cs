@@ -187,6 +187,28 @@ public class BuildingUpgradeManager : MonoBehaviour
         return true;
     }
 
+    // 시설 강화 책 화면 표시용: 최고 레벨 (테이블이 없으면 1)
+    public int GetMaxLevel(BuildingType type)
+    {
+        var table = GetTable(type);
+        int max = 1;
+        if (table == null || table.levels == null) return max;
+        for (int i = 0; i < table.levels.Count; i++)
+            max = Mathf.Max(max, table.levels[i].level);
+        return max;
+    }
+
+    // 시설 강화 책 화면 표시용: 특정 레벨의 할인율 (없으면 0)
+    public float GetDiscountRateAt(BuildingType type, int level)
+    {
+        var table = GetTable(type);
+        if (table == null || table.levels == null) return 0f;
+        for (int i = 0; i < table.levels.Count; i++)
+            if (table.levels[i].level == level)
+                return Mathf.Clamp01(table.levels[i].discountRate);
+        return 0f;
+    }
+
     // 시설 타입에 맞는 테이블 반환
     private BuildingUpgradeTableSO GetTable(BuildingType type)
     {
