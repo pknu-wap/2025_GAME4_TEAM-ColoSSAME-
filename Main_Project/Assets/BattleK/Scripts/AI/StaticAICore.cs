@@ -84,6 +84,7 @@ namespace BattleK.Scripts.AI
         public UnitRuntimeStat runtimeStat;
         public SkillSO NormalAttack;
         public List<SkillSO> ResolvedSkills = new();
+        public StaticSkillState SkillState { get; private set; }
 
         public float CurrentMoveSpeed => Stats.MoveSpeed;
         public int CurrentAttackDamage => Stats.AttackDamage;
@@ -144,6 +145,8 @@ namespace BattleK.Scripts.AI
         public async Task PrepareAsync()
         {
             ResolvedSkills = await runtimeStat.ResolveEquippedSkillsAsync();
+            // 불러오는 동안 전투 화면을 나갔으면 바로 해제한다.
+            if (!this) runtimeStat.ReleaseEquippedSkills();
         }
 
         public void InjectSaveDependencies(
@@ -170,8 +173,6 @@ namespace BattleK.Scripts.AI
 
             _enemySaveManager = EnemySaveManager.Instance;
             _league = LeagueManager.Instance.league;
-
-            RegisterActionStates();
             if (HPBar) HPBar.Bind(this);
         }
 
@@ -184,6 +185,11 @@ namespace BattleK.Scripts.AI
                 _ => Targeting
             };
             AiManager = AI_Manager.Instance;
+        }
+
+        private void OnDestroy()
+        {
+            runtimeStat?.ReleaseEquippedSkills();
         }
 
         private void Update()
@@ -207,7 +213,9 @@ namespace BattleK.Scripts.AI
 
         public void Initialize()
         {
+            RegisterActionStates();
             ResetBattleStatistics();
+            Combat?.Recorder.MarkBattleStart();
             IsInitialized = true;
             OnStatChanged?.Invoke();
         }
@@ -355,14 +363,6 @@ namespace BattleK.Scripts.AI
             }
         }
 
-        public void OnTakeDamage(int damage, bool isPenetrating = false, StaticAICore attacker = null)
-        {
-            ReceiveDamage(LegacyProfile.CreateRequest(
-                attacker, this, damage,
-                DamageType.Physical,
-                isPenetrating ? DamageFlags.IgnoreDefense : DamageFlags.None));
-        }
-
         public void ReceiveDamage(in DamageRequest request)
         {
             var combat = Combat;
@@ -376,13 +376,13 @@ namespace BattleK.Scripts.AI
             OnDead();
         }
 
-        public void OnHeal(int amount, StaticAICore healer = null)
+        public void OnHeal(int amount, StaticAICore healer = null, IDamageSourceProfile profile = null)
         {
             var missing = Mathf.Max(0, CurrentMaxHp - runtimeStat.CurrentHP);
             var effective = Mathf.Min(amount, missing);
 
             Health.Increase(amount);
-            Combat?.Recorder.RecordHeal(healer, this, effective);
+            Combat?.Recorder.RecordHeal(healer, this, effective, profile);
         }
 
         public void EnterCCState(PlayerState state)
@@ -424,13 +424,16 @@ namespace BattleK.Scripts.AI
 
         private void RegisterActionStates()
         {
+            StaticSkillState skillState = null;
             if (runtimeStat?.EquippedSkills is { Count: > 0 })
             {
-                _actionCandidates.Add(new StaticSkillState(this, ResolvedSkills));
+                skillState = new StaticSkillState(this, ResolvedSkills);
+                _actionCandidates.Add(skillState);
             }
+            SkillState = skillState;
             _actionCandidates.Add(new StaticRetreatState(this));
             _actionCandidates.Add(new StaticAttackState(this, NormalAttack));
-            _actionCandidates.Add(new StaticChaseState(this));
+            _actionCandidates.Add(new StaticChaseState(this, NormalAttack, skillState));
             _actionCandidates.Add(new StaticIdleState(this));
             _actionCandidates.Add(new StaticSearchState(this));
         }

@@ -79,6 +79,30 @@ public class ShopController : MonoBehaviour
     }
 
     /// <summary>
+    /// 같은 물품 여러 개 구매 (상점 책 화면의 구매 수량).
+    /// 골드는 한 번에(개당 가격 × 수량) 빠지고 물품은 수량만큼 들어오며, 알림은 한 번만 뜬다.
+    /// </summary>
+    public bool TryBuyMany(int itemId, int unitPrice, int count)
+    {
+        if (count < 1) return false;
+        if (!TryGetItemData(itemId, out ItemData data))
+            return false;
+
+        if (unitPrice < 1) unitPrice = 1;
+        int total = unitPrice * count;
+
+        if (!UserManager.Instance.SpendGold(total))
+        {
+            toastUI?.Show(Loc.Get("shop_no_money"), 1f);
+            return false;
+        }
+
+        UserManager.Instance.AddItem(itemId.ToString(), count);
+        toastUI?.Show(Loc.Get("shop_purchased"), 1f);
+        return true;
+    }
+
+    /// <summary>
     /// 가챠 1회 실행
     /// -  가챠 비용에는 할인 적용 금지
     /// </summary>

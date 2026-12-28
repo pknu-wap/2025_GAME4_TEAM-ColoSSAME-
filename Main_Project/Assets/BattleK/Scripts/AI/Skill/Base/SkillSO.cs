@@ -13,6 +13,7 @@ namespace BattleK.Scripts.AI.Skill.Base
     public sealed class SkillSO : ScriptableObject
     {
         public enum SpawnPosition { Owner, Target, OwnerMiddle, OwnerFront }
+        public enum AlignmentMode { Any, YBand, Angle }
         public enum TargetingType { Enemy, Ally, None }
 
         private readonly struct SpriteFadeTarget
@@ -64,6 +65,13 @@ namespace BattleK.Scripts.AI.Skill.Base
         [Min(0)] public int MaxHitTargets;
         [Min(0f)] public float OwnerFrontDistance = 1f;
         public SpawnPosition SpawnAt;
+
+        [Header("Attack Alignment")]
+        public AlignmentMode AlignmentType = AlignmentMode.YBand;
+        [Min(0f)] public float MaxYOffset = 0.4f;                 // YBand: 위/아래 공통 Y 허용 오차
+        [Range(0f, 180f)] public float UpAngle = 30f;             // Angle: 정면 기준 위쪽 허용 각도
+        [Range(0f, 180f)] public float DownAngle = 30f;           // Angle: 정면 기준 아래쪽 허용 각도
+        public bool RequireFacingTarget = true;
         
         [Header("Timing Settings")]
         public float WindupTime;    // 선딜레이
@@ -278,8 +286,14 @@ namespace BattleK.Scripts.AI.Skill.Base
         public bool CanExecute(StaticAICore owner, out Transform foundTarget)
         {
             foundTarget = null;
-            
-            if (ExecutionCondition == null) return false;
+
+            if (TargetType == TargetingType.None)
+            {
+                foundTarget = owner.transform;
+                return true;
+            }
+
+            if (ExecutionCondition == null || ExecutionCondition.Count == 0) return false;
 
             LayerMask mask = TargetType switch
             {
@@ -287,17 +301,76 @@ namespace BattleK.Scripts.AI.Skill.Base
                 TargetingType.Ally => (1 << owner.gameObject.layer),
                 _ => 0
             };
-            
-            if (TargetType != TargetingType.None)
-                return ExecutionCondition[0].Evaluate(owner, mask, SkillArea, out foundTarget);
-            foundTarget = owner.transform;
-            return true;
+
+            if (!ExecutionCondition[0].Evaluate(owner, mask, SkillArea, out foundTarget)) return false;
+            return IsTargetAligned(owner, foundTarget);
+        }
+        
+        public bool IsTargetAligned(StaticAICore owner, Transform target)
+        {
+            if (!owner || !target) return false;
+            if (TargetType == TargetingType.None || AlignmentType == AlignmentMode.Any) return true;
+
+            Vector2 delta = target.position - owner.transform.position;
+            var facingSign = GetFacingSign(owner);
+
+            if (RequireFacingTarget)
+            {
+                if (Mathf.Abs(delta.x) > 0.01f && Mathf.Sign(delta.x) != facingSign)
+                    return false;
+            }
+
+            switch (AlignmentType)
+            {
+                case AlignmentMode.YBand:
+                    return Mathf.Abs(delta.y) <= MaxYOffset;
+
+                case AlignmentMode.Angle:
+                    if (delta.sqrMagnitude < 0.0001f) return true;
+                    var forwardX = delta.x * facingSign;
+                    var signedAngle = Mathf.Atan2(delta.y, forwardX) * Mathf.Rad2Deg;
+                    return signedAngle >= 0f
+                        ? signedAngle <= UpAngle
+                        : -signedAngle <= DownAngle;
+                default:
+                    return true;
+            }
         }
 
         public void DrawGizmos(Transform owner)
         {
             Gizmos.color = Color.cyan;
             Gizmos.DrawWireCube(owner.position, new Vector3(SkillArea.x, SkillArea.y, 1));
+
+            var p = owner.position;
+            var length = SkillArea.x * 0.5f;
+
+            switch (AlignmentType)
+            {
+                case AlignmentMode.YBand:
+                    Gizmos.color = Color.yellow;
+                    Gizmos.DrawLine(p + Vector3.up * MaxYOffset - Vector3.right * length,
+                        p + Vector3.up * MaxYOffset + Vector3.right * length);
+                    Gizmos.DrawLine(p - Vector3.up * MaxYOffset - Vector3.right * length,
+                        p - Vector3.up * MaxYOffset + Vector3.right * length);
+                    break;
+                case AlignmentMode.Angle:
+                    var sign = owner.localScale.x < 0f ? 1f : -1f;
+                    var up = DirFromAngle(UpAngle, sign);
+                    var down = DirFromAngle(-DownAngle, sign);
+                    Gizmos.color = Color.yellow;
+                    Gizmos.DrawLine(p, p + up * length);
+                    Gizmos.DrawLine(p, p + down * length);
+                    Gizmos.color = Color.green;
+                    Gizmos.DrawLine(p, p + new Vector3(sign, 0f, 0f) * length);
+                    break;
+            }
+        }
+
+        private static Vector3 DirFromAngle(float degrees, float facingSign)
+        {
+            var rad = degrees * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(rad) * facingSign, Mathf.Sin(rad), 0f);
         }
 
         private Vector3 GetSpawnPosition(StaticAICore owner, Transform target, SpawnPosition spawnAt)
@@ -342,6 +415,11 @@ namespace BattleK.Scripts.AI.Skill.Base
             if (!owner) return Vector3.right;
 
             return owner.transform.localScale.x < 0f ? Vector3.right : Vector3.left;
+        }
+
+        private static float GetFacingSign(StaticAICore owner)
+        {
+            return GetOwnerFacingDirection(owner).x > 0f ? 1f : -1f;
         }
 
         private static void ApplyOwnerFacingFlip(GameObject instance, StaticAICore owner, bool shouldFlip)

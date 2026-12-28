@@ -62,7 +62,17 @@ namespace BattleK.Scripts.Manager
             {
                 yield return _calculateManager.RefreshFromCollectorAndWait();
                 if (_disposed) yield break;
-                _statAdaptManager.ApplyToAllUnitsAndInitialize();
+
+                var task = _statAdaptManager.ApplyToAllUnitsAndInitializeAsync();
+                yield return new WaitUntil(() => task.IsCompleted);
+                if (_disposed) yield break;
+
+                if (task.IsFaulted)
+                {
+                    Debug.LogException(task.Exception);
+                    yield break;
+                }
+
                 _hpManager.setUnits();
                 _statWindowManager.SetStrategyList();
                 _hpManager.ApplyHpToHPBar();

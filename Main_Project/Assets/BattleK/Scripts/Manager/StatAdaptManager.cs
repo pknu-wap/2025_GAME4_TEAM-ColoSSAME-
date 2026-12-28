@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using BattleK.Scripts.AI;
 using BattleK.Scripts.Data.Stat;
 using BattleK.Scripts.HP;
@@ -20,13 +23,21 @@ namespace BattleK.Scripts.Manager
         [Tooltip("직업(UnitClass)별 MoveSpeed/AttackSpeed/AttackDelay 고정값 테이블")]
         [SerializeField] private ClassBaseStatTable _classBaseStatTable;
 
-        public void ApplyToAllUnitsAndInitialize()
+        public async Task ApplyToAllUnitsAndInitializeAsync()
         {
+            var cores = new List<(StaticAICore core, UnitDisplayInfo info)>();
+
             foreach (var stat in _calculateManager.AllStats)
             {
                 var core = _calculateManager.GetCoreFor(stat);
                 if (core == null) continue;
                 if (!UnitStatRepository.TryGet(stat.UnitId, out var info)) continue;
+                cores.Add((core, info));
+            }
+            await Task.WhenAll(cores.Select(c => c.core.PrepareAsync()));
+
+            foreach (var (core, info) in cores)
+            {
                 ApplyStat(core, info);
                 MarkReady(core);
                 core.Initialize();
