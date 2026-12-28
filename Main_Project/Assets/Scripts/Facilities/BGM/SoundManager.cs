@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(AudioSource))]
@@ -9,8 +10,10 @@ public sealed class SoundManager : MonoBehaviour
     public bool IsFading => fade != null;
 
     [SerializeField] private BgmSettings settings;
+    [SerializeField] private AudioMixerGroup ingameMixerGroup;
 
     private AudioSource source;
+    private AudioSource skillSource;
     private float playbackVolume;
     private Coroutine fade;
     private bool changingScene;
@@ -29,6 +32,9 @@ public sealed class SoundManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         source = GetComponent<AudioSource>();
         playbackVolume = source.volume;
+        skillSource = gameObject.AddComponent<AudioSource>();
+        skillSource.playOnAwake = false;
+        skillSource.outputAudioMixerGroup = ingameMixerGroup;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
@@ -61,6 +67,11 @@ public sealed class SoundManager : MonoBehaviour
     {
         battleBgmActive = false;
         PlayNow(settings.GetSceneClip(scene.path));
+    }
+
+    public void PlaySkillSound(AudioClip clip)
+    {
+        if (clip) skillSource.PlayOneShot(clip);
     }
 
     public void PlayBattleBgm()

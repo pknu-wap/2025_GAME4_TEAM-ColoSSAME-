@@ -41,6 +41,10 @@ namespace BattleK.Scripts.AI.Skill.Base
         [Header("UI Settings")]
         public Sprite Icon;
         [TextArea(2, 5)] public string Description;
+
+        [Header("전투 효과음")]
+        [Tooltip("시전 시작 시 선딜레이 전에 한 번 재생합니다.")]
+        public AudioClip CastSound;
     
         [Header("Skill Prefab Settings")]
         public GameObject SkillPrefab;
@@ -87,6 +91,7 @@ namespace BattleK.Scripts.AI.Skill.Base
 
         public void ExecuteSkill(StaticAICore owner, Transform target)
         {
+            PlayCastSound();
             var activeTime = GetSkillActiveTime();
             var spawnCount = GetSkillPrefabSpawnCount();
             for (var i = 0; i < spawnCount; i++)
@@ -143,11 +148,18 @@ namespace BattleK.Scripts.AI.Skill.Base
         
         public IEnumerator ExecuteSkillRoutine(StaticAICore owner, Transform target)
         {
+            PlayCastSound();
             if (WindupTime > 0f)
                 yield return PlayWindup(owner, target, WindupTime);
 
             yield return SpawnSkillPrefabsRoutine(owner, target);
             yield return new WaitForSeconds(RecoveryTime);
+        }
+
+        private void PlayCastSound()
+        {
+            if (CastSound && SoundManager.Instance)
+                SoundManager.Instance.PlaySkillSound(CastSound);
         }
 
         private IEnumerator PlayWindup(StaticAICore owner, Transform target, float duration)
