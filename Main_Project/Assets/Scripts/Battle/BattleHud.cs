@@ -264,7 +264,7 @@ namespace BattleScreen
             TickCards(foeCards, false, selected);
             allyCount.text = allies.ToString();
             foeCount.text = foes.ToString();
-            if (selected != null) infoPanel.Tick(IsPanelCrowded());
+            if (infoPanel.gameObject.activeSelf) infoPanel.Tick(IsPanelCrowded());
             TickHint();
         }
 
@@ -353,7 +353,7 @@ namespace BattleScreen
         {
             finished = true;
             ApplyTime();
-            infoPanel.Show(null, false);
+            infoPanel.Hide();
             foreach (BattleUnitMark mark in marks) mark.gameObject.SetActive(false);
             Destroy(ringRoot.gameObject);
             topBar.gameObject.SetActive(false);
