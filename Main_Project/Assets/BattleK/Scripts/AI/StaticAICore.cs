@@ -207,6 +207,7 @@ namespace BattleK.Scripts.AI
         {
             RegisterActionStates();
             ResetBattleStatistics();
+            Combat?.Recorder.MarkBattleStart();
             IsInitialized = true;
             OnStatChanged?.Invoke();
         }
@@ -354,14 +355,6 @@ namespace BattleK.Scripts.AI
             }
         }
 
-        public void OnTakeDamage(int damage, bool isPenetrating = false, StaticAICore attacker = null)
-        {
-            ReceiveDamage(LegacyProfile.CreateRequest(
-                attacker, this, damage,
-                DamageType.Physical,
-                isPenetrating ? DamageFlags.IgnoreDefense : DamageFlags.None));
-        }
-
         public void ReceiveDamage(in DamageRequest request)
         {
             var combat = Combat;
@@ -375,13 +368,13 @@ namespace BattleK.Scripts.AI
             OnDead();
         }
 
-        public void OnHeal(int amount, StaticAICore healer = null)
+        public void OnHeal(int amount, StaticAICore healer = null, IDamageSourceProfile profile = null)
         {
             var missing = Mathf.Max(0, CurrentMaxHp - runtimeStat.CurrentHP);
             var effective = Mathf.Min(amount, missing);
 
             Health.Increase(amount);
-            Combat?.Recorder.RecordHeal(healer, this, effective);
+            Combat?.Recorder.RecordHeal(healer, this, effective, profile);
         }
 
         public void EnterCCState(PlayerState state)

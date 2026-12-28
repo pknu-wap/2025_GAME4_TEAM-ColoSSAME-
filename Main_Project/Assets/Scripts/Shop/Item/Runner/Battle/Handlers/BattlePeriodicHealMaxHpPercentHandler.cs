@@ -1,10 +1,13 @@
 using BattleK.Scripts.AI;
+using BattleK.Scripts.Combat;
+using BattleK.Scripts.Combat.Damage;
 using Shop.Item;
 using UnityEngine;
 
 internal sealed class BattlePeriodicHealMaxHpPercentHandler : IBattleItemEffectHandler
 {
     public ItemEffectKind EffectKind => ItemEffectKind.PeriodicHealMaxHpPercent;
+    private static readonly IDamageSourceProfile Profile = new SimpleDamageSourceProfile("Item.PeriodicHeal", DamageGroups.Item);
 
     public void Execute(BattleItemEffectRuntime runtime, BattleItemEffectContext context)
     {
@@ -30,7 +33,7 @@ internal sealed class BattlePeriodicHealMaxHpPercentHandler : IBattleItemEffectH
             int healAmount = Mathf.RoundToInt(target.runtimeStat.MaxHP * percent);
             if (healAmount <= 0) continue;
 
-            target.OnHeal(healAmount);
+            target.OnHeal(healAmount, runtime.Owner, Profile);
         }
 
         runtime.TriggerCount++;

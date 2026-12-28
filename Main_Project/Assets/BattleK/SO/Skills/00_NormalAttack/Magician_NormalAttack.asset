@@ -39,6 +39,11 @@ MonoBehaviour:
   MaxHitTargets: 1
   OwnerFrontDistance: 1
   SpawnAt: 0
+  AlignmentType: 1
+  MaxYOffset: 0.4
+  UpAngle: 30
+  DownAngle: 30
+  RequireFacingTarget: 1
   WindupTime: 0.22
   ActiveTime: 1.2
   RecoveryTime: 0
@@ -61,6 +66,7 @@ MonoBehaviour:
           Flags: 0
           MinDamage: 0
           Profile: {fileID: 0}
+          FallbackGroup: 1
         _checkTargetLayer: 1
     - rid: 8930349226388619351
       type: {class: SumFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
