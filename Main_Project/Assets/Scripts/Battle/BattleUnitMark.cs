@@ -1,5 +1,4 @@
 using System.Collections;
-using BattleK.Scripts.HP;
 using TMPro;
 using UnityEngine;
 
@@ -25,6 +24,7 @@ namespace BattleScreen
         private SpriteRenderer castRing;
         private float[] lastUsed;
         private int mainSkill;
+        private int shownStatus = -1;
         private Coroutine cast;
 
         public Vector3 FeetWorld => unit.Core.transform.position + Vector3.up * FeetOffset;
@@ -72,16 +72,10 @@ namespace BattleScreen
             ring.sprite = isSelected ? ringBoldSprite : ringSprite;
             Place(ring, isSelected ? RingWidth * 1.2f : RingWidth);
 
-            // 지금 전투에서 화면 표시 값을 켜는 상태는 독뿐이다
-            bool poisoned = unit.Core.HasVisualStatus(StatusVisualType.Poison);
-            if (statusChip.activeSelf != poisoned)
+            if (shownStatus != unit.Status)
             {
-                statusChip.SetActive(poisoned);
-                if (poisoned)
-                {
-                    statusText.text = Loc.Get("battle_poison");
-                    ((RectTransform)statusChip.transform).sizeDelta = new Vector2(statusText.preferredWidth + 18f, 26f);
-                }
+                shownStatus = unit.Status;
+                BattleStyle.ShowStatus(statusChip, statusText, shownStatus);
             }
 
             for (int i = 0; i < lastUsed.Length; i++)

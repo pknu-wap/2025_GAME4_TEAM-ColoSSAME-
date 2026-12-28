@@ -1,5 +1,4 @@
 using System;
-using BattleK.Scripts.HP;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -38,6 +37,7 @@ namespace BattleScreen
         [SerializeField] private TMP_Text hpText;
         [SerializeField] private BattleBar hpBar;
         [SerializeField] private GameObject statusChip;
+        [SerializeField] private TMP_Text statusText;
         [SerializeField] private SkillSlot[] skillSlots;
         [SerializeField] private Sprite[] skillSprites;
         [SerializeField] private TMP_Text skillEmptyText;
@@ -52,6 +52,7 @@ namespace BattleScreen
 
         private bool onTop;
         private float topUntil;
+        private int shownStatus;
         private float shown; // 0 숨김 ~ 1 표시
 
         public BattleUnit Unit { get; private set; }
@@ -71,6 +72,7 @@ namespace BattleScreen
         public void RefreshText()
         {
             if (Unit == null) return;
+            shownStatus = -1;
             nameText.text = Unit.Name;
             classText.text = Unit.ClassName + " · Lv." + Unit.Level;
             starText.text = Unit.Stars;
@@ -116,7 +118,11 @@ namespace BattleScreen
                 ? "<color=#8A1F14>" + Loc.Get("battle_down") + "</color>"
                 : (Unit.IsLow ? "<color=#C22A18>" : "<color=#592A16>") + Unit.Hp + "</color><size=22><color=#754B22> / " + Unit.MaxHp + "</color></size>";
             hpBar.Set(Unit.Ratio, Unit.IsLow ? BattleStyle.LowDeep : BattleStyle.SideDeep(Unit.IsAlly));
-            statusChip.SetActive(!down && Unit.Core.HasVisualStatus(StatusVisualType.Poison));
+            if (shownStatus != Unit.Status)
+            {
+                shownStatus = Unit.Status;
+                BattleStyle.ShowStatus(statusChip, statusText, shownStatus);
+            }
 
             for (int i = 0; i < skillSlots.Length && i < Unit.Skills.Count; i++)
             {

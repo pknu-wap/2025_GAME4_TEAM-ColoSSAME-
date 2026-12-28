@@ -123,6 +123,7 @@ namespace BattleScreen
                 if (waited > ReadyTimeout)
                 {
                     Debug.LogError("[BattleHud] 용병 준비가 끝나지 않아 전투 화면을 시작하지 못했습니다.");
+                    yield return LeaveBattle();
                     yield break;
                 }
                 yield return null;
@@ -142,6 +143,19 @@ namespace BattleScreen
             yield return PlayIntro();
             holding = false;
             ApplyTime();
+        }
+
+        /// <summary>전투를 시작할 수 없을 때. 안내를 보여 주고 책 화면으로 돌아간다. 결과는 저장하지 않아 다시 도전할 수 있다.</summary>
+        private IEnumerator LeaveBattle()
+        {
+            shade.alpha = .7f;
+            startText.text = Loc.Get("battle_failed");
+            startText.fontSize = 48f;
+            startText.alpha = 1f;
+            startText.transform.localScale = Vector3.one;
+            startText.gameObject.SetActive(true);
+            yield return new WaitForSecondsRealtime(2.5f);
+            SceneTransition.Instance.Load("Book");
         }
 
         private bool IsReady()

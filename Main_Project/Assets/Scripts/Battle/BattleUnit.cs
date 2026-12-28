@@ -4,6 +4,7 @@ using BattleK.Scripts.AI.CCState;
 using BattleK.Scripts.AI.Skill.Base;
 using BattleK.Scripts.Data.ClassInfo;
 using BattleK.Scripts.Data.Type.AIDataType.CC;
+using BattleK.Scripts.HP;
 using BattleK.Scripts.Manager;
 using Skill;
 using StrategyBook;
@@ -52,6 +53,8 @@ namespace BattleScreen
         public float Ratio => Core.Health.Ratio;
         public bool IsDown => Hp <= 0;
         public bool IsLow => !IsDown && Ratio <= LowRatio;
+        /// <summary>표시할 상태. 1 독, 2 화상, 3 둘 다. 쓰러지면 0.</summary>
+        public int Status => IsDown ? 0 : (Core.HasVisualStatus(StatusVisualType.Poison) ? 1 : 0) + (Core.HasVisualStatus(StatusVisualType.Burn) ? 2 : 0);
         public int Injury => Mathf.Clamp((int)Core.runtimeStat.InjuryLevel, 0, 2);
         public ItemData Item => Core.runtimeStat.Item;
 

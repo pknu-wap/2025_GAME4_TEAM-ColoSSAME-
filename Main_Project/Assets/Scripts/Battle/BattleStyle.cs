@@ -1,4 +1,5 @@
 using StrategyBook;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -20,6 +21,8 @@ namespace BattleScreen
         public static readonly Color AliveText = Hex("2E5E22");
         public static readonly Color SkillFill = Hex("B08A52");
 
+        private static readonly Color PoisonChip = Hex("6A3A8A");
+        private static readonly Color BurnChip = Hex("A83A16");
         private static readonly Color FaceDown = new Color(.42f, .4f, .39f, 1f);
 
         public static Color Side(bool ally) => ally ? Ally : Foe;
@@ -31,6 +34,19 @@ namespace BattleScreen
             StrategyUnit.ApplyPortrait(image, unit.Portrait);
             image.color = down ? FaceDown : Color.white;
             image.transform.localScale = new Vector3(unit.IsAlly ? -1f : 1f, 1f, 1f);
+        }
+
+        /// <summary>독·화상 이름표. status는 BattleUnit.Status.</summary>
+        public static void ShowStatus(GameObject chip, TMP_Text text, int status)
+        {
+            chip.SetActive(status != 0);
+            if (status == 0) return;
+            text.text = status == 1 ? Loc.Get("battle_poison")
+                : status == 2 ? Loc.Get("battle_burn")
+                : Loc.Get("battle_poison") + " · " + Loc.Get("battle_burn");
+            chip.GetComponent<Image>().color = status == 2 ? BurnChip : PoisonChip;
+            var rect = (RectTransform)chip.transform;
+            rect.sizeDelta = new Vector2(text.preferredWidth + 18f, rect.sizeDelta.y);
         }
 
         private static Color Hex(string hex)
