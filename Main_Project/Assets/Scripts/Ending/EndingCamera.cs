@@ -21,9 +21,12 @@ namespace Ending
             Vector2 size = target.rect.size;
             float scale = Mathf.Clamp(Screen.height / 1080f, 1f, 2f);
 
-            var shot = new RenderTexture(Mathf.RoundToInt(size.x * scale), Mathf.RoundToInt(size.y * scale), 24)
+            int width = Mathf.RoundToInt(size.x * scale), height = Mathf.RoundToInt(size.y * scale);
+
+            // 찍을 때만 무거운 그림판(깊이 버퍼, MSAA)을 쓰고, 보관은 가벼운 그림으로 한다
+            RenderTexture board = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.Default, RenderTextureReadWrite.Default, 4);
+            var shot = new RenderTexture(width, height, 0)
             {
-                antiAliasing = 4,
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp
             };
@@ -42,9 +45,11 @@ namespace Ending
 
             shotCamera.orthographicSize = size.y / 2f;
             shotCamera.aspect = size.x / size.y;
-            shotCamera.targetTexture = shot;
+            shotCamera.targetTexture = board;
             shotCamera.Render();
             shotCamera.targetTexture = null;
+            Graphics.Blit(board, shot);
+            RenderTexture.ReleaseTemporary(board);
 
             target.SetParent(parent, false);
             target.SetSiblingIndex(order);
