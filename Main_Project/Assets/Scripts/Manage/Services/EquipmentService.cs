@@ -87,7 +87,42 @@ namespace TeamManage
         private static void NormalizeEquippedSkills(Unit unit)
         {
             unit.EquippedSkills ??= new List<UnitSkill>();
-            unit.EquippedSkills.RemoveAll(s => s == null || string.IsNullOrEmpty(s.skillName));
+            var seen = new HashSet<string>(); // 예전 저장에 남은 중복 장착도 하나만 남긴다
+            unit.EquippedSkills.RemoveAll(s => s == null || string.IsNullOrEmpty(s.skillName) || !seen.Add(s.skillName));
+        }
+
+        /// <summary>훈련소에서 고른 스킬을 그 티어 칸에 장착한다. slot은 0 = 티어 2, 1 = 티어 3, 2 = 궁극기</summary>
+        public static void EquipSkillInTier(RandomSkillGrantA grant, Unit unit, int slot, string skillName)
+        {
+            NormalizeEquippedSkills(unit);
+            var picked = new UnitSkill(skillName, GetOrAddOwnedSkill(unit, skillName).level);
+            List<UnitSkill> equipped = unit.EquippedSkills;
+
+            int[] shown = SkillCatalog.GetEquippedIndexByTier(grant, unit);
+            int target = shown[slot];
+            if (target < 0 && equipped.Count >= MaxSkillSlots)
+                target = equipped.FindLastIndex(s => Array.IndexOf(shown, equipped.IndexOf(s)) < 0);
+
+            int already = equipped.FindIndex(s => s.skillName == skillName);
+            if (already >= 0)
+            {
+                // 이미 장착한 스킬이면 순서만 바꿔 훈련소 칸에 보이게 한다
+                if (target >= 0) (equipped[target], equipped[already]) = (equipped[already], equipped[target]);
+            }
+            else if (target >= 0) equipped[target] = picked;
+            else equipped.Add(picked);
+        }
+
+        /// <summary>보유한 스킬을 찾고, 없으면 레벨 1로 추가한다 (주점에서 온 용병은 보유 목록이 비어 있다)</summary>
+        public static UnitSkill GetOrAddOwnedSkill(Unit unit, string skillName)
+        {
+            UnitSkill owned = FindOwnedSkill(unit, skillName);
+            if (owned != null) return owned;
+
+            owned = new UnitSkill(skillName, 1);
+            unit.OwnedSkills ??= new List<UnitSkill>();
+            unit.OwnedSkills.Add(owned);
+            return owned;
         }
 
         /// <summary>보유한 스킬의 레벨 (없으면 0)</summary>
