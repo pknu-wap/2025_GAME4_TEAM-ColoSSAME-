@@ -52,12 +52,7 @@ public class SkillSelectUI : MonoBehaviour
 
     public void SelectSkill(SkillSO skill)
     {
-        while (targetUnit.EquippedSkills.Count <= selectedSlot)
-        {
-            targetUnit.EquippedSkills.Add(new UnitSkill("", 1));
-        }
-
-        targetUnit.EquippedSkills[selectedSlot].skillName = skill.name;
+        skillTrainingManager.EquipSkill(targetUnit, selectedSlot, skill.name);
 
         UserManager.Instance.SaveUser();
 

@@ -33,6 +33,7 @@ public class StorageBookView : MonoBehaviour
 
     [Header("필수")]
     [SerializeField] private ItemDatabase itemDatabase;
+    [SerializeField] private BuildingUpgradeManager upgradeManager; // 상점과 같은 할인 가격
 
     [Header("왼쪽 - 탭 (전체, 소모품, 재료, 장비, 기타)")]
     [SerializeField] private Button[] tabButtons;
@@ -348,7 +349,8 @@ public class StorageBookView : MonoBehaviour
         if (!isGear)
         {
             if (ownedText != null) ownedText.text = Loc.Get("storage_owned_count", owned);
-            if (priceText != null) priceText.text = $"{item.price:N0} G";
+            int price = upgradeManager != null ? upgradeManager.GetDiscountedShopPrice(item.price) : item.price;
+            if (priceText != null) priceText.text = $"{price:N0} G";
         }
         else
         {

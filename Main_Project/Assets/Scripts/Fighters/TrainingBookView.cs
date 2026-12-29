@@ -98,6 +98,7 @@ public class TrainingBookView : MonoBehaviour
         Hook();
         Loc.Changed += Refresh;
         EnsureSelection();
+        if (skillTrainManager != null) skillTrainManager.RefreshUnit(); // 처음 열 때도 고른 용병의 스킬을 보여 준다
         Refresh();
     }
 
@@ -158,7 +159,6 @@ public class TrainingBookView : MonoBehaviour
         um.SetSelectedUnit(units[0].Id);
         if (getExpButton != null) getExpButton.RefreshSelectedUnitUI();
         if (addRarity != null && addRarity.isActiveAndEnabled) addRarity.RefreshSelectedUnitUI();
-        if (skillTrainManager != null && skillTrainManager.isActiveAndEnabled) skillTrainManager.RefreshUnit();
     }
 
     private void OnCardClicked()
@@ -270,9 +270,9 @@ public class TrainingBookView : MonoBehaviour
         if (countMaxButton != null) countMaxButton.interactable = _count < maxCount;
         if (costText != null)
         {
-            string used = Loc.Get("train_cost_spent", shortGold ? $"<color=#7E2020>{cost} G</color>" : $"<color=#592A16>{cost} G</color>");
+            string used = Loc.Get("train_cost_spent", shortGold ? $"<color=#7E2020>{cost:N0} G</color>" : $"<color=#592A16>{cost:N0} G</color>");
             string after = shortGold
-                ? $"<color=#7E2020>{Loc.Get("train_cost_short", cost - gold)}</color>"
+                ? $"<color=#7E2020>{Loc.Get("train_cost_short", (cost - gold).ToString("N0"))}</color>"
                 : Loc.Get("train_cost_after", $"<color=#592A16>{gold - cost:N0} G</color>");
             costText.text = $"{used}  ·  {after}"; // 앞의 동전 아이콘은 같은 줄의 Image
             costText.color = Ink2;

@@ -15,7 +15,7 @@ public class SkillSelectButton : MonoBehaviour
         this.skill = skill;
         this.skillSelectUI = ui;
 
-        skillNameText.text = skill.name;
+        skillNameText.text = string.IsNullOrEmpty(skill.SkillName) ? skill.name : skill.SkillName; // 팀 관리와 같은 이름
     }
 
 
