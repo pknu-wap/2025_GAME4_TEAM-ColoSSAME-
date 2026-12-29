@@ -31,9 +31,20 @@ namespace BattleK.Scripts.AI.Skill.Base.Logic.LogicBase
         protected void ApplyLogicsToTarget(StaticAICore target)
         {
             if (_logics == null || !target) return;
-            foreach (var logic in _logics)
+
+            // 그림이 닿는 순간까지 미루는 스킬 (풀로 돌아가면 비워지므로 지금 값을 들고 감)
+            var owner = _owner;
+            var logics = _logics;
+            if (TryGetComponent<IHitScheduler>(out var scheduler) && scheduler.Schedule(owner, target, () => Execute(logics, owner, target))) return;
+
+            Execute(logics, owner, target);
+        }
+
+        private static void Execute(List<ISkillLogic> logics, StaticAICore owner, StaticAICore target)
+        {
+            foreach (var logic in logics)
             {
-                logic.Execute(_owner, target);
+                logic.Execute(owner, target);
             }
         }
 

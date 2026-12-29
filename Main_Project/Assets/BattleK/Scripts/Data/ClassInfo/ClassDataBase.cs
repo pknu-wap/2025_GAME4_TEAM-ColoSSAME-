@@ -5,6 +5,7 @@ using BattleK.Scripts.AI.Skill.Base;
 using BattleK.Scripts.Data.Stat;
 using Skill;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.Serialization;
 
@@ -45,6 +46,9 @@ namespace BattleK.Scripts.Data.ClassInfo
         public int Defense;
         public float MoveSpeed;
         public float EvasionRate;
+
+        // 스킬 풀의 AssetReference는 모든 용병이 함께 쓰므로, 불러온 핸들은 용병마다 따로 보관한다.
+        private readonly List<AsyncOperationHandle<SkillSO>> _skillHandles = new();
         
         public void LoadEquipped(List<UnitSkill> savedSkills)
         {
@@ -62,6 +66,7 @@ namespace BattleK.Scripts.Data.ClassInfo
         
         public async Task<List<SkillSO>> ResolveEquippedSkillsAsync()
         {
+            ReleaseEquippedSkills();
             var result = new List<SkillSO>();
             if (EquippedSkills == null || EquippedSkills.Count == 0) return result;
 
@@ -69,9 +74,11 @@ namespace BattleK.Scripts.Data.ClassInfo
             {
                 if (skillRef?.asset == null || !skillRef.asset.RuntimeKeyIsValid()) continue;
 
-                AsyncOperationHandle<SkillSO> handle = skillRef.asset.LoadAssetAsync();
+                // skillRef.asset.LoadAssetAsync()는 해제 전까지 한 번만 부를 수 있어, 같은 스킬을 둘이 쓰면 실패한다.
+                var handle = Addressables.LoadAssetAsync<SkillSO>(skillRef.asset.RuntimeKey);
+                _skillHandles.Add(handle);
                 var skill = await handle.Task;
-                if (handle.Status == AsyncOperationStatus.Succeeded && skill != null)
+                if (skill != null)
                 {
                     result.Add(skill);
                 }
@@ -86,14 +93,11 @@ namespace BattleK.Scripts.Data.ClassInfo
         
         public void ReleaseEquippedSkills()
         {
-            if (EquippedSkills == null) return;
-            foreach (var skillRef in EquippedSkills)
+            foreach (var handle in _skillHandles)
             {
-                if (skillRef?.asset != null && skillRef.asset.IsValid())
-                {
-                    skillRef.asset.ReleaseAsset();
-                }
+                if (handle.IsValid()) Addressables.Release(handle);
             }
+            _skillHandles.Clear();
         }
         
         public void SaveTo(Unit unit)

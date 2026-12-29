@@ -50,6 +50,10 @@ MonoBehaviour:
   SkillLogics:
   - rid: 8930349226388619266
   AnimationIndex: 7
+  BackStepIfCloserThan: 0
+  BackStepDistance: 1.2
+  BackStepDuration: 0.2
+  BackStepPrefab: {fileID: 0}
   references:
     version: 2
     RefIds:
@@ -66,6 +70,7 @@ MonoBehaviour:
           Flags: 0
           MinDamage: 0
           Profile: {fileID: 0}
+          FallbackGroup: 1
         _checkTargetLayer: 1
     - rid: 8930349226388619267
       type: {class: SumFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
