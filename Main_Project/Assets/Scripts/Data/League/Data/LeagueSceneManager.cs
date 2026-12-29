@@ -100,6 +100,9 @@ public class LeagueSceneManager : MonoBehaviour
         ShowResultUI(0);
     }
 
+    /// <summary>이 경기의 출전 기록. OnClickReturn에서 경기 결과와 함께 저장된다.</summary>
+    public void SetFighters(System.Collections.Generic.List<FighterRecord> fighters) => myMatch.fighters = fighters;
+
     public void OnClickReturn()
     {
         switch (pending)

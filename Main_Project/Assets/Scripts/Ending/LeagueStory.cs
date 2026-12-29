@@ -6,15 +6,15 @@ namespace Ending
 {
     public enum MomentKind { FirstWin, Loss, Streak, Revenge, Top, Clinch, Calm }
 
-    /// <summary>회상 한 장면. From~To는 그 일이 있었던 라운드, PageFrom~PageTo는 책의 한 쪽에 적는 라운드.</summary>
+    /// <summary>회상 한 장면. From~To는 그 일이 있었던 라운드.</summary>
     public class Moment
     {
         public MomentKind Kind;
         public int From, To;
-        public int PageFrom, PageTo;
         public string Title;
         public string Short;
         public Team Opponent;
+        public bool Won; // 이긴 경기 (여러 라운드면 마지막 경기)
         public bool Bad => Kind == MomentKind.Loss;
     }
 
@@ -37,6 +37,7 @@ namespace Ending
 
         private readonly LeagueQuery.Outcome[] results; // [라운드]
         private readonly Team[] foes;
+        private readonly List<FighterRecord>[] fighters;
         private readonly int[] ranks;
         private readonly bool[] used;
 
@@ -47,6 +48,21 @@ namespace Ending
 
         public Team Foe(int round) => foes[round];
 
+        /// <summary>그 라운드들에 출전한 용병 번호. 활약이 큰 순서이고, 출전 기록이 없으면 비어 있다.</summary>
+        public List<string> Fighters(int from, int to, bool ally) =>
+            Enumerable.Range(from, to - from + 1).Where(r => fighters[r] != null).SelectMany(r => fighters[r])
+                .Where(f => f.ally == ally && !string.IsNullOrEmpty(f.id))
+                .GroupBy(f => f.id).OrderByDescending(g => g.Sum(f => f.Score)).ThenByDescending(g => g.Count())
+                .Select(g => g.Key).ToList();
+
+        /// <summary>그 라운드들 중 마지막으로 나온 경기에서 쓰러졌는지. Fighters에 있는 용병만 묻는다.</summary>
+        public bool Fell(int from, int to, bool ally, string id) =>
+            Enumerable.Range(from, to - from + 1).Where(r => fighters[r] != null).SelectMany(r => fighters[r])
+                .Last(f => f.ally == ally && f.id == id).down;
+
+        /// <summary>한 리그 동안 가장 활약한 내 용병 번호. 출전 기록이 없으면 null.</summary>
+        public string Mvp => Fighters(1, Rounds, true).FirstOrDefault();
+
         public LeagueStory(League league)
         {
             Team = league.teams.Find(t => t.id == league.settings.playerTeamId);
@@ -54,6 +70,7 @@ namespace Ending
             Rounds = Team.played;
             results = new LeagueQuery.Outcome[Rounds + 1];
             foes = new Team[Rounds + 1];
+            fighters = new List<FighterRecord>[Rounds + 1];
             ranks = new int[Rounds + 1];
             used = new bool[Rounds + 2];
 
@@ -63,12 +80,12 @@ namespace Ending
                     .Find(m => m.teamAId == Team.id || m.teamBId == Team.id);
                 if (match == null) continue;
                 results[r] = LeagueQuery.GetOutcome(match, Team.id);
+                fighters[r] = match.fighters;
                 foes[r] = league.teams.Find(t => t.id == LeagueQuery.OpponentOf(match, Team.id));
             }
 
             Pick(ReplaySeason(league));
             FellAndRose = Team.lose > 0;
-            SplitPages();
         }
 
         // 라운드마다 순위를 다시 계산하고, 남은 경기를 모두 져도 1위인 첫 라운드를 돌려준다
@@ -169,7 +186,7 @@ namespace Ending
             if (Moments.Count >= MomentCount) return false;
             for (int r = from; r <= to; r++) if (used[r]) return false;
             for (int r = from; r <= to; r++) used[r] = true;
-            Moments.Add(new Moment { Kind = kind, From = from, To = to, Title = title, Short = shortTitle, Opponent = foes[to] });
+            Moments.Add(new Moment { Kind = kind, From = from, To = to, Title = title, Short = shortTitle, Opponent = foes[to], Won = results[to] == LeagueQuery.Outcome.Win });
             return true;
         }
 
@@ -194,16 +211,6 @@ namespace Ending
             int near = Rounds;
             for (int r = 1; r <= Rounds; r++) if (used[r]) near = Math.Min(near, Math.Abs(r - round));
             return near;
-        }
-
-        // 1라운드부터 마지막 라운드까지 빠짐없이 쪽에 나눠 적는다
-        private void SplitPages()
-        {
-            for (int i = 0; i < Moments.Count; i++)
-            {
-                Moments[i].PageFrom = i == 0 ? 1 : Moments[i - 1].PageTo + 1;
-                Moments[i].PageTo = i == Moments.Count - 1 ? Rounds : (Moments[i].To + Moments[i + 1].From - 1) / 2;
-            }
         }
 
         private char Mark(int r) => results[r] == LeagueQuery.Outcome.Win ? 'W' : results[r] == LeagueQuery.Outcome.Lose ? 'L' : 'D';

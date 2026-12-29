@@ -88,6 +88,24 @@ using System.Collections.Generic;
         public int teamAId;
         public int teamBId;
         public Result result;
+
+        // 플레이어 경기에 출전한 양 팀 용병. 전투로 치르지 않은 경기와 예전 저장에는 없다
+        [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public List<FighterRecord> fighters;
+    }
+
+    [System.Serializable]
+    public class FighterRecord
+    {
+        public string id;
+        public bool ally;
+        public long dealt;
+        public long heal;
+        public int kills;
+        public bool down;
+
+        /// <summary>활약 점수. 전투 결과 창과 엔딩의 MVP를 같은 기준으로 고른다.</summary>
+        [Newtonsoft.Json.JsonIgnore] public long Score => dealt + heal;
     }
 
     [System.Serializable]

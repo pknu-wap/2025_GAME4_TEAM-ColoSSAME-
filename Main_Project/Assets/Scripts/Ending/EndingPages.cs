@@ -30,8 +30,9 @@ namespace Ending
         [SerializeField] private TMP_Text recordCaption;
         [SerializeField] private RectTransform recordRight;
         [SerializeField] private TMP_Text recordTitle;
-        [SerializeField] private TMP_Text[] recordNames;  // 리그 성적, 경기 보상, 리그의 순간
-        [SerializeField] private TMP_Text[] recordValues; // 리그 성적, 경기 보상
+        [SerializeField] private TMP_Text[] recordNames;  // 리그 성적, 경기 보상, 리그 MVP, 리그의 순간
+        [SerializeField] private TMP_Text[] recordValues; // 리그 성적, 경기 보상, 리그 MVP
+        [SerializeField] private RawImage mvpFace;
         [SerializeField] private RawImage[] thumbImages;
         [SerializeField] private TMP_Text[] thumbTexts;
 
@@ -48,18 +49,9 @@ namespace Ending
         private static readonly Color Ink = new Color32(89, 42, 22, 255);
         private static readonly Color BadInk = new Color32(140, 35, 24, 255);
 
-        /// <summary>회상 장면의 어느 부분을 책에 넣을지 (그림 폭 1000 기준 왼쪽 위치)</summary>
-        private static float CropLeft(MomentKind kind) => kind switch
-        {
-            MomentKind.FirstWin => 285f,
-            MomentKind.Loss => 330f,
-            MomentKind.Streak => 190f,
-            MomentKind.Revenge => 300f,
-            MomentKind.Top or MomentKind.Clinch => 215f,
-            _ => 245f
-        };
-
-        public IEnumerator Build(EndingBook book, LeagueStory story, IReadOnlyList<Texture> memories, Texture celebration, IReadOnlyList<Sprite> cast, EndingNotes notes)
+        /// <summary>pictures는 회상 장면마다 책에 넣을 사진</summary>
+        public IEnumerator Build(EndingBook book, LeagueStory story, IReadOnlyList<Texture> pictures, Texture celebration, IReadOnlyList<Sprite> cast, EndingNotes notes,
+            System.Func<string, string> nameOf, Sprite mvp)
         {
             int count = story.Moments.Count;
             var left = new Texture[count + 2];
@@ -68,20 +60,20 @@ namespace Ending
             for (int i = 0; i < count; i++)
             {
                 Moment moment = story.Moments[i];
-                pictureImage.texture = memories[i];
-                pictureImage.uvRect = new Rect(CropLeft(moment.Kind) / 1000f, 0f, .604f, 1f);
+                pictureImage.texture = pictures[i];
                 pictureRound.text = LeagueEnding.RoundLabel(moment.From, moment.To);
                 pictureTitle.text = moment.Title.Replace(", ", "\n");
                 pictureTitle.color = moment.Bad ? BadInk : Ink;
                 left[i] = shotCamera.Shoot(pictureTemplate);
 
-                var note = notes.Pick(moment);
-                noteTemplate.Fill(moment, note.body, note.author, note.reply, note.replier, i);
-                right[i] = shotCamera.Shoot((RectTransform)noteTemplate.transform, noteTemplate.PlaceAuthor);
+                var note = notes.Pick(moment, story.Fighters(moment.From, moment.To, true).ConvertAll(id => nameOf(id)));
+                noteTemplate.Fill(note.body, note.author, note.reply, note.replier, i);
+                right[i] = shotCamera.Shoot((RectTransform)noteTemplate.transform, noteTemplate.Arrange);
                 yield return null;
             }
 
-            FillRecord(story, memories, celebration);
+            FillRecord(story, pictures, celebration);
+            FillMvp(story.Mvp != null ? nameOf(story.Mvp) : Loc.Get("ending_record_none"), mvp);
             left[count] = shotCamera.Shoot(recordLeft);
             right[count] = shotCamera.Shoot(recordRight);
             yield return null;
@@ -92,13 +84,13 @@ namespace Ending
             book.SetPages(left, right);
         }
 
-        private void FillRecord(LeagueStory story, IReadOnlyList<Texture> memories, Texture celebration)
+        private void FillRecord(LeagueStory story, IReadOnlyList<Texture> pictures, Texture celebration)
         {
             recordImage.texture = celebration;
             recordChapter.text = Loc.Get("ending_chapter", story.Tier, LeagueManager.Instance.GetTierName(story.Tier));
             recordCaption.text = Loc.Get(story.FellAndRose ? "ending_caption_rise" : "ending_caption_steady");
             recordTitle.text = Loc.Get("ending_record");
-            Set(recordNames, "ending_record_score", "ending_record_reward", "ending_record_moments");
+            Set(recordNames, "ending_record_score", "ending_record_reward", "ending_record_mvp", "ending_record_moments");
             recordValues[0].text = Loc.Get("home_record_draw", story.Team.win, story.Team.draw, story.Team.lose);
             recordValues[1].text = "+" + story.Reward.ToString("N0");
 
@@ -113,10 +105,18 @@ namespace Ending
                 thumbImages[i].transform.parent.gameObject.SetActive(i < picks.Count);
                 thumbTexts[i].gameObject.SetActive(i < picks.Count);
                 if (i >= picks.Count) continue;
-                thumbImages[i].texture = memories[picks[i]];
-                thumbImages[i].uvRect = new Rect(.28f, .03f, .54f, .8f);
+                thumbImages[i].texture = pictures[picks[i]];
+                thumbImages[i].uvRect = new Rect(.12f, .02f, .76f, .681f); // 용병이 크게 보이게 가운데 아래쪽만 쓴다
                 thumbTexts[i].text = story.Moments[picks[i]].Short;
             }
+        }
+
+        private void FillMvp(string mvpName, Sprite face)
+        {
+            recordValues[2].text = mvpName;
+            mvpFace.gameObject.SetActive(face != null);
+            if (face != null) StrategyBook.StrategyUnit.ApplyPortrait(mvpFace, face);
+            else recordValues[2].rectTransform.anchoredPosition += Vector2.right * mvpFace.rectTransform.rect.width; // 얼굴 자리까지 붙인다
         }
 
         private void FillNext(LeagueStory story, IReadOnlyList<Sprite> cast)

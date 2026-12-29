@@ -5,6 +5,7 @@ using BattleK.Scripts.Data.Stat;
 using BattleK.Scripts.Manager;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Ending
@@ -12,13 +13,17 @@ namespace Ending
     /// <summary>
     /// 리그 우승 화면.
     /// 우승 축하 → 회상 → 이미 기록된 책장이 빠르게 넘어감 → 지난 리그의 쪽 → (누르면) 다음 리그 준비
+    /// 화면을 누르면 다음 장면으로, 건너뛰기를 누르면 지난 리그의 쪽으로 간다.
     /// 저장을 다시 불러왔을 때는 지난 리그의 쪽만 바로 보여 준다.
     /// </summary>
-    public class LeagueEnding : MonoBehaviour
+    public class LeagueEnding : MonoBehaviour, IPointerClickHandler
     {
         private const string SeenKey = "LeagueEndingSeen";
         private const int CastCount = 7;
         private const int FoeCount = 3;
+        private const float SkipFade = .3f;
+
+        private enum Stage { Celebrate, Remember, Flip, Record }
 
         [Header("화면 전환 (초)")]
         [Tooltip("우승 화면과 회상이 어두워지는 시간")]
@@ -109,12 +114,13 @@ namespace Ending
         private static readonly Color MyTeamInk = new Color32(140, 35, 24, 255);
 
         private readonly AddressableAssetLoader<Sprite> castLoader = new();
-        private readonly AddressableAssetLoader<Sprite> foeLoader = new();
+        private readonly AddressableAssetLoader<Sprite> momentLoader = new();
         private readonly List<Sprite> cast = new();
         private readonly List<string> castNames = new();
         private LeagueResultPanel owner;
         private LeagueStory story;
-        private bool leaving;
+        private Stage stage;
+        private bool leaving, advancing;
 
         private int RecordPage => story.Moments.Count;
 
@@ -150,9 +156,13 @@ namespace Ending
                 yield break;
             }
             skipButton.gameObject.SetActive(true);
-            yield return Celebrate();
-            yield return Remember();
-            yield return FlipPages();
+            yield return PlayFrom(Stage.Celebrate);
+        }
+
+        private IEnumerator PlayFrom(Stage from)
+        {
+            for (stage = from; stage < Stage.Record; stage++)
+                yield return stage switch { Stage.Celebrate => Celebrate(), Stage.Remember => Remember(), _ => FlipPages() };
         }
 
         // ---------- 준비: 용병 그림을 불러와 장면과 쪽을 미리 만든다 ----------
@@ -161,7 +171,7 @@ namespace Ending
             List<Unit> units = (UserManager.Instance != null ? UserManager.Instance.user?.myUnits : null) ?? new List<Unit>();
             foreach (Unit unit in units.OrderByDescending(u => u.Tier).ThenByDescending(u => u.Level))
             {
-                castNames.Add(ShortName(unit));
+                castNames.Add(ShortName(unit.Id, unit.UnitName));
                 if (cast.Count < CastCount) yield return LoadUnit(castLoader, unit.Id, cast);
             }
 
@@ -169,16 +179,24 @@ namespace Ending
             celebrationCrest.sprite = crest;
             celebrationCast.Seat(cast);
 
-            var memories = new List<Texture>();
+            List<RenderTexture> memories = new(), pictures = new(); // 회상에 쓰는 넓은 그림, 책에 넣는 사진
             foreach (Moment moment in story.Moments)
             {
-                var foes = new List<Sprite>();
+                List<EndingPicture.Actor> allies = new(), foes = new();
+                foreach (string id in story.Fighters(moment.From, moment.To, true))
+                    yield return LoadActor(id, story.Fell(moment.From, moment.To, true, id), allies);
+                if (allies.Count == 0) allies = cast.ConvertAll(sprite => new EndingPicture.Actor(sprite));
                 yield return LoadFoes(moment, foes);
-                picture.Compose(moment.Kind, cast, foes, crest);
+                // 크게 나오는 자리에는 서 있는 용병을 먼저 세운다 (같으면 활약이 큰 순서)
+                allies = allies.OrderBy(a => a.Fell == true).ToList();
+                foes = foes.OrderBy(a => a.Fell == true).ToList();
+                picture.Compose(moment.Kind, allies, foes, crest, false);
                 memories.Add(shotCamera.Shoot(picture.Root));
+                picture.Compose(moment.Kind, allies, foes, crest, true);
+                pictures.Add(shotCamera.Shoot(picture.Root, null, EndingPicture.BookArea));
                 yield return null;
             }
-            foeLoader.ReleaseAll();
+            momentLoader.ReleaseAll();
 
             for (int i = 0; i < frames.Length; i++)
             {
@@ -188,21 +206,41 @@ namespace Ending
             roundLine.SetRounds(story.Rounds, story.Moments.Select(Middle));
 
             Texture shot = shotCamera.Shoot(celebrationScene);
-            yield return pages.Build(book, story, memories, shot, cast, new EndingNotes(story.Signature, castNames));
+            var mvp = new List<Sprite>();
+            if (story.Mvp != null) yield return LoadUnit(castLoader, story.Mvp, mvp);
+            yield return pages.Build(book, story, pictures, shot, cast, new EndingNotes(story.Signature, castNames),
+                id => ShortName(id, CharacterInfoProvider.GetCharacterData(id)?.Unit_Name ?? id), mvp.FirstOrDefault());
+            pictures.ForEach(shotCamera.Release); // 쪽 그림에 이미 들어갔다
         }
 
-        private IEnumerator LoadFoes(Moment moment, List<Sprite> foes)
+        private IEnumerator LoadFoes(Moment moment, List<EndingPicture.Actor> foes)
         {
             // 연속 기록은 라운드마다 한 명씩, 한 경기는 그 가문에서 세 명
-            var ids = new List<string>();
-            for (int r = moment.From; r <= moment.To && ids.Count < FoeCount; r++)
+            var ids = new HashSet<string>();
+            int take = moment.From == moment.To ? FoeCount : 1;
+            for (int r = moment.From; r <= moment.To; r++)
             {
-                List<Unit> team = story.Foe(r) != null ? EnemySaveManager.Instance.GetTeam(story.Foe(r).id)?.units : null;
-                if (team == null) continue;
-                int take = moment.From == moment.To ? FoeCount : 1;
-                ids.AddRange(team.OrderByDescending(u => u.Tier).ThenByDescending(u => u.Level).Select(u => u.Id).Where(id => !ids.Contains(id)).Take(take));
+                List<string> fought = story.Fighters(r, r, false);
+                foreach (string id in (fought.Count > 0 ? fought : Strongest(story.Foe(r))).Where(id => !ids.Contains(id)).Take(take).ToList())
+                {
+                    if (ids.Count >= FoeCount) yield break;
+                    ids.Add(id);
+                    // 출전 기록이 없으면 이긴 경기의 상대는 쓰러진 것으로 본다
+                    yield return LoadActor(id, fought.Count > 0 ? story.Fell(r, r, false, id) : moment.Won, foes);
+                }
             }
-            foreach (string id in ids) yield return LoadUnit(foeLoader, id, foes);
+        }
+
+        // 출전 기록이 없을 때 쓰는, 그 가문에서 강한 순서
+        private static IEnumerable<string> Strongest(Team team)
+        {
+            List<Unit> units = team != null ? EnemySaveManager.Instance.GetTeam(team.id)?.units : null;
+            return units == null ? Enumerable.Empty<string>() : units.OrderByDescending(u => u.Tier).ThenByDescending(u => u.Level).Select(u => u.Id);
+        }
+
+        private IEnumerator LoadActor(string id, bool fell, List<EndingPicture.Actor> into)
+        {
+            yield return CharacterInfoProvider.LoadPortraitByUnitIdAsync(momentLoader, id, sprite => into.Add(new EndingPicture.Actor(sprite, fell)));
         }
 
         private static IEnumerator LoadUnit(AddressableAssetLoader<Sprite> loader, string id, List<Sprite> into)
@@ -211,11 +249,11 @@ namespace Ending
         }
 
         // 신병은 가문 이름(앞)을, 나머지는 성(뒤)을 뺀 짧은 이름
-        private static string ShortName(Unit unit)
+        private static string ShortName(string id, string savedName)
         {
-            string[] words = Loc.UnitName(unit.Id, unit.UnitName).Split(' ');
+            string[] words = Loc.UnitName(id, savedName).Split(' ');
             if (words.Length < 2) return words[0];
-            if (!unit.Id.Contains("_Recruit_")) return string.Join(" ", words, 0, words.Length - 1);
+            if (!id.Contains("_Recruit_")) return string.Join(" ", words, 0, words.Length - 1);
             int skip = words.Length > 2 && words[1] == "Recruit" ? 2 : 1;
             return string.Join(" ", words, skip, words.Length - skip);
         }
@@ -358,6 +396,7 @@ namespace Ending
         // 지난 리그의 쪽. 처음 볼 때만 도장을 찍는다
         private IEnumerator OpenRecord(bool opened)
         {
+            stage = Stage.Record;
             PlayerPrefs.SetString(SeenKey, story.Signature);
             PlayerPrefs.Save();
             skipButton.gameObject.SetActive(false);
@@ -391,6 +430,30 @@ namespace Ending
             scene.localScale = Vector3.one * Mathf.Max(screen.width / scene.rect.width, screen.height / scene.rect.height);
         }
 
+        /// <summary>버튼이 아닌 곳을 누르면 지금 장면을 끝내고 다음 장면으로 간다.</summary>
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (advancing || !skipButton.gameObject.activeSelf) return;
+            advancing = true;
+            StopAllCoroutines();
+            StartCoroutine(Advance());
+        }
+
+        private IEnumerator Advance()
+        {
+            if (stage == Stage.Flip)
+            {
+                StartCoroutine(Fade(0f, SkipFade));
+                yield return OpenRecord(true);
+                yield break;
+            }
+            yield return Fade(1f, SkipFade);
+            celebration.SetActive(false);
+            memoryScreen.SetActive(false);
+            advancing = false;
+            yield return PlayFrom(stage + 1);
+        }
+
         private void Skip()
         {
             skipButton.gameObject.SetActive(false);
@@ -400,7 +463,7 @@ namespace Ending
 
         private IEnumerator SkipToRecord()
         {
-            yield return Fade(1f, .3f);
+            yield return Fade(1f, SkipFade);
             yield return OpenRecord(false);
         }
 
@@ -474,7 +537,7 @@ namespace Ending
         private void OnDestroy()
         {
             castLoader.ReleaseAll();
-            foeLoader.ReleaseAll();
+            momentLoader.ReleaseAll();
         }
     }
 }

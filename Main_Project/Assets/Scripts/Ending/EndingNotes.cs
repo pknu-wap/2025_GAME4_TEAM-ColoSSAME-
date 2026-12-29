@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Ending
 {
@@ -13,7 +14,7 @@ namespace Ending
         private readonly System.Random random;
         private readonly List<string> writers;
         private readonly Dictionary<MomentKind, int> next = new();
-        private int writer;
+        private readonly Dictionary<string, int> written = new();
 
         public EndingNotes(string signature, List<string> names)
         {
@@ -29,17 +30,32 @@ namespace Ending
             }
         }
 
-        public (string body, string author, string reply, string replier) Pick(Moment moment)
+        /// <summary>fighters는 그 장면에 출전한 용병 이름. 비어 있으면 지금 있는 용병 중에서 쓴 사람을 고른다.</summary>
+        public (string body, string author, string reply, string replier) Pick(Moment moment, List<string> fighters)
         {
             if (!next.TryGetValue(moment.Kind, out int index)) index = random.Next(Variants);
             next[moment.Kind] = index + 1;
             string key = moment.Kind.ToString().ToLowerInvariant() + "_" + (index % Variants + 1);
             string foe = Loc.TeamName(moment.Opponent), everyone = Loc.Get("ending_everyone");
-            string author = Writer(everyone);
-            string replier = ByEveryone.Contains(key) || writers.Count < 2 ? everyone : Writer(everyone);
+            List<string> names = fighters.Count > 0 ? fighters : writers;
+            string author = Writer(names, null) ?? everyone;
+            string replier = ByEveryone.Contains(key) ? everyone : Writer(names, author) ?? everyone;
             return (Loc.Get("ending_note_" + key, foe), author, Loc.Get("ending_reply_" + key, foe), replier);
         }
 
-        private string Writer(string fallback) => writers.Count == 0 ? fallback : writers[writer++ % writers.Count];
+        // 덜 쓴 사람부터 고르고, 쓴 횟수가 같으면 섞어 둔 순서를 따른다
+        private string Writer(List<string> names, string except)
+        {
+            string name = names.Where(n => n != except).OrderBy(n => written.GetValueOrDefault(n)).ThenBy(Order).FirstOrDefault();
+            if (name != null) written[name] = written.GetValueOrDefault(name) + 1;
+            return name;
+        }
+
+        // 이미 떠난 용병은 섞어 둔 목록에 없으므로 맨 뒤에 둔다
+        private int Order(string name)
+        {
+            int index = writers.IndexOf(name);
+            return index < 0 ? writers.Count : index;
+        }
     }
 }
