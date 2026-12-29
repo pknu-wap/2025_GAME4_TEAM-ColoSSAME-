@@ -44,6 +44,19 @@ public static class PixelFxProjectileSetup
         public float ImpactDepth = 0.1f; // 사라지는 순간 머리 위치에서 몸 안쪽으로
         public float ImpactHeight;       // 이펙트 기준점 높이 (그림이 기준점보다 위에 있으면 낮게)
         public float HitPush = 0.025f;   // 맞은 상대가 밀리는 거리 (근접 찌르기, 베기는 0.035)
+        public FamilyShot[] Families = { }; // 시전자 가문이 Key면 그림과 타격 이펙트를 바꿈 (PixelFxFamilyVisual)
+    }
+
+    // 가문별 투사체 그림 (크기는 기본 그림과 같음), 타격 이펙트. Cast가 없으면 시전 이펙트 안 띄움
+    private class FamilyShot
+    {
+        public string Key, Fx, Impact, Cast;
+        public float ImpactScale, ImpactHeight, ImpactLifetime, ImpactFade, ImpactSkip, CastScale;
+        public float FxScale = 1f; // 날아가는 그림 크기 (기본 그림의 몇 배)
+        public float Arc; // 포물선 높이 (날아갈 거리의 몇 배, 0이면 직선)
+        public string Extra; // 맞을 때 같이 띄울 이펙트
+        public float ExtraScale, ExtraHeight;
+        public bool Tint; // 파란 기준색 시트를 시전자 가문 색으로 (훈련병 공용)
     }
 
     // 원거리 맞는 반응: 근접보다 짧게 멈춤
@@ -62,6 +75,40 @@ public static class PixelFxProjectileSetup
         Impact = "atk-boom", ImpactScale = PixelArt, ImpactLifetime = 0.9f, ImpactFade = 0.3f, // 뒤쪽 연기는 잘라냄
         ImpactHeight = -0.2f, // 불덩이가 기준점보다 약 0.35 위에 그려짐 -> 중심이 발밑 근처
         HitPush = 0.035f, // 폭발이라 근접만큼
+        Families = new[]
+        {
+            // 아스트라: 별빛 탄환 (laser-bolt 가문 색), 맞으면 금빛 별 섬광 (crit-hit 가문 색)
+            new FamilyShot { Key = "Astra", Fx = "ast-shot", Impact = "ast-hit", ImpactScale = PixelArt * 0.55f, ImpactHeight = -0.25f, ImpactLifetime = 0.9f, ImpactFade = 0.3f },
+            // 녹스: 어둠 구체 (plasma-shot 보라), 맞으면 작은 어둠 폭발 (dark-explosion 0.35배, 터지는 순간부터)
+            new FamilyShot { Key = "Nox", Fx = "nox-shot", Impact = "nox-burst", ImpactScale = PixelArt * 0.35f, ImpactHeight = -0.25f, ImpactLifetime = 0.8f, ImpactFade = 0.3f, ImpactSkip = 0.6f },
+            // 풀게르: 번개 구슬, 맞은 몸 가운데에서 지직
+            new FamilyShot { Key = "Fulger", Fx = "ful-shot", Impact = "ful-burst", ImpactScale = PixelArt * 0.6f, ImpactHeight = 0f, ImpactLifetime = 0.8f, ImpactFade = 0.3f },
+            // 플로라: 작은 씨앗 탄, 맞으면 작은 타격 섬광과 잎 몇 장
+            new FamilyShot
+            {
+                Key = "Flora", Fx = "flo-shot", FxScale = 0.7f, Impact = "flo-hit", ImpactScale = PixelArt * 0.45f, ImpactHeight = -0.2f, ImpactLifetime = 0.9f, ImpactFade = 0.3f,
+                Extra = "flo-tear", ExtraScale = PixelArt * 0.5f, ExtraHeight = 0.05f,
+            },
+            // 마레: 물방울 탄, 맞으면 작은 타격 섬광과 물 튀김
+            new FamilyShot
+            {
+                Key = "Mare", Fx = "mar-drop", FxScale = 0.8f, Impact = "mar-hit", ImpactScale = PixelArt * 0.45f, ImpactHeight = -0.2f, ImpactLifetime = 0.9f, ImpactFade = 0.3f,
+                Extra = "mar-splash", ExtraScale = PixelArt * 0.45f, ExtraHeight = -0.12f,
+            },
+            // 테라: 회전하는 각진 암석 탄, 맞으면 황금 균열 섬광과 바위 조각 파편
+            new FamilyShot
+            {
+                Key = "Terra", Fx = "ter-shot", FxScale = 0.95f, Impact = "ter-hit", ImpactScale = PixelArt * 0.55f, ImpactHeight = -0.2f, ImpactLifetime = 0.9f, ImpactFade = 0.3f,
+            },
+            // 루멘: 리본 꼬리를 끌며 휘어 나는 빛의 마법탄 (magic-missile 금색), 맞으면 몸 가운데서 빛 고리
+            new FamilyShot { Key = "Lumen", Fx = "lum-shot", Impact = "lum-pop", ImpactScale = PixelArt * 0.8f, ImpactHeight = 0.03f, ImpactLifetime = 0.9f, ImpactFade = 0.3f },
+            // 카이루스: 드릴처럼 감기며 나는 바람 나선, 맞으면 바람이 풀리며 몸을 휘감음
+            new FamilyShot { Key = "Caelus", Fx = "cae-shot", Impact = "cae-hit", ImpactScale = PixelArt, ImpactHeight = -0.25f, ImpactLifetime = 0.66f, ImpactFade = 0.15f },
+            // 훈련병 마법사 공용: 고리가 도는 마력 구슬, 맞으면 작게 터짐. 색은 가문 색
+            new FamilyShot { Key = PixelFxFamilyColors.Recruit, Tint = true, Fx = "rec-shot", Impact = "rec-pop", ImpactScale = PixelArt, ImpactHeight = -0.25f, ImpactLifetime = 0.6f, ImpactFade = 0.15f },
+            // 모르스: 포물선으로 던지는 핏빛 구슬, 맞으면 터지며 핏방울이 튐
+            new FamilyShot { Key = "Mors", Fx = "mor-orb", Arc = 0.12f, Impact = "mor-splat", ImpactScale = PixelArt, ImpactHeight = 0.03f, ImpactLifetime = 0.7f, ImpactFade = 0.15f },
+        },
     };
 
     private static readonly Projectile Arrow = new()
@@ -107,6 +154,7 @@ public static class PixelFxProjectileSetup
         public float Windup; // 공격 모션에서 무기가 내려오는 순간
         public int AnimationIndex = -1; // 0 이상이면 평타 모션도 바꿈 (유닛 프리팹 AttackIndex와 맞출 것)
         public StrikeFx[] Effects;
+        public bool Family; // 켜면 시전자 가문 색으로 (PixelFxFamilyColors, 파란 기준색 시트만)
     }
 
     // 맞는 반응: pixelfx push(허수아비 흔들림 세기) 1당 밀리는 거리 (월드), 번쩍이는 시간
@@ -121,7 +169,7 @@ public static class PixelFxProjectileSetup
     {
         new()
         {
-            Prefab = "Gladiator_NormalAttack", Skill = "Gladiator_NormalAttack", Windup = MeleeWindup,
+            Prefab = "Gladiator_NormalAttack", Skill = "Gladiator_NormalAttack", Windup = MeleeWindup, Family = true, // 스킬과 같이 가문 색
             Effects = new[]
             {
                 new StrikeFx { Fx = "atk-slash", FromOwner = true, Scale = PixelArt, X = 0.15f, Y = -0.45f, Lifetime = 0.45f, Fade = 0.2f },
@@ -152,7 +200,7 @@ public static class PixelFxProjectileSetup
     public static void Apply()
     {
         // 쓰는 시트는 매번 다시 가져옴
-        foreach (var n in new[] { Fireball, Arrow, Holy }.SelectMany(p => new[] { p.Fx, p.Cast, p.Impact })
+        foreach (var n in new[] { Fireball, Arrow, Holy }.SelectMany(p => new[] { p.Fx, p.Cast, p.Impact }.Concat(p.Families.SelectMany(f => new[] { f.Fx, f.Impact, f.Cast, f.Extra })))
                      .Concat(Strikes.SelectMany(st => st.Effects.Select(e => e.Fx))).Where(n => !string.IsNullOrEmpty(n)).Distinct())
             PixelFxImporter.ImportSheet(n);
         AssetDatabase.SaveAssets();
@@ -204,7 +252,7 @@ public static class PixelFxProjectileSetup
                 return new PixelFxStrike.Entry
                 {
                     effect = fx, fromOwner = e.FromOwner, offset = new Vector2(e.X, e.Y), scale = e.Scale, delay = e.Delay,
-                    lifetime = e.Lifetime, fade = e.Fade, speed = e.Speed, sortingOrder = SortingOrder + 10, maxTilt = e.MaxTilt,
+                    lifetime = e.Lifetime, fade = e.Fade, speed = e.Speed, sortingOrder = SortingOrder + 10, maxTilt = e.MaxTilt, family = s.Family,
                 };
             }).ToArray();
             strike.hits = s.Effects.SelectMany(ReadHits).ToArray();
@@ -348,6 +396,30 @@ public static class PixelFxProjectileSetup
             impact.hitFreeze = RangedFreeze;
             impact.hitPush = p.HitPush;
             if (impact.effect == null) Debug.LogWarning($"pixelfx: {p.Impact} 프리팹 없음");
+
+            // 가문별 그림
+            root.TryGetComponent<PixelFxFamilyVisual>(out var family);
+            if (p.Families.Length > 0)
+            {
+                if (!family) family = root.AddComponent<PixelFxFamilyVisual>();
+                family.visual = vis.GetComponent<Animator>();
+                family.variants = p.Families.Select(f => new PixelFxFamilyVisual.Variant
+                {
+                    family = f.Key,
+                    controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>($"{FxDir}/Animations/{f.Fx}.controller"),
+                    sprite = AssetDatabase.LoadAllAssetsAtPath($"{FxDir}/Sheets/{f.Fx}.png").OfType<Sprite>().FirstOrDefault(sp => sp.name == $"{f.Fx}_000"),
+                    impact = AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{f.Impact}.prefab"),
+                    impactScale = f.ImpactScale, impactHeight = f.ImpactHeight, impactLifetime = f.ImpactLifetime, impactFade = f.ImpactFade, impactSkip = f.ImpactSkip,
+                    cast = string.IsNullOrEmpty(f.Cast) ? null : AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{f.Cast}.prefab"),
+                    castScale = f.CastScale,
+                    visualScale = f.FxScale, arc = f.Arc,
+                    extra = string.IsNullOrEmpty(f.Extra) ? null : AssetDatabase.LoadAssetAtPath<GameObject>($"{FxDir}/Prefabs/{f.Extra}.prefab"),
+                    extraScale = f.ExtraScale, extraHeight = f.ExtraHeight, tint = f.Tint,
+                }).ToArray();
+                foreach (var v in family.variants)
+                    if (!v.controller || !v.impact) Debug.LogWarning($"pixelfx: {v.family} 평타 시트 없음");
+            }
+            else if (family) Object.DestroyImmediate(family, true);
 
             var move = root.GetComponent<ProjectileBase>();
             if (move)
