@@ -2,10 +2,10 @@ using System.Collections.Generic;
 
 namespace Ending
 {
-    /// <summary>책에 숨은 글. 장면 종류마다 3개씩 있고, 같은 리그에서는 늘 같은 글이 나온다.</summary>
+    /// <summary>책에 숨은 글. 장면 종류마다 5개씩 있고, 같은 리그에서는 늘 같은 글이 나온다.</summary>
     public class EndingNotes
     {
-        private const int Variants = 3;
+        private const int Variants = 5;
 
         // 답글을 한 사람이 아니라 모두가 쓴 것
         private static readonly HashSet<string> ByEveryone = new() { "streak_1" };

@@ -76,7 +76,7 @@ namespace Ending
                 left[i] = shotCamera.Shoot(pictureTemplate);
 
                 var note = notes.Pick(moment);
-                noteTemplate.Fill(story, moment, note.body, note.author, note.reply, note.replier, i);
+                noteTemplate.Fill(moment, note.body, note.author, note.reply, note.replier, i);
                 right[i] = shotCamera.Shoot((RectTransform)noteTemplate.transform, noteTemplate.PlaceAuthor);
                 yield return null;
             }

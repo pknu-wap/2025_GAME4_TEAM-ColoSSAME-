@@ -92,8 +92,6 @@ namespace Ending
         [SerializeField] private GameObject corner;
         [SerializeField] private Button rankButton;
         [SerializeField] private TMP_Text rankText;
-        [SerializeField] private Button quitButton;
-        [SerializeField] private TMP_Text quitText;
         [SerializeField] private GameObject standings;
         [SerializeField] private TMP_Text standingsTitle;
         [SerializeField] private Button standingsClose;
@@ -135,7 +133,6 @@ namespace Ending
             nextButton.onClick.AddListener(() => Browse(1));
             chapterButton.onClick.AddListener(() => Browse(1));
             startButton.onClick.AddListener(() => Leave(() => owner.OnClickNextLeague()));
-            quitButton.onClick.AddListener(() => Leave(() => SceneTransition.Instance.Load("MainMenu")));
             rankButton.onClick.AddListener(() => standings.SetActive(true));
             standingsClose.onClick.AddListener(() => standings.SetActive(false));
 
@@ -241,7 +238,6 @@ namespace Ending
             prevText.text = Loc.Get("ending_prev");
             nextText.text = Loc.Get("ending_next_page");
             rankText.text = Loc.Get("ending_standings");
-            quitText.text = Loc.Get("menu_quit_game");
             standingsTitle.text = Loc.Get("ending_standings");
             standingsCloseText.text = Loc.Get("ending_close");
 

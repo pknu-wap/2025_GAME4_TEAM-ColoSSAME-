@@ -45,7 +45,6 @@ namespace Ending
         /// <summary>같은 리그인지 구분하는 값. 다시 불러왔을 때 축하를 또 보여 주지 않는 데 쓴다.</summary>
         public string Signature => $"{Team.id}-{Tier}-" + string.Concat(Enumerable.Range(1, Rounds).Select(r => $"{foes[r]?.id}{Mark(r)}"));
 
-        public LeagueQuery.Outcome Result(int round) => results[round];
         public Team Foe(int round) => foes[round];
 
         public LeagueStory(League league)
