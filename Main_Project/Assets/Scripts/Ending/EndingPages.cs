@@ -8,11 +8,13 @@ namespace Ending
 {
     /// <summary>
     /// 책의 쪽 틀. 리그 기록을 채운 뒤 한 쪽씩 찍어 EndingBook에 넘긴다.
-    /// 순서: 회상 장면마다 한 장 → 리그 기록 → 다음 리그 준비
+    /// 순서: 회상 장면마다 한 장 → 리그 기록 → 다음 리그 준비 (우승하지 못했으면 아직 쓰지 않은 첫 장)
     /// </summary>
     public class EndingPages : MonoBehaviour
     {
         private const int Thumbs = 3;
+        private static readonly Color Paper = new Color32(245, 203, 155, 255); // 사진이 없는 자리
+        private const int CloseGap = 10; // 승점 차이가 이보다 작으면 아쉽게 놓친 것으로 본다
 
         [SerializeField] private EndingCamera shotCamera;
 
@@ -30,6 +32,7 @@ namespace Ending
         [SerializeField] private TMP_Text recordCaption;
         [SerializeField] private RectTransform recordRight;
         [SerializeField] private TMP_Text recordTitle;
+        [SerializeField] private RectTransform recordRule;
         [SerializeField] private TMP_Text[] recordNames;  // 리그 성적, 경기 보상, 리그 MVP, 리그의 순간
         [SerializeField] private TMP_Text[] recordValues; // 리그 성적, 경기 보상, 리그 MVP
         [SerializeField] private RawImage mvpFace;
@@ -78,9 +81,22 @@ namespace Ending
             right[count] = shotCamera.Shoot(recordRight);
             yield return null;
 
-            FillNext(story, cast);
-            left[count + 1] = shotCamera.Shoot(nextLeft);
-            right[count + 1] = shotCamera.Shoot(nextRight);
+            if (story.Won)
+            {
+                FillNext(story, cast);
+                left[count + 1] = shotCamera.Shoot(nextLeft);
+                right[count + 1] = shotCamera.Shoot(nextRight);
+            }
+            else
+            {
+                // 제목과 빈 사진 틀만 남긴다
+                recordImage.texture = null;
+                recordImage.color = Paper;
+                recordCaption.text = "";
+                foreach (Transform part in recordRight) part.gameObject.SetActive(part == recordTitle.transform || part == recordRule);
+                left[count + 1] = shotCamera.Shoot(recordLeft);
+                right[count + 1] = shotCamera.Shoot(recordRight);
+            }
             book.SetPages(left, right);
         }
 
@@ -88,16 +104,18 @@ namespace Ending
         {
             recordImage.texture = celebration;
             recordChapter.text = Loc.Get("ending_chapter", story.Tier, LeagueManager.Instance.GetTierName(story.Tier));
-            recordCaption.text = Loc.Get(story.FellAndRose ? "ending_caption_rise" : "ending_caption_steady");
+            recordCaption.text = Caption(story);
             recordTitle.text = Loc.Get("ending_record");
-            Set(recordNames, "ending_record_score", "ending_record_reward", "ending_record_mvp", "ending_record_moments");
+            Set(recordNames, "ending_record_score", story.Won ? "ending_record_reward" : "ending_record_rank", "ending_record_mvp", "ending_record_moments");
             recordValues[0].text = Loc.Get("home_record_draw", story.Team.win, story.Team.draw, story.Team.lose);
-            recordValues[1].text = "+" + story.Reward.ToString("N0");
+            // 다시 도전하면 골드도 되돌아가므로, 우승하지 못했을 때는 보상 대신 순위를 적는다
+            recordValues[1].text = story.Won ? "+" + story.Reward.ToString("N0") : Loc.Get("ending_rank_value", story.Team.rank);
 
-            // 처음, 힘들었던 때(없으면 가운데), 가장 높이 오른 때
-            int count = story.Moments.Count, bad = story.Moments.FindIndex(m => m.Bad), top = story.Moments.FindLastIndex(m => m.Kind == MomentKind.Top);
+            // 처음, 힘들었던 때(없으면 가운데), 가장 높이 오른 때. 우승하지 못했으면 처음 대신 우승을 놓친 날
+            int count = story.Moments.Count, first = story.Won ? 0 : story.Moments.FindIndex(m => m.Kind == MomentKind.Missed);
+            int bad = story.Moments.FindIndex(m => m.Kind == MomentKind.Loss), top = story.Moments.FindLastIndex(m => m.Kind == MomentKind.Top);
             var picks = new List<int>();
-            foreach (int pick in new[] { 0, bad, top, count - 1, count / 2, 1, 2 })
+            foreach (int pick in new[] { first, bad, top, count - 1, count / 2, 1, 2 })
                 if (pick >= 0 && pick < count && picks.Count < Thumbs && !picks.Contains(pick)) picks.Add(pick);
             picks.Sort();
             for (int i = 0; i < Thumbs; i++)
@@ -109,6 +127,13 @@ namespace Ending
                 thumbImages[i].uvRect = new Rect(.12f, .02f, .76f, .681f); // 용병이 크게 보이게 가운데 아래쪽만 쓴다
                 thumbTexts[i].text = story.Moments[picks[i]].Short;
             }
+        }
+
+        private static string Caption(LeagueStory story)
+        {
+            if (story.Won) return Loc.Get(story.FellAndRose ? "ending_caption_rise" : "ending_caption_steady");
+            if (story.Gap <= 0) return Loc.Get("ending_caption_tie");
+            return story.Gap < CloseGap ? Loc.Get("ending_caption_close", story.Gap) : Loc.Get("ending_caption_far");
         }
 
         private void FillMvp(string mvpName, Sprite face)

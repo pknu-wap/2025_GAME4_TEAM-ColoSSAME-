@@ -11,8 +11,9 @@ using UnityEngine.UI;
 namespace Ending
 {
     /// <summary>
-    /// 리그 우승 화면.
-    /// 우승 축하 → 회상 → 이미 기록된 책장이 빠르게 넘어감 → 지난 리그의 쪽 → (누르면) 다음 리그 준비
+    /// 리그가 끝난 화면. 같은 책을 두 결말이 함께 쓴다.
+    /// 우승: 우승 축하 → 회상 → 이미 기록된 책장이 빠르게 넘어감 → 지난 리그의 쪽 → (누르면) 다음 리그 준비
+    /// 그 외: 노을 진 경기장 → 책장 넘어감 → 지난 리그의 쪽 → (다시 도전을 누르면) 책장이 거꾸로 넘어가 빈 첫 장
     /// 화면을 누르면 다음 장면으로, 건너뛰기를 누르면 지난 리그의 쪽으로 간다.
     /// 저장을 다시 불러왔을 때는 지난 리그의 쪽만 바로 보여 준다.
     /// </summary>
@@ -22,6 +23,7 @@ namespace Ending
         private const int CastCount = 7;
         private const int FoeCount = 3;
         private const float SkipFade = .3f;
+        private const float FloorCut = 72f;
 
         private enum Stage { Celebrate, Remember, Flip, Record }
 
@@ -33,6 +35,8 @@ namespace Ending
 
         [Header("장면을 보여 주는 시간 (초)")]
         [SerializeField, Min(0f)] private float celebrationSeconds = 3.5f;
+        [Tooltip("우승하지 못했을 때 경기장을 보여 주는 시간")]
+        [SerializeField, Min(0f)] private float defeatSeconds = 1.6f;
         [SerializeField, Min(0f)] private float introSeconds = 1.2f;
         [SerializeField, Min(.3f)] private float memorySeconds = 1.3f;
 
@@ -43,6 +47,8 @@ namespace Ending
         [SerializeField] private float[] pageFrame = { .1f, .05f, .05f, .05f, .05f, .1f };
         [Tooltip("앞 장·다음 장 버튼으로 넘길 때 그림 한 장의 시간")]
         [SerializeField] private float browseFrame = .13f;
+        [Tooltip("다시 도전할 때 거꾸로 넘기는 그림 한 장의 시간")]
+        [SerializeField] private float rewindFrame = .055f;
         [SerializeField, Range(0f, 1f)] private float pageVolume = .5f;
 
         [Header("화면")]
@@ -58,6 +64,11 @@ namespace Ending
         [SerializeField] private GameObject bookScreen;
         [SerializeField] private Button skipButton;
         [SerializeField] private TMP_Text skipText;
+
+        [Header("우승하지 못했을 때의 화면")]
+        [SerializeField] private RectTransform defeatScene;
+        [SerializeField] private EndingCast defeatCast;
+        [SerializeField] private Image defeatCrest;
 
         [Header("회상")]
         [SerializeField] private GameObject memoryScreen;
@@ -113,6 +124,10 @@ namespace Ending
         private static readonly Color Ink = new Color32(89, 42, 22, 255);
         private static readonly Color MyTeamInk = new Color32(140, 35, 24, 255);
 
+        private static readonly Color DefeatTitle = new Color32(233, 220, 203, 255);
+        private static readonly Color UnfinishedInk = new Color32(107, 86, 72, 255);
+        private const float UnfinishedStampSize = .86f, UnfinishedStampY = -655f; // 다시 도전 버튼이 커서 도장을 줄이고 올린다
+
         private readonly AddressableAssetLoader<Sprite> castLoader = new();
         private readonly AddressableAssetLoader<Sprite> momentLoader = new();
         private readonly List<Sprite> cast = new();
@@ -123,6 +138,8 @@ namespace Ending
         private bool leaving, advancing;
 
         private int RecordPage => story.Moments.Count;
+        private RectTransform Scene => story.Won ? celebrationScene : defeatScene;
+        private float stampSize = 1f;
 
         public static string RoundLabel(int from, int to) => from == to ? Loc.Get("league_round", from) : Loc.Get("ending_rounds", from, to);
 
@@ -131,6 +148,7 @@ namespace Ending
             owner = resultPanel;
             story = new LeagueStory(LeagueQuery.Current);
             FillTexts();
+            if (!story.Won) DressDefeat();
             HideAll();
             cover.alpha = 1f;
 
@@ -138,7 +156,7 @@ namespace Ending
             prevButton.onClick.AddListener(() => Browse(-1));
             nextButton.onClick.AddListener(() => Browse(1));
             chapterButton.onClick.AddListener(() => Browse(1));
-            startButton.onClick.AddListener(() => Leave(() => owner.OnClickNextLeague()));
+            startButton.onClick.AddListener(story.Won ? () => Leave(() => owner.OnClickNextLeague()) : Retry);
             rankButton.onClick.AddListener(() => standings.SetActive(true));
             standingsClose.onClick.AddListener(() => standings.SetActive(false));
 
@@ -162,7 +180,11 @@ namespace Ending
         private IEnumerator PlayFrom(Stage from)
         {
             for (stage = from; stage < Stage.Record; stage++)
+            {
+                // 여러 번 질 수 있으므로 우승했을 때만 길게 회상한다
+                if (stage == Stage.Remember && !story.Won) continue;
                 yield return stage switch { Stage.Celebrate => Celebrate(), Stage.Remember => Remember(), _ => FlipPages() };
+            }
         }
 
         // ---------- 준비: 용병 그림을 불러와 장면과 쪽을 미리 만든다 ----------
@@ -175,9 +197,9 @@ namespace Ending
                 if (cast.Count < CastCount) yield return LoadUnit(castLoader, unit.Id, cast);
             }
 
-            Sprite crest = crests[Mathf.Clamp(story.Team.id - 1, 0, crests.Length - 1)];
-            celebrationCrest.sprite = crest;
-            celebrationCast.Seat(cast);
+            Sprite crest = Crest(story.Team);
+            (story.Won ? celebrationCrest : defeatCrest).sprite = crest;
+            (story.Won ? celebrationCast : defeatCast).Seat(cast);
 
             List<RenderTexture> memories = new(), pictures = new(); // 회상에 쓰는 넓은 그림, 책에 넣는 사진
             foreach (Moment moment in story.Moments)
@@ -190,9 +212,13 @@ namespace Ending
                 // 크게 나오는 자리에는 서 있는 용병을 먼저 세운다 (같으면 활약이 큰 순서)
                 allies = allies.OrderBy(a => a.Fell == true).ToList();
                 foes = foes.OrderBy(a => a.Fell == true).ToList();
-                picture.Compose(moment.Kind, allies, foes, crest, false);
-                memories.Add(shotCamera.Shoot(picture.Root));
-                picture.Compose(moment.Kind, allies, foes, crest, true);
+                Sprite flag = moment.Kind == MomentKind.Missed ? Crest(story.Champion) : crest;
+                if (story.Won)
+                {
+                    picture.Compose(moment.Kind, allies, foes, flag, false);
+                    memories.Add(shotCamera.Shoot(picture.Root));
+                }
+                picture.Compose(moment.Kind, allies, foes, flag, true);
                 pictures.Add(shotCamera.Shoot(picture.Root, null, EndingPicture.BookArea));
                 yield return null;
             }
@@ -205,7 +231,7 @@ namespace Ending
             }
             roundLine.SetRounds(story.Rounds, story.Moments.Select(Middle));
 
-            Texture shot = shotCamera.Shoot(celebrationScene);
+            Texture shot = shotCamera.Shoot(Scene);
             var mvp = new List<Sprite>();
             if (story.Mvp != null) yield return LoadUnit(castLoader, story.Mvp, mvp);
             yield return pages.Build(book, story, pictures, shot, cast, new EndingNotes(story.Signature, castNames),
@@ -213,8 +239,15 @@ namespace Ending
             pictures.ForEach(shotCamera.Release); // 쪽 그림에 이미 들어갔다
         }
 
+        private Sprite Crest(Team team) => crests[Mathf.Clamp(team.id - 1, 0, crests.Length - 1)];
+
         private IEnumerator LoadFoes(Moment moment, List<EndingPicture.Actor> foes)
         {
+            if (moment.Kind == MomentKind.Missed)
+            {
+                foreach (string id in Strongest(story.Champion).Take(FoeCount).ToList()) yield return LoadActor(id, false, foes);
+                yield break;
+            }
             // 연속 기록은 라운드마다 한 명씩, 한 경기는 그 가문에서 세 명
             var ids = new HashSet<string>();
             int take = moment.From == moment.To ? FoeCount : 1;
@@ -289,6 +322,20 @@ namespace Ending
             }
         }
 
+        // 우승용 글과 도장을 우승하지 못했을 때의 모습으로 바꾼다
+        private void DressDefeat()
+        {
+            celebrationLeague.text = Loc.Get("ending_title_lost", story.Tier, LeagueManager.Instance.GetTierName(story.Tier), story.Team.rank);
+            celebrationLeague.color = DefeatTitle;
+            startText.text = Loc.Get("ending_retry");
+            startTier.text = Loc.Get("ending_retry_sub");
+            stampText.text = Loc.Get("ending_stamp_lost");
+            foreach (Graphic part in stamp.GetComponentsInChildren<Graphic>(true)) part.color = UnfinishedInk;
+            var place = (RectTransform)stamp.transform;
+            place.anchoredPosition = new Vector2(place.anchoredPosition.x, UnfinishedStampY);
+            stampSize = UnfinishedStampSize;
+        }
+
         private void HideAll()
         {
             foreach (GameObject part in new[] { celebration, memoryScreen, bookScreen, corner, standings, stamp.gameObject, skipButton.gameObject,
@@ -300,16 +347,19 @@ namespace Ending
         private IEnumerator Celebrate()
         {
             celebration.SetActive(true);
-            FillScreen(celebrationScene);
+            celebrationScene.gameObject.SetActive(story.Won);
+            defeatScene.gameObject.SetActive(!story.Won);
+            FillScreen(Scene);
             celebrationTitleGroup.alpha = 0f;
-            StartCoroutine(Fade(0f, .35f));
-            yield return EndingBook.Wait(.4f);
-            yield return Animate(.35f, t =>
+            StartCoroutine(Fade(0f, story.Won ? .35f : fadeInSeconds));
+            yield return EndingBook.Wait(story.Won ? .4f : 1f);
+            if (!story.Won) yield return Animate(.7f, t => celebrationTitleGroup.alpha = t);
+            else yield return Animate(.35f, t =>
             {
                 celebrationTitleGroup.alpha = Mathf.Clamp01(t * 1.8f);
                 celebrationTitle.localScale = Vector3.one * (1f + 2.7f * Mathf.Pow(t - 1f, 3f) + 1.7f * (t - 1f) * (t - 1f));
             });
-            yield return EndingBook.Wait(celebrationSeconds);
+            yield return EndingBook.Wait(story.Won ? celebrationSeconds : defeatSeconds);
             yield return Fade(1f, fadeOutSeconds);
             celebration.SetActive(false);
         }
@@ -411,7 +461,7 @@ namespace Ending
                 yield return Animate(.18f, t =>
                 {
                     stamp.alpha = .9f * t;
-                    stamp.transform.localScale = Vector3.one * Mathf.Lerp(2.4f, 1f, t * t);
+                    stamp.transform.localScale = Vector3.one * (stampSize * Mathf.Lerp(2.4f, 1f, t * t));
                 });
                 yield return EndingBook.Wait(.3f);
                 ShowControls();
@@ -423,11 +473,14 @@ namespace Ending
             }
         }
 
-        // 화면 비율이 16:9가 아니면 장면을 키워 빈 곳이 없게 한다 (발밑 기준이라 하늘 쪽이 잘린다)
+        // 화면 비율이 16:9가 아니면 장면을 키워 빈 곳이 없게 한다. 잘리는 곳은 하늘 쪽이지만, 문장이 제목에 닿지 않게 발밑의 바닥도 조금 자른다
         private static void FillScreen(RectTransform scene)
         {
             Rect screen = ((RectTransform)scene.parent).rect;
-            scene.localScale = Vector3.one * Mathf.Max(screen.width / scene.rect.width, screen.height / scene.rect.height);
+            float scale = Mathf.Max(screen.width / scene.rect.width, screen.height / scene.rect.height);
+            float cut = scene.rect.height * scale - screen.height;
+            scene.localScale = Vector3.one * scale;
+            scene.anchoredPosition = Vector2.down * Mathf.Min(cut, FloorCut * scale);
         }
 
         /// <summary>버튼이 아닌 곳을 누르면 지금 장면을 끝내고 다음 장면으로 간다.</summary>
@@ -491,16 +544,36 @@ namespace Ending
             corner.SetActive(true);
             stamp.gameObject.SetActive(record);
             stamp.alpha = .9f;
-            stamp.transform.localScale = Vector3.one;
-            chapterButton.gameObject.SetActive(record);
-            startButton.gameObject.SetActive(book.Page == RecordPage + 1);
+            stamp.transform.localScale = Vector3.one * stampSize;
+            chapterButton.gameObject.SetActive(record && story.Won);
+            startButton.gameObject.SetActive(story.Won ? book.Page == RecordPage + 1 : record);
             prevButton.gameObject.SetActive(book.Page > 0);
             nextButton.gameObject.SetActive(book.Page < RecordPage);
         }
 
+        private bool CanLeave => !leaving && !book.Turning && (SceneTransition.Instance == null || !SceneTransition.Instance.IsBusy);
+
+        // 리그가 처음으로 되돌아가는 것에 맞춰 책장도 거꾸로 넘어가 빈 첫 장에서 멈춘다
+        private void Retry()
+        {
+            if (!CanLeave) return;
+            leaving = true;
+            HideControls();
+            corner.SetActive(false);
+            StartCoroutine(Rewind());
+        }
+
+        private IEnumerator Rewind()
+        {
+            book.Replace(0, RecordPage + 1);
+            while (book.Page > 0) yield return book.Turn(-1, rewindFrame, book.Page % 2 == 0 ? pageVolume : 0f);
+            yield return EndingBook.Wait(.8f);
+            yield return FadeAndLeave(owner.OnClickRetry);
+        }
+
         private void Leave(System.Action then)
         {
-            if (leaving || book.Turning || (SceneTransition.Instance != null && SceneTransition.Instance.IsBusy)) return;
+            if (!CanLeave) return;
             leaving = true;
             StartCoroutine(FadeAndLeave(then));
         }

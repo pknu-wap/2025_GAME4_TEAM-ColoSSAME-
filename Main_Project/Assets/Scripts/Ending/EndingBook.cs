@@ -40,6 +40,13 @@ namespace Ending
             rights = right;
         }
 
+        /// <summary>page쪽의 내용을 other쪽의 내용으로 바꾼다.</summary>
+        public void Replace(int page, int other)
+        {
+            lefts[page] = lefts[other];
+            rights[page] = rights[other];
+        }
+
         public void Show(int page)
         {
             Page = page;

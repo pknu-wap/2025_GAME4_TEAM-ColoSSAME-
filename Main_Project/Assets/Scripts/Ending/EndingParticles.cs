@@ -3,15 +3,16 @@ using UnityEngine.UI;
 
 namespace Ending
 {
-    /// <summary>폭죽, 불씨, 색종이를 작은 네모로 그린다. 좌표는 왼쪽 위가 (0, 0)이고 아래로 갈수록 커진다.</summary>
+    /// <summary>폭죽, 불씨, 색종이, 낙엽을 작은 네모로 그린다. 좌표는 왼쪽 위가 (0, 0)이고 아래로 갈수록 커진다.</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public class EndingParticles : MaskableGraphic
     {
-        public enum Mode { Fireworks, Embers, Confetti }
+        public enum Mode { Fireworks, Embers, Confetti, Leaves }
 
         [SerializeField] private Mode mode;
 
         private static readonly Color32[] Papers = { new(255, 217, 138, 255), new(226, 84, 60, 255), new(255, 243, 216, 255), new(127, 196, 184, 255) };
+        private static readonly Color32[] Leaves = { new(143, 42, 32, 204), new(181, 82, 44, 204), new(109, 35, 32, 204) };
         private static readonly (float x, float y, float r, Color c, float delay)[] Bursts =
         {
             (330f, 250f, 190f, new Color32(255, 122, 90, 255), 0f), (1590f, 230f, 210f, new Color32(255, 212, 90, 255), .45f),
@@ -36,6 +37,13 @@ namespace Ending
                     Quad(vh, Mathf.Repeat(n * 173 + Mathf.Sin(Clock + n) * 30f, 1920f), 1080f - Mathf.Repeat(Clock * (40 + n % 5 * 16) + n * 97, 1120f), 5f, 5f, new Color32(255, 180, 90, 128));
             if (mode == Mode.Confetti)
                 for (int n = 0; n < 60; n++) Quad(vh, n * 223 % 1000, n * 137 % 560, 8 + n % 3 * 2, 6f, Papers[n % 4]);
+            if (mode == Mode.Leaves)
+                for (int n = 0; n < 34; n++)
+                {
+                    float size = n % 3 == 0 ? 12f : 8f, x = Mathf.Repeat(n * 233 - Clock * (46 + n % 4 * 14), 1980f) - 30f;
+                    float y = Mathf.Repeat(n * 131 + Clock * (38 + n % 5 * 12), 1140f) - 30f + Mathf.Sin(Clock * 1.5f + n) * 14f;
+                    Quad(vh, Mathf.Round(x / 4f) * 4f, Mathf.Round(y / 4f) * 4f, size, size * .5f, Leaves[n % 3]);
+                }
         }
 
         private void Burst(VertexHelper vh, float x, float y, float radius, Color c, float phase)

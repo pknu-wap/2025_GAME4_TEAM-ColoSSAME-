@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Ending
 {
-    public enum MomentKind { FirstWin, Loss, Streak, Revenge, Top, Clinch, Calm }
+    public enum MomentKind { FirstWin, Loss, Streak, Revenge, Top, Clinch, Calm, Missed }
 
     /// <summary>회상 한 장면. From~To는 그 일이 있었던 라운드.</summary>
     public class Moment
@@ -15,7 +15,7 @@ namespace Ending
         public string Short;
         public Team Opponent;
         public bool Won; // 이긴 경기 (여러 라운드면 마지막 경기)
-        public bool Bad => Kind == MomentKind.Loss;
+        public bool Bad => Kind is MomentKind.Loss or MomentKind.Missed;
     }
 
     /// <summary>
@@ -34,6 +34,8 @@ namespace Ending
         public readonly Team Team;
         public readonly int Tier;
         public readonly bool FellAndRose;
+        public readonly Team Champion; // 우승한 가문
+        public readonly int Gap;       // 1위와의 승점 차이
 
         private readonly LeagueQuery.Outcome[] results; // [라운드]
         private readonly Team[] foes;
@@ -45,6 +47,8 @@ namespace Ending
 
         /// <summary>같은 리그인지 구분하는 값. 다시 불러왔을 때 축하를 또 보여 주지 않는 데 쓴다.</summary>
         public string Signature => $"{Team.id}-{Tier}-" + string.Concat(Enumerable.Range(1, Rounds).Select(r => $"{foes[r]?.id}{Mark(r)}"));
+
+        public bool Won => Champion == Team;
 
         public Team Foe(int round) => foes[round];
 
@@ -68,6 +72,8 @@ namespace Ending
             Team = league.teams.Find(t => t.id == league.settings.playerTeamId);
             Tier = league.settings.tier;
             Rounds = Team.played;
+            Champion = Team.rank == 1 ? Team : league.teams.OrderBy(t => t.rank).First(t => t != Team);
+            Gap = Champion.points - Team.points;
             results = new LeagueQuery.Outcome[Rounds + 1];
             foes = new Team[Rounds + 1];
             fighters = new List<FighterRecord>[Rounds + 1];
@@ -88,14 +94,14 @@ namespace Ending
             FellAndRose = Team.lose > 0;
         }
 
-        // 라운드마다 순위를 다시 계산하고, 남은 경기를 모두 져도 1위인 첫 라운드를 돌려준다
+        // 라운드마다 순위를 다시 계산하고, 우승이 정해진 첫 라운드를 돌려준다 (남은 경기를 모두 져도 1위이거나, 모두 이겨도 1위가 될 수 없을 때)
         private int ReplaySeason(League league)
         {
             PointRule rule = league.settings.pointRule;
             var points = league.teams.ToDictionary(t => t.id, t => 0);
             var goals = league.teams.ToDictionary(t => t.id, t => 0);
             var scored = league.teams.ToDictionary(t => t.id, t => 0);
-            int me = Team.id, clinch = 0;
+            int me = Team.id, decided = 0;
 
             for (int r = 1; r <= Rounds; r++)
             {
@@ -111,9 +117,10 @@ namespace Ending
                 ranks[r] = 1 + points.Keys.Count(id => id != me &&
                     (points[id], goals[id], scored[id]).CompareTo((points[me], goals[me], scored[me])) > 0);
                 int best = points.Where(p => p.Key != me).Select(p => p.Value).DefaultIfEmpty(0).Max();
-                if (clinch == 0 && points[me] > best + rule.win * (Rounds - r)) clinch = r;
+                int left = rule.win * (Rounds - r);
+                if (decided == 0 && (Won ? points[me] > best + left : points[me] + left < best)) decided = r;
             }
-            return clinch == 0 ? Rounds : clinch;
+            return decided == 0 ? Rounds : decided;
 
             void Add(int id, int mine, int theirs)
             {
@@ -124,9 +131,10 @@ namespace Ending
             }
         }
 
-        private void Pick(int clinch)
+        private void Pick(int decided)
         {
-            Take(MomentKind.Clinch, clinch, clinch, Loc.Get(clinch == Rounds ? "ending_m_clinch_last" : "ending_m_clinch"), Loc.Get("ending_s_clinch"));
+            if (Won) Take(MomentKind.Clinch, decided, decided, Loc.Get(decided == Rounds ? "ending_m_clinch_last" : "ending_m_clinch"), Loc.Get("ending_s_clinch"));
+            else Take(MomentKind.Missed, decided, decided, Loc.Get(decided == Rounds ? "ending_m_missed_last" : "ending_m_missed"), Loc.Get("ending_s_missed"), Champion);
 
             var lose = LongestRun(LeagueQuery.Outcome.Lose);
             int losses = lose.to - lose.from + 1;
@@ -158,10 +166,10 @@ namespace Ending
             // 1위를 내줬다가 마지막으로 되찾은 라운드
             int back = Rounds;
             while (back > 1 && ranks[back - 1] == 1) back--;
-            if (top > 0 && back > top) Take(MomentKind.Top, back, back, Loc.Get("ending_m_retake"), Loc.Get("ending_s_retake"));
+            if (Won && top > 0 && back > top) Take(MomentKind.Top, back, back, Loc.Get("ending_m_retake"), Loc.Get("ending_s_retake"));
 
             if (results[Rounds] == LeagueQuery.Outcome.Win)
-                Take(MomentKind.Clinch, Rounds, Rounds, Loc.Get("ending_m_final"), Loc.Get("ending_s_final"));
+                Take(Won ? MomentKind.Clinch : MomentKind.Calm, Rounds, Rounds, Loc.Get("ending_m_final"), Loc.Get("ending_s_final"));
 
             // 남은 자리는 다른 장면에서 가장 멀리 떨어진 경기로 채운다 (이긴 경기 먼저)
             while (Moments.Count < MomentCount)
@@ -181,12 +189,12 @@ namespace Ending
 
         private int FirstRound(Func<int, bool> match) => Enumerable.Range(1, Rounds).FirstOrDefault(match);
 
-        private bool Take(MomentKind kind, int from, int to, string title, string shortTitle)
+        private bool Take(MomentKind kind, int from, int to, string title, string shortTitle, Team opponent = null)
         {
             if (Moments.Count >= MomentCount) return false;
             for (int r = from; r <= to; r++) if (used[r]) return false;
             for (int r = from; r <= to; r++) used[r] = true;
-            Moments.Add(new Moment { Kind = kind, From = from, To = to, Title = title, Short = shortTitle, Opponent = foes[to], Won = results[to] == LeagueQuery.Outcome.Win });
+            Moments.Add(new Moment { Kind = kind, From = from, To = to, Title = title, Short = shortTitle, Opponent = opponent ?? foes[to], Won = results[to] == LeagueQuery.Outcome.Win });
             return true;
         }
 

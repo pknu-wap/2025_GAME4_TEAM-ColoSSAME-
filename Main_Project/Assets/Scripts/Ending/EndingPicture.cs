@@ -45,11 +45,12 @@ namespace Ending
         /// <summary>책에 넣을 때 찍는 부분. 위쪽 관중석까지 넣어 책 사진 비율에 맞춘다.</summary>
         public static readonly Rect BookArea = new(120f, -130f, 760f, 704f);
         private const float BookMargin = 20f;
+        private const float BannerCenter = 500f, MissedBanner = 690f; // 깃발의 가운데
 
         [SerializeField] private Image field;
         [SerializeField] private Image glow;
         [SerializeField] private Image veil;
-        [SerializeField] private GameObject banner;
+        [SerializeField] private RectTransform banner;
         [SerializeField] private Image crest;
         [SerializeField] private TMP_Text bannerText;
         [SerializeField] private GameObject confetti;
@@ -105,6 +106,16 @@ namespace Ending
                     new Pose(1, 130, 406, 140, true), new Pose(2, 120, 516, 140, true), new Pose(3, 250, 456, 140, true), new Pose(0, 430, 520, 300, true)
                 }
             },
+            // 뒤에는 우승한 가문이 깃발 아래에 서 있고, 우리는 어두운 앞쪽에서 지켜본다
+            [MomentKind.Missed] = new Look
+            {
+                Tint = Hex("E08A62"), Saturation = .75f, Veil = new Color32(60, 20, 30, 70), Glow = new Vector4(690, 190, 330, .3f),
+                Poses = new[]
+                {
+                    new Pose(-2, 600, 345, 96, true), new Pose(-1, 690, 362, 108, false), new Pose(-3, 785, 345, 96, false),
+                    new Pose(1, 290, 420, 135, true, 3), new Pose(3, 640, 535, 145, false, 3), new Pose(2, 290, 540, 150, true, 3), new Pose(0, 465, 520, 185, true, 3)
+                }
+            },
             [MomentKind.Calm] = new Look
             {
                 Tint = Hex("F2DFC4"), Saturation = .7f,
@@ -122,8 +133,9 @@ namespace Ending
             Look look = Looks[kind];
             Pose[] poses = System.Array.FindAll(look.Poses, p => p.Who < 0 ? -p.Who - 1 < foes.Count : p.Who < allies.Count);
             Actor Who(Pose p) => p.Who < 0 ? foes[-p.Who - 1] : allies[p.Who];
-            // 1위 깃발 아래의 단체 사진은 모두 서 있다
-            if (kind != MomentKind.Top) poses = System.Array.ConvertAll(poses, p => Settle(p, Who(p).Fell ?? p.Down));
+            // 1위 깃발이 있는 사진은 모두 서 있다
+            bool flag = kind is MomentKind.Top or MomentKind.Missed;
+            if (!flag) poses = System.Array.ConvertAll(poses, p => Settle(p, Who(p).Fell ?? p.Down));
             // 깃발은 가운데에 고정되어 있으므로 옆으로 옮기지 않는다
             (float squeeze, float shift) = forBook ? FitBook(poses, kind != MomentKind.Top) : (1f, 0f);
             if (fieldMaterial == null) field.material = fieldMaterial = new Material(tint);
@@ -136,7 +148,10 @@ namespace Ending
             glow.rectTransform.sizeDelta = Vector2.one * (look.Glow.z * 2f);
             glow.color = new Color(1f, .9f, .62f, look.Glow.w);
 
-            banner.SetActive(kind == MomentKind.Top);
+            banner.gameObject.SetActive(flag);
+            float bannerSize = kind == MomentKind.Missed ? .82f : 1f;
+            banner.localScale = new Vector3(bannerSize, bannerSize, 1f);
+            Place(banner, kind == MomentKind.Missed ? MissedBanner * squeeze + shift - BannerCenter * bannerSize : 0f, 0f);
             confetti.SetActive(kind == MomentKind.Clinch);
             var paper = (RectTransform)confetti.transform;
             Place(paper, 0f, forBook ? BookArea.y : 0f);
@@ -151,7 +166,7 @@ namespace Ending
                 Pose pose = poses[i];
                 units[i].sprite = Who(pose).Sprite;
                 units[i].material = pose.Down ? fallen : null;
-                units[i].color = pose.Down ? new Color(.68f, .68f, .68f) : Color.white;
+                units[i].color = pose.Down ? new Color(.68f, .68f, .68f) : kind == MomentKind.Missed && pose.Who >= 0 ? new Color(.76f, .72f, .74f) : Color.white;
                 RectTransform rect = units[i].rectTransform;
                 float k = pose.Size / UnitBody;
                 Place(rect, pose.X * squeeze + shift, pose.Y);
