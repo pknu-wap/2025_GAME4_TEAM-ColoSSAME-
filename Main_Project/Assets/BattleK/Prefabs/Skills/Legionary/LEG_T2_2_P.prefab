@@ -119,6 +119,8 @@ GameObject:
   - component: {fileID: 7065771161074425872}
   - component: {fileID: -3939174601915566128}
   - component: {fileID: 2726325737909538908}
+  - component: {fileID: 562714024176709536}
+  - component: {fileID: 6665200803702281777}
   m_Layer: 0
   m_Name: LEG_T2_2_P
   m_TagString: Untagged
@@ -232,33 +234,52 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cf7138c6872ce3d4cb74a99fbc1877fe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  effects:
-  - effect: {fileID: 3966770438389435572, guid: 083aa2bdd6f59d14c873b8cd227a7e40, type: 3}
-    fromOwner: 1
-    offset: {x: 0, y: -0.25}
-    scale: 0.7
-    delay: 0
-    lifetime: 0
-    fade: 0.3
-    speed: 1
-    sortingOrder: 60
-    maxTilt: 0
-    skip: 0
-    fly: 0
-    family: 0
-    atTarget: 0
-    allies: 0
-    notSelf: 0
-    follow: 0
+  effects: []
   onHit: []
-  hits:
-  - time: 0.15
-    flash: 0.06
-    freeze: 0.2
-    push: 0.0375
+  hits: []
   flashMaterial: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
   maxTilt: 45
   reactAll: 0
+--- !u!114 &562714024176709536
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7496547674212387651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55b9a895a8c613448b24b445f790c82f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  kind: 1
+  impact: 1.02
+  hold: 0
+  effects:
+  - {fileID: 1499565497831632265, guid: 69f73c3506e369a43bae5623d47230d1, type: 3}
+  - {fileID: 8724550999653833856, guid: 087bfefb30d0ca64fa5ea37284eb947f, type: 3}
+  - {fileID: 6405144203521075499, guid: e8b6220a3a6bb1542b365d06fbc93878, type: 3}
+  - {fileID: 3818093483177446696, guid: 6d2fa71e426e087488f15245f8156b4f, type: 3}
+  - {fileID: 5971122858359003946, guid: b2accd87279783d40b646fa9ad74f40a, type: 3}
+  orbs: []
+  phantom: {fileID: 2100000, guid: 35704291c02f39c4abae43e48f217ad7, type: 2}
+  part: {fileID: 2100000, guid: f3a9c3a425b9905409c1016f6b6c2a12, type: 2}
+  ramp: {fileID: 2100000, guid: 708333fa64cc38b4cb440f668e6bb043, type: 2}
+  flash: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
+--- !u!114 &6665200803702281777
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7496547674212387651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75a16bb27bf98e946989442bc563f740, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  delays: []
+  time: 1.02
 --- !u!1 &8106402918882637235
 GameObject:
   m_ObjectHideFlags: 0

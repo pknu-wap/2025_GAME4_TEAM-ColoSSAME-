@@ -26,6 +26,8 @@ MonoBehaviour:
   FollowSkillPrefab: 0
   SkillPrefabSpawnCount: 1
   SkillPrefabSpawnInterval: 0
+  LastSpawnInterval: 0
+  LastSpawnPrefab: {fileID: 0}
   WindupPrefab: {fileID: 0}
   WindupSpawnAt: 0
   WindupPrefabScale: 1
@@ -38,12 +40,22 @@ MonoBehaviour:
   MaxHitTargets: 1
   OwnerFrontDistance: 0.7
   SpawnAt: 3
-  WindupTime: 0.12
+  AlignmentType: 1
+  MaxYOffset: 0.4
+  UpAngle: 30
+  DownAngle: 30
+  RequireFacingTarget: 1
+  WindupTime: 0
   ActiveTime: 0.3
-  RecoveryTime: 0
+  RecoveryTime: 1.4
   SkillLogics:
   - rid: 8930349226388619288
-  AnimationIndex: 1
+  LastSpawnLogics: []
+  AnimationIndex: 5
+  BackStepIfCloserThan: 0
+  BackStepDistance: 1.2
+  BackStepDuration: 0.2
+  BackStepPrefab: {fileID: 0}
   references:
     version: 2
     RefIds:

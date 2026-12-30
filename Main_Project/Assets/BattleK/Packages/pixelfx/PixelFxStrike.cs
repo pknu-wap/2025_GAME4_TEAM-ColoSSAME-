@@ -27,6 +27,8 @@ public class PixelFxStrike : MonoBehaviour
         public float fly;           // 0보다 크면 시전자 쪽에서 상대 발밑 쪽으로 이만큼 걸려 날아감 (초)
         public bool family;         // 켜면 시전자 가문 색으로 칠함 (PixelFxFamilyColors)
         public bool familyBig;      // 넓은 그림용 가문 색으로 (검투사 궁극기)
+        public bool familyBow;      // 궁수 스킬용 가문 색으로
+        public float once;          // 0보다 크면 같은 시전자가 이 시간 안에 다시 띄우지 않음 (여러 발 중 첫 발에만)
         public bool atTarget;       // 켜면 스킬 대상(아군 포함) 발밑 기준
         public bool allies;         // 켜면 시전자 편 전원 발밑에 하나씩
         public bool notSelf;        // allies일 때 시전자는 뺌
@@ -40,6 +42,7 @@ public class PixelFxStrike : MonoBehaviour
         public Vector2 span;        // x가 0보다 크면 기준점에서 이만큼(시트 px, 아래가 +y) 떨어진 끝점이 상대에 닿게 늘이고 돌림 (번개 줄기)
         public float spanHeight;    // 끝점이 닿을 상대 높이 (유닛 기준점 위, 월드)
         public float arc;           // fly와 같이 쓰면 이만큼 위로 포물선을 그리며 상대를 따라가 spanHeight 높이에 떨어짐 (월드)
+        public float followFor;     // 0보다 크면 이만큼만 따라다니고 그 자리에 남음 (땅에 꽂히는 것)
         public float aim;           // 0보다 크면 fly로 나는 방향을 바라봄. 그림이 이미 아래로 기울어진 각도 (도)
     }
 
@@ -60,6 +63,21 @@ public class PixelFxStrike : MonoBehaviour
         public float push = 0.035f;
         public string[] onlyFor; // 비어 있지 않으면 시전자 가문이 이 중 하나일 때만 (가문마다 맞는 시점이 다를 때)
     }
+
+    private static readonly Dictionary<(Object, Object), float> Shown = new();
+
+    // 이 시전자가 gap초 안에 처음 쓰는 것인지 (여러 발 쏘는 스킬에서 첫 발만)
+    public static bool First(Object owner, Object what, float gap)
+    {
+        if (!owner) return true;
+        var key = (owner, what);
+        if (Shown.TryGetValue(key, out var at) && Time.time >= at && Time.time - at < gap) return false;
+        Shown[key] = Time.time;
+        return true;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetShown() => Shown.Clear();
 
     private static bool Allowed(Hit h, string family) =>
         h.onlyFor == null || h.onlyFor.Length == 0 || PixelFxFamilyColors.Has(h.onlyFor, family);
@@ -162,6 +180,7 @@ public class PixelFxStrike : MonoBehaviour
         foreach (var e in effects)
         {
             if (!e.effect || !Allowed(e, family)) continue;
+            if (e.once > 0f && !First(owner, e.effect, e.once)) continue;
             var limit = e.maxTilt >= 0f ? e.maxTilt : maxTilt;
             var tilt = Mathf.Clamp(aim, -limit, limit);
             var dest = victim ? victim.position : target;
@@ -205,6 +224,7 @@ public class PixelFxStrike : MonoBehaviour
         var follow = fx.AddComponent<Follow>();
         follow.target = at;
         follow.offset = fx.transform.position - at.position;
+        follow.time = e.followFor;
     }
 
     // 시전자와 같은 편(레이어)의 살아 있는 유닛 (AllAllyProcessor와 같은 기준)
@@ -265,7 +285,7 @@ public class PixelFxStrike : MonoBehaviour
         var pos = origin + Quaternion.Euler(0f, 0f, angle) * new Vector3(e.offset.x * dir, e.offset.y, 0f);
         var fx = PixelFxImpact.Spawn(e.effect, pos, e.scale, dir, e.sortingOrder, e.lifetime, e.fade, e.speed, angle);
         if (e.skip > 0f && fx.TryGetComponent<Animator>(out var anim)) anim.Update(e.skip / Mathf.Max(0.01f, e.speed));
-        if (e.family) PixelFxFamilyColors.Apply(fx, owner, e.familyBig);
+        if (e.family) PixelFxFamilyColors.Apply(fx, owner, e.familyBig, e.familyBow);
         if (e.grow > 0f || e.shrink > 0f)
         {
             var grow = fx.AddComponent<Grow>();
@@ -297,9 +317,13 @@ public class PixelFxStrike : MonoBehaviour
     {
         public Transform target;
         public Vector3 offset;
+        public float time; // 0보다 크면 이만큼만
+        private float _t;
 
         private void LateUpdate()
         {
+            _t += Time.deltaTime;
+            if (time > 0f && _t > time) return;
             if (target && target.gameObject.activeInHierarchy) transform.position = target.position + offset;
         }
     }

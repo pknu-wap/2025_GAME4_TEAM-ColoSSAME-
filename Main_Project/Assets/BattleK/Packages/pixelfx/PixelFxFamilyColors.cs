@@ -12,10 +12,17 @@ public class PixelFxFamilyColors : ScriptableObject
         public string key;       // FamilyID.FamilyKey
         public Color[] ramp;     // 어두운 쪽부터 8단계 (기준색 순서대로 바뀜)
         public Color[] big;      // 넓은 그림(검투사 궁극기)용 8단계. 비어 있으면 ramp
+        public Color[] bow;      // 궁수 스킬용 8단계. 비어 있으면 ramp
 
         public Family Big(params string[] hex)
         {
             big = Ramp(hex);
+            return this;
+        }
+
+        public Family Bow(params string[] hex)
+        {
+            bow = Ramp(hex);
             return this;
         }
     }
@@ -24,7 +31,7 @@ public class PixelFxFamilyColors : ScriptableObject
     public Color[] from = Ramp("#0f1638", "#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#b8c9e8", "#e8f1ff", "#ffffff");
     public Family[] families =
     {
-        F("Astra", "#0a0a2a", "#1a1a52", "#2e2e8a", "#4a4ac8", "#7a7af0", "#e8c870", "#fff2c0", "#ffffff").Big("#0a0a2a", "#1a1a52", "#2e2e8a", "#4a4ac8", "#7a7af0", "#c4beff", "#fff2c0", "#ffffff"), // 별: 남색, 밝은 곳은 금빛 별빛 (궁극기: 금빛은 가장 밝은 곳만)
+        F("Astra", "#0a0a2a", "#1a1a52", "#2e2e8a", "#4a4ac8", "#7a7af0", "#e8c870", "#fff2c0", "#ffffff").Big("#0a0a2a", "#1a1a52", "#2e2e8a", "#4a4ac8", "#7a7af0", "#c4beff", "#fff2c0", "#ffffff").Bow("#2a1c08", "#5c4214", "#86621e", "#c0922e", "#e8c870", "#ffe49a", "#fff2c0", "#ffffff"), // 별: 남색, 밝은 곳은 금빛 별빛 (궁극기: 금빛은 가장 밝은 곳만, 궁수: 남색 없이 흰빛과 금빛)
         F("Caelus", "#0f1638", "#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#b8c9e8", "#e8f1ff", "#ffffff"), // 하늘: 하늘색
         F("Flora", "#081a08", "#12340e", "#1f5e18", "#3a9228", "#6cc83a", "#b8ec7a", "#eaffd0", "#ffffff"), // 숲: 잎사귀 초록
         F("Fulger", "#120a24", "#2a1a50", "#4a3a8a", "#8a6ae8", "#f8f040", "#fffaa0", "#fffde0", "#ffffff").Big("#1a1408", "#3a2a10", "#a88a10", "#d8c020", "#f8f040", "#fffaa0", "#fffde0", "#ffffff"), // 천둥: 노란 번개, 가장자리 보라 (궁극기: 보라 없이 노랑)
@@ -47,17 +54,48 @@ public class PixelFxFamilyColors : ScriptableObject
     }
 
     // 시전자 가문 색으로 이펙트 그림을 칠함 (가문이 없거나 표에 없으면 그대로). big이면 넓은 그림용 색
-    public static void Apply(GameObject fx, Component owner, bool big = false)
+    public static void Apply(GameObject fx, Component owner, bool big = false, bool bow = false)
     {
         if (!fx) return;
-        Paint(fx, MaterialOf(owner, big));
+        Paint(fx, MaterialOf(owner, big, bow));
     }
 
     // 시전자 가문 색 재질 (없으면 null). 이펙트가 나올 때 시전자가 사라졌을 수 있으면 미리 받아 둠
-    public static Material MaterialOf(Component owner, bool big = false)
+    public static Material MaterialOf(Component owner, bool big = false, bool bow = false)
     {
         var key = KeyOf(owner);
-        return key == null ? null : MaterialFor(key, big);
+        return key == null ? null : MaterialFor(key, big, bow);
+    }
+
+    // 시전자 가문의 밝은 색 (궁수 잔상). 표에 없으면 흰색
+    public static Color LightOf(Component owner)
+    {
+        var family = Find(KeyOf(owner));
+        var ramp = family == null ? null : family.bow != null && family.bow.Length == 8 ? family.bow : family.ramp;
+        return ramp != null && ramp.Length == 8 ? ramp[5] : Color.white;
+    }
+
+    // 방패병용 밝은 색: 궁수 색이 있으면 그것, 없으면 넓은 그림용, 그것도 없으면 기본 (남색, 보라 없는 쪽)
+    public static Material BrightOf(Component owner)
+    {
+        var f = Find(KeyOf(owner));
+        return f == null ? null : MaterialFor(f.key, !Full(f.bow) && Full(f.big), Full(f.bow));
+    }
+
+    // 위와 같은 색 8단계 (감마 값, 셰이더 _Ramp). 가문이 없으면 파란 기준색
+    public static Vector4[] BrightRamp(Component owner)
+    {
+        var f = Find(KeyOf(owner));
+        var ramp = f == null ? null : Full(f.bow) ? f.bow : Full(f.big) ? f.big : f.ramp;
+        return System.Array.ConvertAll(Full(ramp) ? ramp : _data && Full(_data.from) ? _data.from : Ramp("#0f1638", "#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#b8c9e8", "#e8f1ff", "#ffffff"), c => (Vector4)c);
+    }
+
+    private static bool Full(Color[] c) => c != null && c.Length == 8;
+
+    private static Family Find(string key)
+    {
+        if (!_data) _data = Resources.Load<PixelFxFamilyColors>("PixelFxFamilyColors");
+        return _data && key != null ? System.Array.Find(_data.families, f => string.Equals(f.key, key, System.StringComparison.OrdinalIgnoreCase)) : null;
     }
 
     public static void Paint(GameObject fx, Material mat)
@@ -90,15 +128,15 @@ public class PixelFxFamilyColors : ScriptableObject
     public static bool Has(string[] keys, string key) =>
         key != null && keys != null && System.Array.Exists(keys, k => string.Equals(k, key, System.StringComparison.OrdinalIgnoreCase));
 
-    private static Material MaterialFor(string key, bool big)
+    private static Material MaterialFor(string key, bool big, bool bow)
     {
-        var cacheKey = big ? key + "#big" : key;
+        var cacheKey = big ? key + "#big" : bow ? key + "#bow" : key;
         if (Cache.TryGetValue(cacheKey, out var cached)) return cached;
-        if (!_data) _data = Resources.Load<PixelFxFamilyColors>("PixelFxFamilyColors");
 
         Material mat = null;
-        var family = _data ? System.Array.Find(_data.families, f => string.Equals(f.key, key, System.StringComparison.OrdinalIgnoreCase)) : null;
-        var ramp = family == null ? null : big && family.big != null && family.big.Length == 8 ? family.big : family.ramp;
+        var family = Find(key);
+        var own = family == null ? null : big ? family.big : bow ? family.bow : null;
+        var ramp = own != null && own.Length == 8 ? own : family?.ramp;
         if (ramp != null && _data.shader && ramp.Length == 8 && _data.from.Length == 8)
         {
             mat = new Material(_data.shader) { name = $"PixelFxFamily_{cacheKey}" };
@@ -109,7 +147,7 @@ public class PixelFxFamilyColors : ScriptableObject
         return mat;
     }
 
-    private static Family F(string key, params string[] hex) => new() { key = key, ramp = Ramp(hex), big = new Color[0] };
+    private static Family F(string key, params string[] hex) => new() { key = key, ramp = Ramp(hex), big = new Color[0], bow = new Color[0] };
 
     private static Color[] Ramp(params string[] hex) =>
         System.Array.ConvertAll(hex, h => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.magenta);

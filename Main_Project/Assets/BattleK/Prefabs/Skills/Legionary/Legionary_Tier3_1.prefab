@@ -11,6 +11,8 @@ GameObject:
   - component: {fileID: 1301883937029999124}
   - component: {fileID: 5964643204400756650}
   - component: {fileID: 7310100000000000101}
+  - component: {fileID: 2743112410957344516}
+  - component: {fileID: 8909616814683344898}
   m_Layer: 0
   m_Name: Legionary_Tier3_1
   m_TagString: Untagged
@@ -48,58 +50,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cf7138c6872ce3d4cb74a99fbc1877fe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  effects:
-  - effect: {fileID: 9201539194511992558, guid: cc2c8f187f4bd9c418ecb3a70c129372, type: 3}
-    fromOwner: 1
-    offset: {x: 0, y: -0.25}
-    scale: 0.7
-    delay: 0
-    lifetime: 0
-    fade: 0
-    speed: 1
-    sortingOrder: 60
-    maxTilt: 0
-    skip: 0
-    fly: 0
-    family: 0
-    atTarget: 0
-    allies: 0
-    notSelf: 0
-    follow: 0
-  - effect: {fileID: 3526545993903741060, guid: 0ff77e70bf57d2f40a435ce0d3a2a6af, type: 3}
-    fromOwner: 1
-    offset: {x: 0, y: -0.25}
-    scale: 0.7
-    delay: 0
-    lifetime: 3
-    fade: 0.4
-    speed: 1
-    sortingOrder: 60
-    maxTilt: 0
-    skip: 0
-    fly: 0
-    family: 0
-    atTarget: 0
-    allies: 0
-    notSelf: 0
-    follow: 1
-  - effect: {fileID: 7969496178016833163, guid: 6f54a73d5570b80489dbc96c22020500, type: 3}
-    fromOwner: 0
-    offset: {x: 0, y: -0.25}
-    scale: 0.7
-    delay: 0
-    lifetime: 0
-    fade: 0
-    speed: 1
-    sortingOrder: 60
-    maxTilt: 0
-    skip: 0
-    fly: 0
-    family: 0
-    atTarget: 1
-    allies: 0
-    notSelf: 0
-    follow: 1
+  effects: []
   onHit: []
   hits: []
   flashMaterial: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
@@ -117,6 +68,43 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 57697020ecd435b4ebe36b7930b22d39, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &2743112410957344516
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1301883937029999125}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55b9a895a8c613448b24b445f790c82f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  kind: 2
+  impact: 1.2
+  hold: 5
+  effects:
+  - {fileID: 1590181701885861222, guid: 5a705f78057f4bb47b1f02502bda751e, type: 3}
+  - {fileID: 4763186733860626007, guid: e2f873843b6469445ab9f8550ce949d3, type: 3}
+  orbs: []
+  phantom: {fileID: 2100000, guid: 35704291c02f39c4abae43e48f217ad7, type: 2}
+  part: {fileID: 2100000, guid: f3a9c3a425b9905409c1016f6b6c2a12, type: 2}
+  ramp: {fileID: 2100000, guid: 708333fa64cc38b4cb440f668e6bb043, type: 2}
+  flash: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
+--- !u!114 &8909616814683344898
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1301883937029999125}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75a16bb27bf98e946989442bc563f740, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  delays: []
+  time: 1.2
 --- !u!1 &1301883937273638096
 GameObject:
   m_ObjectHideFlags: 0

@@ -50,6 +50,8 @@ namespace BattleK.Scripts.AI.Skill.Base
         public bool FollowSkillPrefab;
         [Min(1)] public int SkillPrefabSpawnCount = 1;
         [Min(0f)] public float SkillPrefabSpawnInterval;
+        [Min(0f)] public float LastSpawnInterval; // 여러 발일 때 마지막 발 앞의 간격, 0이면 위와 같음
+        public GameObject LastSpawnPrefab; // 여러 발일 때 마지막 발만 쓰는 프리팹, 비면 위와 같음
 
         [Header("Windup Prefab Settings")]
         public GameObject WindupPrefab;
@@ -82,6 +84,8 @@ namespace BattleK.Scripts.AI.Skill.Base
         [Header("Skill Logics")]
         [SerializeReference, SelectableReference]
         public List<ISkillLogic> SkillLogics = new ();
+        [SerializeReference, SelectableReference]
+        public List<ISkillLogic> LastSpawnLogics = new (); // 여러 발일 때 마지막 발만 쓰는 로직, 비면 위와 같음
 
         [Header("Animation Config")]
         public int AnimationIndex;
@@ -98,17 +102,20 @@ namespace BattleK.Scripts.AI.Skill.Base
             var spawnCount = GetSkillPrefabSpawnCount();
             for (var i = 0; i < spawnCount; i++)
             {
-                SpawnSkillPrefab(owner, target, activeTime);
+                SpawnSkillPrefab(owner, target, activeTime, i, spawnCount);
             }
         }
 
-        private GameObject SpawnSkillPrefab(StaticAICore owner, Transform target, float activeTime)
+        private GameObject SpawnSkillPrefab(StaticAICore owner, Transform target, float activeTime, int index, int count)
         {
-            if (!SkillPrefab) return null;
+            var isLast = count > 1 && index == count - 1;
+            var prefab = isLast && LastSpawnPrefab ? LastSpawnPrefab : SkillPrefab;
+            var logics = isLast && LastSpawnLogics is { Count: > 0 } ? LastSpawnLogics : SkillLogics;
+            if (!prefab) return null;
             var spawnRot = owner.transform.rotation;
             var spawnPos = GetSpawnPosition(owner, target, SpawnAt);
 
-            var instance = PrefabPoolManager.Instance ? PrefabPoolManager.Instance.Spawn(SkillPrefab, spawnPos, spawnRot) : Instantiate(SkillPrefab, spawnPos, spawnRot);
+            var instance = PrefabPoolManager.Instance ? PrefabPoolManager.Instance.Spawn(prefab, spawnPos, spawnRot) : Instantiate(prefab, spawnPos, spawnRot);
             ApplySkillPrefabScale(instance);
             var processors = instance.GetComponents<LogicProcessor>();
             
@@ -141,7 +148,7 @@ namespace BattleK.Scripts.AI.Skill.Base
             
             foreach (var p in processors)
             {
-                p.Initialize(owner, SkillLogics, activeTime, targetMask, target, spawnPos, MaxHitTargets);
+                p.Initialize(owner, logics, activeTime, targetMask, target, spawnPos, MaxHitTargets);
                 p.StartProcess();
             }
 
@@ -256,15 +263,16 @@ namespace BattleK.Scripts.AI.Skill.Base
 
             for (var i = 0; i < spawnCount; i++)
             {
-                var skillInstance = SpawnSkillPrefab(owner, target, activeTime);
+                var skillInstance = SpawnSkillPrefab(owner, target, activeTime, i, spawnCount);
                 if (skillInstance)
                 {
                     skillInstances.Add(skillInstance);
                 }
 
-                if (i < spawnCount - 1 && spawnInterval > 0f)
+                var interval = i == spawnCount - 2 && LastSpawnInterval > 0f ? LastSpawnInterval : spawnInterval;
+                if (i < spawnCount - 1 && interval > 0f)
                 {
-                    yield return WaitForSkillPrefabSpawnInterval(spawnInterval, skillInstances, owner, target);
+                    yield return WaitForSkillPrefabSpawnInterval(interval, skillInstances, owner, target);
                 }
             }
 

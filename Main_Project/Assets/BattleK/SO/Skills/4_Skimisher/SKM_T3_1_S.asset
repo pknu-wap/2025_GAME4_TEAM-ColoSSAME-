@@ -24,26 +24,39 @@ MonoBehaviour:
   SkillPrefabScale: 1
   FlipSkillPrefabByOwnerFacing: 0
   FollowSkillPrefab: 0
-  SkillPrefabSpawnCount: 2
-  SkillPrefabSpawnInterval: 0.25
+  SkillPrefabSpawnCount: 3
+  SkillPrefabSpawnInterval: 0.14
+  LastSpawnInterval: 0.5
+  LastSpawnPrefab: {fileID: 7600000000000000001, guid: adbd515f8a17dbe4d80d22b99f5cd2ea, type: 3}
   WindupPrefab: {fileID: 5191543491246687590, guid: 3e0e026768d3f1341bda0390828f6c79, type: 3}
   WindupSpawnAt: 0
   WindupPrefabScale: 1
   FlipWindupPrefabByOwnerFacing: 1
   FadeWindupPrefab: 0
-  WindupFadeInTime: 0.25
-  WindupFadeOutTime: 0.25
+  WindupFadeInTime: 0
+  WindupFadeOutTime: 0.18
   Cooldown: 7
   SkillArea: {x: 10, y: 10}
   MaxHitTargets: 1
   OwnerFrontDistance: 1
   SpawnAt: 0
+  AlignmentType: 1
+  MaxYOffset: 0.4
+  UpAngle: 30
+  DownAngle: 30
+  RequireFacingTarget: 1
   WindupTime: 0.6
-  ActiveTime: 1.2
+  ActiveTime: 0.8
   RecoveryTime: 0.5
   SkillLogics:
   - rid: 8930349226388619354
+  LastSpawnLogics:
+  - rid: 8930349226388619454
   AnimationIndex: 2
+  BackStepIfCloserThan: 0
+  BackStepDistance: 1.2
+  BackStepDuration: 0.2
+  BackStepPrefab: {fileID: 0}
   references:
     version: 2
     RefIds:
@@ -76,11 +89,11 @@ MonoBehaviour:
     - rid: 8930349226388619357
       type: {class: TargetDefenseFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
       data:
-        Ratio: -0.2
+        Ratio: -0.1
     - rid: 8930349226388619358
       type: {class: OwnerAttackFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
       data:
-        Multiplier: 1
+        Multiplier: 0.5
         UseBaseAttack: 0
     - rid: 8930349226388619359
       type: {class: SumFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
@@ -93,6 +106,52 @@ MonoBehaviour:
       data:
         Value: 1
     - rid: 8930349226388619361
+      type: {class: OwnerSkillPointFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
+      data:
+        Ratio: 0.12
+    - rid: 8930349226388619454
+      type: {class: DealDamageLogic, ns: BattleK.Scripts.AI.Skill.Base.Logic.AttackSkillLogics, asm: Assembly-CSharp}
+      data:
+        _spec:
+          Formula:
+            rid: 8930349226388619455
+          Type: 0
+          Flags: 1
+          MinDamage: 1
+          Profile: {fileID: 0}
+        _checkTargetLayer: 1
+    - rid: 8930349226388619455
+      type: {class: SumFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
+      data:
+        Terms:
+        - rid: 8930349226388619456
+        - rid: 8930349226388619457
+    - rid: 8930349226388619456
+      type: {class: ProductFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
+      data:
+        Factors:
+        - rid: 8930349226388619458
+        - rid: 8930349226388619459
+    - rid: 8930349226388619457
+      type: {class: TargetDefenseFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
+      data:
+        Ratio: -0.2
+    - rid: 8930349226388619458
+      type: {class: OwnerAttackFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
+      data:
+        Multiplier: 1
+        UseBaseAttack: 0
+    - rid: 8930349226388619459
+      type: {class: SumFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
+      data:
+        Terms:
+        - rid: 8930349226388619460
+        - rid: 8930349226388619461
+    - rid: 8930349226388619460
+      type: {class: FlatValueFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
+      data:
+        Value: 1
+    - rid: 8930349226388619461
       type: {class: OwnerSkillPointFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}
       data:
         Ratio: 0.12

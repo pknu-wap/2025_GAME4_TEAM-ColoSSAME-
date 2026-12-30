@@ -13,6 +13,8 @@ public class PixelFxAfterimage : MonoBehaviour
     public float delay = 0.03f, interval = 0.05f, fade = 0.3f;
     public Color tint = new(0.45f, 1f, 0.62f, 0.55f); // 원래 색에 곱함, a는 처음 투명도
 
+    public bool family; // 켜면 색은 시전자 가문의 밝은 색 (tint는 투명도만)
+
     private static readonly FieldInfo OwnerField =
         typeof(LogicProcessor).GetField("_owner", BindingFlags.NonPublic | BindingFlags.Instance);
 
@@ -47,6 +49,9 @@ public class PixelFxAfterimage : MonoBehaviour
             _interval = cfg.interval;
             _fade = cfg.fade;
             _tint = cfg.tint;
+            if (!cfg.family) return;
+            var light = PixelFxFamilyColors.LightOf(owner);
+            _tint = new Color(light.r, light.g, light.b, _tint.a);
         }
 
         private void Update()

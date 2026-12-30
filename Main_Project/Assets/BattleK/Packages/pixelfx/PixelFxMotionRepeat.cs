@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Reflection;
 using BattleK.Scripts.AI.Skill.Base.Logic.LogicBase;
 using UnityEngine;
@@ -8,6 +9,8 @@ public class PixelFxMotionRepeat : MonoBehaviour
 {
     public float[] at = { 0f, 0.11f, 0.22f, 0.36f };
     public float from = 0.18f;
+    public float once;    // 0보다 크면 여러 발 중 첫 발만 (이 시간 안에 다시 안 함), 투사체가 사라져도 끝까지
+    public float[] froms; // once일 때 at마다 다른 시작 지점
 
     private static readonly FieldInfo OwnerField =
         typeof(LogicProcessor).GetField("_owner", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -28,9 +31,33 @@ public class PixelFxMotionRepeat : MonoBehaviour
         _done = false;
     }
 
+    // 가까운 상대는 나온 프레임에 맞고 사라지므로 그 프레임 안에 시작
+    private void LateUpdate()
+    {
+        if (once <= 0f || _done) return;
+        _done = true;
+        if (!TryGetComponent<LogicProcessor>(out var logic) || OwnerField?.GetValue(logic) is not Component owner || !owner) return;
+        if (PixelFxStrike.First(owner, null, once)) PixelFxStrike.Later.StartCoroutine(Run(owner.GetComponentInChildren<Animator>(), at, froms, from));
+    }
+
+    private static IEnumerator Run(Animator anim, float[] at, float[] froms, float from)
+    {
+        var start = Time.time;
+        var length = 0f;
+        for (var i = 0; i < at.Length; i++)
+        {
+            while (Time.time - start < at[i]) yield return null;
+            if (!anim || !anim.isActiveAndEnabled) yield break;
+            var info = anim.IsInTransition(0) ? anim.GetNextAnimatorStateInfo(0) : anim.GetCurrentAnimatorStateInfo(0);
+            if (info.shortNameHash == Attack) length = info.length;
+            if (length <= 0f || (info.shortNameHash != Attack && info.shortNameHash != Idle)) yield break;
+            anim.Play(Attack, 0, Mathf.Clamp01((froms != null && i < froms.Length ? froms[i] : from) / length));
+        }
+    }
+
     private void Update()
     {
-        if (_done || _next >= at.Length) return;
+        if (once > 0f || _done || _next >= at.Length) return;
         if (!_anim)
         {
             var logic = GetComponent<LogicProcessor>();
