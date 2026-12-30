@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(AudioSource))]
@@ -9,11 +10,15 @@ public sealed class SoundManager : MonoBehaviour
     public bool IsFading => fade != null;
 
     [SerializeField] private BgmSettings settings;
+    [SerializeField] private AudioMixerGroup ingameMixerGroup;
 
     private AudioSource source;
+    private AudioSource skillSource;
     private float playbackVolume;
     private Coroutine fade;
     private bool changingScene;
+    private bool battleBgmActive;
+    private AudioClip requestedClip;
 
     private void Awake()
     {
@@ -27,7 +32,16 @@ public sealed class SoundManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         source = GetComponent<AudioSource>();
         playbackVolume = source.volume;
+        skillSource = gameObject.AddComponent<AudioSource>();
+        skillSource.playOnAwake = false;
+        skillSource.outputAudioMixerGroup = ingameMixerGroup;
         SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private void Start()
+    {
+        if (Instance == this && !battleBgmActive)
+            PlayCurrentSceneBgm();
     }
 
     private void OnDestroy()
@@ -41,20 +55,46 @@ public sealed class SoundManager : MonoBehaviour
     {
         if (mode != LoadSceneMode.Single) return;
         changingScene = false;
-        PlayNow(settings.GetSceneClip(scene.path));
+        PlaySceneBgm(scene);
     }
 
     internal void PlayCurrentSceneBgm()
     {
-        if (!changingScene) PlayNow(settings.GetSceneClip(SceneManager.GetActiveScene().path));
+        if (!changingScene) PlaySceneBgm(SceneManager.GetActiveScene());
+    }
+
+    private void PlaySceneBgm(Scene scene)
+    {
+        battleBgmActive = false;
+        PlayNow(settings.GetSceneClip(scene.path));
+    }
+
+    public void PlaySkillSound(AudioClip clip)
+    {
+        if (clip) skillSource.PlayOneShot(clip);
     }
 
     public void PlayBattleBgm()
     {
+        if (changingScene) return;
+        battleBgmActive = true;
         var clip = settings.BattleClip;
-        if (changingScene || (source.clip == clip && source.isPlaying)) return;
+        if (source.clip == clip && source.isPlaying) return;
         FadeTo(clip);
     }
+
+#if UNITY_EDITOR
+    public void RefreshCurrentBgm()
+    {
+        if (changingScene) return;
+
+        var clip = battleBgmActive
+            ? settings.BattleClip
+            : settings.GetSceneClip(SceneManager.GetActiveScene().path);
+
+        if (clip != requestedClip) PlayNow(clip);
+    }
+#endif
 
     public void BeginSceneFade()
     {
@@ -64,6 +104,7 @@ public sealed class SoundManager : MonoBehaviour
 
     private void FadeTo(AudioClip clip)
     {
+        requestedClip = clip;
         CancelFade();
         float duration = settings.FadeDuration;
         if (source.isPlaying && duration > 0f)
@@ -86,6 +127,7 @@ public sealed class SoundManager : MonoBehaviour
 
     private void PlayNow(AudioClip clip)
     {
+        requestedClip = clip;
         CancelFade();
         if (clip != null && source.clip == clip && source.isPlaying)
         {
