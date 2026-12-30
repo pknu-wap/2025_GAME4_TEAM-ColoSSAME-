@@ -49,6 +49,10 @@ namespace Ending
         [SerializeField] private TMP_Text[] nextNames;  // 함께할 용병, 모아 둔 골드, 다음 목표, 새로 채울 순간
         [SerializeField] private TMP_Text[] nextValues; // 함께할 용병, 모아 둔 골드, 다음 목표
 
+        /// <summary>리그 기록 쪽의 작은 사진이 나온 쪽 번호</summary>
+        public IReadOnlyList<int> ThumbPages => picks;
+        private readonly List<int> picks = new();
+
         private static readonly Color Ink = new Color32(89, 42, 22, 255);
         private static readonly Color BadInk = new Color32(140, 35, 24, 255);
 
@@ -107,6 +111,7 @@ namespace Ending
             recordCaption.text = Caption(story);
             recordTitle.text = Loc.Get("ending_record");
             Set(recordNames, "ending_record_score", story.Won ? "ending_record_reward" : "ending_record_rank", "ending_record_mvp", "ending_record_moments");
+            recordNames[3].text += $"  <size=70%>{Loc.Get("ending_record_open")}</size>";
             recordValues[0].text = Loc.Get("home_record_draw", story.Team.win, story.Team.draw, story.Team.lose);
             // 다시 도전하면 골드도 되돌아가므로, 우승하지 못했을 때는 보상 대신 순위를 적는다
             recordValues[1].text = story.Won ? "+" + story.Reward.ToString("N0") : Loc.Get("ending_rank_value", story.Team.rank);
@@ -114,7 +119,6 @@ namespace Ending
             // 처음, 힘들었던 때(없으면 가운데), 가장 높이 오른 때. 우승하지 못했으면 처음 대신 우승을 놓친 날
             int count = story.Moments.Count, first = story.Won ? 0 : story.Moments.FindIndex(m => m.Kind == MomentKind.Missed);
             int bad = story.Moments.FindIndex(m => m.Kind == MomentKind.Loss), top = story.Moments.FindLastIndex(m => m.Kind == MomentKind.Top);
-            var picks = new List<int>();
             foreach (int pick in new[] { first, bad, top, count - 1, count / 2, 1, 2 })
                 if (pick >= 0 && pick < count && picks.Count < Thumbs && !picks.Contains(pick)) picks.Add(pick);
             picks.Sort();

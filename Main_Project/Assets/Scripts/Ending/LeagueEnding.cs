@@ -101,8 +101,13 @@ namespace Ending
         [SerializeField] private Button nextButton;
         [SerializeField] private TMP_Text nextText;
 
+        [Tooltip("리그 기록 쪽의 작은 사진 위에 놓인 투명 버튼")]
+        [SerializeField] private Button[] thumbButtons;
+
         [Header("위쪽 버튼과 순위표")]
         [SerializeField] private GameObject corner;
+        [SerializeField] private Button recordButton;
+        [SerializeField] private TMP_Text recordText;
         [SerializeField] private Button rankButton;
         [SerializeField] private TMP_Text rankText;
         [SerializeField] private GameObject standings;
@@ -154,6 +159,12 @@ namespace Ending
             chapterButton.onClick.AddListener(() => Browse(1));
             startButton.onClick.AddListener(story.Won ? () => Leave(() => owner.OnClickNextLeague()) : Retry);
             rankButton.onClick.AddListener(() => standings.SetActive(true));
+            recordButton.onClick.AddListener(() => BrowseTo(RecordPage));
+            for (int i = 0; i < thumbButtons.Length; i++)
+            {
+                int index = i;
+                thumbButtons[i].onClick.AddListener(() => BrowseTo(pages.ThumbPages[index]));
+            }
             standingsClose.onClick.AddListener(() => standings.SetActive(false));
 
             StartCoroutine(Run());
@@ -166,7 +177,7 @@ namespace Ending
 
             if (PlayerPrefs.GetString(SeenKey) == story.Signature)
             {
-                yield return OpenRecord(false);
+                yield return OpenRecord(true, false);
                 yield break;
             }
             skipButton.gameObject.SetActive(true);
@@ -297,6 +308,7 @@ namespace Ending
             startTier.text = Loc.Get("ending_league", nextTier, LeagueManager.Instance.GetTierName(nextTier));
             prevText.text = Loc.Get("ending_prev");
             nextText.text = Loc.Get("ending_next_page");
+            recordText.text = Loc.Get("ending_record");
             rankText.text = Loc.Get("ending_standings");
             standingsTitle.text = Loc.Get("ending_standings");
             standingsCloseText.text = Loc.Get("ending_close");
@@ -305,7 +317,7 @@ namespace Ending
             for (int i = 0; i < standingNames.Length; i++)
             {
                 bool on = i < teams.Count;
-                standingNames[i].text = on ? Loc.Get("rank_team", teams[i].rank, Loc.TeamName(teams[i])) : "";
+                standingNames[i].text = on ? $"{Loc.Get("ending_rank_value", teams[i].rank)} {Loc.TeamName(teams[i])}" : "";
                 standingRecords[i].text = on ? Loc.Get("home_record_draw", teams[i].win, teams[i].draw, teams[i].lose) : "";
                 standingNames[i].color = standingRecords[i].color = on && teams[i].id == story.Team.id ? MyTeamInk : Ink;
             }
@@ -330,6 +342,7 @@ namespace Ending
             foreach (GameObject part in new[] { celebration, memoryScreen, bookScreen, corner, standings, stamp.gameObject, skipButton.gameObject,
                 chapterButton.gameObject, startButton.gameObject, prevButton.gameObject, nextButton.gameObject })
                 part.SetActive(false);
+            foreach (Button thumb in thumbButtons) thumb.gameObject.SetActive(false);
         }
 
         // ---------- 장면 ----------
@@ -427,13 +440,13 @@ namespace Ending
                 // 빠르게 넘길 때 소리가 겹치지 않게 한 장 걸러 낸다
                 yield return book.Turn(1, At(pageFrame, i), i % 2 == 0 ? pageVolume : 0f);
             }
-            yield return OpenRecord(true);
+            yield return OpenRecord(false, true);
         }
 
         private static float At(float[] values, int i) => values.Length == 0 ? .1f : values[Mathf.Min(i, values.Length - 1)];
 
-        // 지난 리그의 쪽. 처음 볼 때만 도장을 찍는다
-        private IEnumerator OpenRecord(bool opened)
+        // 지난 리그의 쪽. 처음 볼 때는 건너뛰었어도 도장을 찍는다
+        private IEnumerator OpenRecord(bool fade, bool first)
         {
             PlayerPrefs.SetString(SeenKey, story.Signature);
             PlayerPrefs.Save();
@@ -442,7 +455,9 @@ namespace Ending
             memoryScreen.SetActive(false);
             bookScreen.SetActive(true);
             book.Show(RecordPage);
-            if (opened)
+            if (!first) ShowControls();
+            if (fade) yield return Fade(0f, .35f);
+            if (first)
             {
                 yield return EndingBook.Wait(.35f);
                 stamp.gameObject.SetActive(true);
@@ -453,11 +468,6 @@ namespace Ending
                 });
                 yield return EndingBook.Wait(.3f);
                 ShowControls();
-            }
-            else
-            {
-                ShowControls();
-                yield return Fade(0f, .35f);
             }
         }
 
@@ -481,31 +491,39 @@ namespace Ending
         private IEnumerator SkipToRecord()
         {
             yield return Fade(1f, SkipFade);
-            yield return OpenRecord(false);
+            yield return OpenRecord(true, true);
         }
 
-        private void Browse(int dir)
+        private void Browse(int dir) => BrowseTo(book.Page + dir);
+
+        private void BrowseTo(int page)
         {
-            if (book.Turning || leaving) return;
+            if (book.Turning || leaving || page == book.Page) return;
             HideControls();
-            StartCoroutine(BrowseTurn(dir));
+            StartCoroutine(BrowseTurns(page));
         }
 
-        private IEnumerator BrowseTurn(int dir)
+        // 한 장이면 천천히, 여러 장이면 빠르게 넘긴다
+        private IEnumerator BrowseTurns(int page)
         {
-            yield return book.Turn(dir, browseFrame, pageVolume);
+            int dir = page > book.Page ? 1 : -1;
+            float frame = Mathf.Abs(page - book.Page) > 1 ? rewindFrame : browseFrame;
+            while (book.Page != page) yield return book.Turn(dir, frame, (page - book.Page) % 2 != 0 ? pageVolume : 0f);
             ShowControls();
         }
 
         private void HideControls()
         {
-            foreach (Component part in new Component[] { stamp, chapterButton, startButton, prevButton, nextButton }) part.gameObject.SetActive(false);
+            foreach (Component part in new Component[] { stamp, chapterButton, startButton, prevButton, nextButton, recordButton }) part.gameObject.SetActive(false);
+            foreach (Button thumb in thumbButtons) thumb.gameObject.SetActive(false);
         }
 
         private void ShowControls()
         {
             bool record = book.Page == RecordPage;
             corner.SetActive(true);
+            recordButton.gameObject.SetActive(book.Page < RecordPage);
+            for (int i = 0; i < thumbButtons.Length; i++) thumbButtons[i].gameObject.SetActive(record && i < pages.ThumbPages.Count);
             stamp.gameObject.SetActive(record);
             stamp.alpha = .9f;
             stamp.transform.localScale = Vector3.one * stampSize;

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -45,6 +46,8 @@ namespace Ending
         /// <summary>책에 넣을 때 찍는 부분. 위쪽 관중석까지 넣어 책 사진 비율에 맞춘다.</summary>
         public static readonly Rect BookArea = new(120f, -130f, 760f, 704f);
         private const float BookMargin = 20f;
+        private const float FloorTop = 350f, FloorBottom = 535f, FallenBottom = 565f; // 용병이 설 수 있는 바닥과, 누운 용병의 아래쪽 끝
+        private const int SpreadTurns = 240;
         private const float BannerCenter = 500f, MissedBanner = 690f; // 깃발의 가운데
 
         [SerializeField] private Image field;
@@ -138,6 +141,8 @@ namespace Ending
             if (!flag) poses = System.Array.ConvertAll(poses, p => Settle(p, Who(p).Fell ?? p.Down));
             // 깃발은 가운데에 고정되어 있으므로 옆으로 옮기지 않는다
             (float squeeze, float shift) = forBook ? FitBook(poses, kind != MomentKind.Top) : (1f, 0f);
+            poses = System.Array.ConvertAll(poses, p => new Pose(p.Who, p.X * squeeze + shift, p.Y, p.Size, p.FaceRight, p.Turn, p.Down));
+            if (!flag) poses = Spread(poses, forBook ? BookArea.xMin + BookMargin : BookMargin, forBook ? BookArea.xMax - BookMargin : Root.rect.width - BookMargin);
             if (fieldMaterial == null) field.material = fieldMaterial = new Material(tint);
             fieldMaterial.SetFloat("_Saturation", look.Saturation);
             field.color = look.Tint;
@@ -169,7 +174,7 @@ namespace Ending
                 units[i].color = pose.Down ? new Color(.68f, .68f, .68f) : kind == MomentKind.Missed && pose.Who >= 0 ? new Color(.76f, .72f, .74f) : Color.white;
                 RectTransform rect = units[i].rectTransform;
                 float k = pose.Size / UnitBody;
-                Place(rect, pose.X * squeeze + shift, pose.Y);
+                Place(rect, pose.X, pose.Y);
                 rect.localScale = new Vector3(pose.FaceRight ? -k : k, k, 1f);
                 rect.localEulerAngles = new Vector3(0f, 0f, pose.FaceRight ? pose.Turn : -pose.Turn);
             }
@@ -201,6 +206,45 @@ namespace Ending
             }
             return (squeeze, BookArea.center.x - (min + max) / 2f);
         }
+
+        // 겹친 용병을 조금씩 밀어내 한 명씩 보이게 한다. 자리가 모자라면 모두 조금 줄인다. 앞에 선 용병이 위에 그려진다
+        private static Pose[] Spread(Pose[] poses, float left, float right)
+        {
+            float size = 1f;
+            poses = System.Array.ConvertAll(poses, p => Move(p, Vector2.zero, 1f, left, right));
+            for (int turn = 0; turn < SpreadTurns; turn++)
+            {
+                bool apart = true;
+                for (int i = 0; i < poses.Length; i++)
+                    for (int j = i + 1; j < poses.Length; j++)
+                    {
+                        Rect a = Body(poses[i]), b = Body(poses[j]);
+                        float x = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin), y = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+                        if (x <= 1f || y <= 1f) continue;
+                        apart = false;
+                        // 덜 겹친 방향으로 반씩 물러난다
+                        Vector2 push = x < y ? new Vector2(a.center.x < b.center.x ? x : -x, 0f) : new Vector2(0f, a.center.y < b.center.y ? y : -y);
+                        poses[i] = Move(poses[i], -push * .5f, 1f, left, right);
+                        poses[j] = Move(poses[j], push * .5f, 1f, left, right);
+                    }
+                if (apart) break;
+                if (turn % 40 != 39 || size < .8f) continue;
+                size *= .94f;
+                poses = System.Array.ConvertAll(poses, p => Move(p, Vector2.zero, .94f, left, right));
+            }
+            return poses.OrderBy(p => p.Y).ToArray();
+        }
+
+        private static Pose Move(Pose p, Vector2 by, float scale, float left, float right)
+        {
+            p = new Pose(p.Who, p.X, p.Y, p.Size * scale, p.FaceRight, p.Turn, p.Down);
+            return new Pose(p.Who, Mathf.Clamp(p.X + by.x, left + Left(p), right - Right(p)), Mathf.Clamp(p.Y + by.y, FloorTop, p.Down ? FallenBottom - p.Size * .3f : FloorBottom), p.Size, p.FaceRight, p.Turn, p.Down);
+        }
+
+        // 다른 용병이 가리면 안 되는 부분
+        private static Rect Body(Pose p) => p.Down
+            ? new Rect(p.X - p.Size * .1f, p.Y - p.Size * .42f, p.Size * 1f, p.Size * .6f)
+            : new Rect(p.X - p.Size * .4f, p.Y - p.Size * .8f, p.Size * .8f, p.Size * .85f);
 
         // 발에서 그림 양 끝까지. 쓰러진 용병은 머리가 오른쪽을 향한다
         private static float Left(Pose pose) => pose.Size * (pose.Down ? .3f : .65f);
