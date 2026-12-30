@@ -60,13 +60,23 @@ namespace BattleScreen
         public void Show(BattleUnit unit, bool crowded)
         {
             Unit = unit;
-            gameObject.SetActive(unit != null);
-            if (unit == null) return;
-            onTop = crowded;
+            if (unit == null) return; // Tick이 창을 부드럽게 내린다
+            if (!gameObject.activeSelf)
+            {
+                gameObject.SetActive(true);
+                onTop = crowded;
+                shown = 0f;
+            }
             topUntil = Time.unscaledTime + StayOnTop;
-            shown = 0f;
             RefreshText();
             Tick(crowded);
+        }
+
+        /// <summary>움직임 없이 바로 숨긴다.</summary>
+        public void Hide()
+        {
+            Unit = null;
+            gameObject.SetActive(false);
         }
 
         public void RefreshText()
@@ -87,7 +97,7 @@ namespace BattleScreen
             }
 
             skillEmptyText.gameObject.SetActive(Unit.Skills.Count == 0);
-            skillEmptyText.text = Loc.Get(Unit.Tier < 3 ? "battle_skill_from3" : "battle_no_skill");
+            skillEmptyText.text = Loc.Get("battle_no_skill");
             for (int i = 0; i < skillSlots.Length; i++)
             {
                 bool has = i < Unit.Skills.Count;
@@ -108,7 +118,12 @@ namespace BattleScreen
         /// <param name="crowded">정보창 자리에 용병이 서 있는지</param>
         public void Tick(bool crowded)
         {
-            if (Unit == null) return;
+            if (Unit == null)
+            {
+                Slide(0f);
+                if (shown <= 0f) gameObject.SetActive(false);
+                return;
+            }
             Move(crowded);
 
             bool down = Unit.IsDown;
@@ -147,7 +162,12 @@ namespace BattleScreen
                 onTop = wantTop;
                 shown = 0f;
             }
-            shown = Mathf.MoveTowards(shown, 1f, Mathf.Min(Time.unscaledDeltaTime, .05f) / MoveSeconds);
+            Slide(1f);
+        }
+
+        private void Slide(float target)
+        {
+            shown = Mathf.MoveTowards(shown, target, Mathf.Min(Time.unscaledDeltaTime, .05f) / MoveSeconds);
             float k = 1f - Mathf.Pow(1f - shown, 3f);
             float y = onTop ? Mathf.Lerp(TopY + 40f, TopY, k) : Mathf.Lerp(BottomY - 170f, BottomY, k);
             panel.anchoredPosition = new Vector2(0f, y);

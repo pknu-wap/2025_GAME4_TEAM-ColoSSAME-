@@ -11,6 +11,8 @@ GameObject:
   - component: {fileID: 7052096068662187205}
   - component: {fileID: 7059043432979145473}
   - component: {fileID: 8798575646383958563}
+  - component: {fileID: 1018667199356238322}
+  - component: {fileID: 2125360418088533142}
   m_Layer: 0
   m_Name: Assasin_Tier2_Speed
   m_TagString: Untagged
@@ -91,6 +93,79 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 57697020ecd435b4ebe36b7930b22d39, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &1018667199356238322
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1217436018218936788}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf7138c6872ce3d4cb74a99fbc1877fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  effects:
+  - effect: {fileID: 6383597044979561323, guid: 2e72b6b1b36ff3c4d97bb942792e27a3, type: 3}
+    fromOwner: 1
+    offset: {x: 0, y: -0.25}
+    scale: 0.7
+    delay: 0
+    lifetime: 0
+    fade: 0
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0.45
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 0
+    flip: 0
+  - effect: {fileID: 6615871611241686918, guid: 681b46a02f33136489f8d2ca857aefd8, type: 3}
+    fromOwner: 1
+    offset: {x: 0, y: -0.25}
+    scale: 0.84000003
+    delay: 0
+    lifetime: 2
+    fade: 0.3
+    speed: 1
+    sortingOrder: 60
+    maxTilt: 0
+    skip: 0
+    fly: 0
+    family: 0
+    familyBig: 0
+    atTarget: 0
+    allies: 0
+    notSelf: 0
+    follow: 1
+    flip: 0
+  onHit: []
+  hits: []
+  flashMaterial: {fileID: 2100000, guid: 8bb6440ce2007174d8ad01c7a8a11515, type: 2}
+  maxTilt: 45
+  reactAll: 0
+--- !u!114 &2125360418088533142
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1217436018218936788}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc362fdd7badc104bbf0b54dd689e7f0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  count: 20
+  delay: 0.03
+  interval: 0.1
+  fade: 0.35
+  tint: {r: 0.62, g: 0.45, b: 1, a: 0.7}
 --- !u!1001 &3888195673074285361
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -146,6 +221,14 @@ PrefabInstance:
     - target: {fileID: 3049308522066004247, guid: 1471b44ab6f158c4b881a9892d134777, type: 3}
       propertyPath: m_Name
       value: Skill_07
+      objectReference: {fileID: 0}
+    - target: {fileID: 3049308522381309158, guid: 1471b44ab6f158c4b881a9892d134777, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3049308522381309161, guid: 1471b44ab6f158c4b881a9892d134777, type: 3}
+      propertyPath: m_Enabled
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
