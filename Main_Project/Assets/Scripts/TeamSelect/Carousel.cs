@@ -275,19 +275,18 @@ public class Carousel : MonoBehaviour
         leagueManager.league.settings.playerTeamId = myTeam.id;
         leagueManager.league.settings.playerTeamName = myTeam.name;
         leagueManager.saveManager.SaveLeague(leagueManager.league);
+        EnemySaveManager.Instance.Clear();
+        EnemyTeamService.InitializeFromLeague(leagueManager.league);
+
         if (UserManager.Instance != null) 
         {
-            UserManager.Instance.AddInitialUnitsByFamily(myTeam.fid);
+            // 시작 용병이 백업에 들어가도록 모두 추가된 뒤에 백업한다
+            UserManager.Instance.AddInitialUnitsByFamily(myTeam.fid, leagueManager.BackupLeagueStart);
         }
         else 
         {
             Debug.LogError("UserManager 인스턴스를 찾을 수 없습니다.");
         }
-        EnemySaveManager.Instance.Clear();
-        EnemyTeamService.InitializeFromLeague(leagueManager.league);
-
-        // 백업
-        leagueManager.BackupLeagueStart();
 
         leagueManager.RefreshCurrentMatchInfo();
 

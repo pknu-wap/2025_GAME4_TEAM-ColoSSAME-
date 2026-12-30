@@ -226,10 +226,16 @@ public class UserManager : MonoBehaviour
         SaveUser();
     }
     
-    public void AddInitialUnitsByFamily(string familyId)
+    // 용병 정보를 불러오는 데 시간이 걸리므로, 모두 추가된 뒤에 할 일은 onDone으로 넘긴다
+    public void AddInitialUnitsByFamily(string familyId, Action onDone = null)
     {
+        StartCoroutine(AddInitialUnitsThen(familyId, onDone));
+    }
 
-        StartCoroutine(AddInitialUnitsRoutine(familyId));
+    private IEnumerator AddInitialUnitsThen(string familyId, Action onDone)
+    {
+        yield return AddInitialUnitsRoutine(familyId);
+        onDone?.Invoke();
     }
 
     private IEnumerator AddInitialUnitsRoutine(string familyId)
