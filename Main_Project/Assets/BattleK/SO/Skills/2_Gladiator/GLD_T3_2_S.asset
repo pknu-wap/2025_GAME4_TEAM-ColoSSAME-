@@ -20,6 +20,7 @@ MonoBehaviour:
   SkillLevel: 1
   Icon: {fileID: 0}
   Description: 
+  CastSound: {fileID: 8300000, guid: 030e2001da8f4e1b8b99b2e52b045b54, type: 3}
   SkillPrefab: {fileID: 7496547674212387651, guid: 94ab87ed6bf2c4f28b5624068881bc4e, type: 3}
   SkillPrefabScale: 1
   FlipSkillPrefabByOwnerFacing: 0
@@ -38,6 +39,11 @@ MonoBehaviour:
   MaxHitTargets: 0
   OwnerFrontDistance: 1
   SpawnAt: 0
+  AlignmentType: 1
+  MaxYOffset: 0.4
+  UpAngle: 30
+  DownAngle: 30
+  RequireFacingTarget: 1
   WindupTime: 0
   ActiveTime: 0.5
   RecoveryTime: 0
@@ -64,6 +70,7 @@ MonoBehaviour:
           Flags: 0
           MinDamage: 0
           Profile: {fileID: 0}
+          FallbackGroup: 0
         _checkTargetLayer: 1
     - rid: 8930349226388619393
       type: {class: SumFormula, ns: BattleK.Scripts.Combat.Damage.Formulas, asm: Assembly-CSharp}

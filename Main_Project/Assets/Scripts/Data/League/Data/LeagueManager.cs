@@ -93,6 +93,13 @@ public class LeagueManager : MonoBehaviour
         EnemySaveManager.Instance.ReloadEnemy();
         UserManager.Instance.ReloadUser();
 
+        // 예전 백업에는 시작 용병이 빠져 있을 수 있다
+        if (UserManager.Instance.user.myUnits.Count == 0)
+        {
+            Team myTeam = league.teams.Find(t => t.id == league.settings.playerTeamId);
+            UserManager.Instance.AddInitialUnitsByFamily(myTeam.fid, BackupLeagueStart);
+        }
+
         CalculateRanking();
         RefreshCurrentMatchInfo();
     }

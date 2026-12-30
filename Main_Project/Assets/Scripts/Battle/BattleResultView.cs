@@ -87,6 +87,7 @@ namespace BattleScreen
             returnButton.onClick.AddListener(() =>
             {
                 returnButton.interactable = false; // 두 번 눌러 결과가 두 번 저장되지 않게
+                league.SetFighters(units.ConvertAll(ToRecord));
                 league.OnClickReturn();
             });
         }
@@ -164,7 +165,21 @@ namespace BattleScreen
             row.healText.text = record.HealDone.ToString();
         }
 
-        private static long Score(BattleUnit unit) => Record(unit).DamageDealt + Record(unit).HealDone;
+        private static long Score(BattleUnit unit) => ToRecord(unit).Score;
+
+        private static FighterRecord ToRecord(BattleUnit unit)
+        {
+            UnitBattleRecord record = Record(unit);
+            return new FighterRecord
+            {
+                id = unit.Id,
+                ally = unit.IsAlly,
+                dealt = record.DamageDealt,
+                heal = record.HealDone,
+                kills = record.Kills,
+                down = unit.IsDown
+            };
+        }
 
         private static UnitBattleRecord Record(BattleUnit unit)
         {
