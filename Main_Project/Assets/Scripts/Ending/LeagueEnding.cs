@@ -5,7 +5,6 @@ using BattleK.Scripts.Data.Stat;
 using BattleK.Scripts.Manager;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Ending
@@ -14,18 +13,16 @@ namespace Ending
     /// 리그가 끝난 화면. 같은 책을 두 결말이 함께 쓴다.
     /// 우승: 우승 축하 → 회상 → 이미 기록된 책장이 빠르게 넘어감 → 지난 리그의 쪽 → (누르면) 다음 리그 준비
     /// 그 외: 노을 진 경기장 → 책장 넘어감 → 지난 리그의 쪽 → (다시 도전을 누르면) 책장이 거꾸로 넘어가 빈 첫 장
-    /// 화면을 누르면 다음 장면으로, 건너뛰기를 누르면 지난 리그의 쪽으로 간다.
+    /// 건너뛰기를 누르면 지난 리그의 쪽으로 간다.
     /// 저장을 다시 불러왔을 때는 지난 리그의 쪽만 바로 보여 준다.
     /// </summary>
-    public class LeagueEnding : MonoBehaviour, IPointerClickHandler
+    public class LeagueEnding : MonoBehaviour
     {
         private const string SeenKey = "LeagueEndingSeen";
         private const int CastCount = 7;
         private const int FoeCount = 3;
         private const float SkipFade = .3f;
         private const float FloorCut = 72f;
-
-        private enum Stage { Celebrate, Remember, Flip, Record }
 
         [Header("화면 전환 (초)")]
         [Tooltip("우승 화면과 회상이 어두워지는 시간")]
@@ -134,8 +131,7 @@ namespace Ending
         private readonly List<string> castNames = new();
         private LeagueResultPanel owner;
         private LeagueStory story;
-        private Stage stage;
-        private bool leaving, advancing;
+        private bool leaving;
 
         private int RecordPage => story.Moments.Count;
         private RectTransform Scene => story.Won ? celebrationScene : defeatScene;
@@ -174,17 +170,10 @@ namespace Ending
                 yield break;
             }
             skipButton.gameObject.SetActive(true);
-            yield return PlayFrom(Stage.Celebrate);
-        }
-
-        private IEnumerator PlayFrom(Stage from)
-        {
-            for (stage = from; stage < Stage.Record; stage++)
-            {
-                // 여러 번 질 수 있으므로 우승했을 때만 길게 회상한다
-                if (stage == Stage.Remember && !story.Won) continue;
-                yield return stage switch { Stage.Celebrate => Celebrate(), Stage.Remember => Remember(), _ => FlipPages() };
-            }
+            yield return Celebrate();
+            // 여러 번 질 수 있으므로 우승했을 때만 길게 회상한다
+            if (story.Won) yield return Remember();
+            yield return FlipPages();
         }
 
         // ---------- 준비: 용병 그림을 불러와 장면과 쪽을 미리 만든다 ----------
@@ -446,7 +435,6 @@ namespace Ending
         // 지난 리그의 쪽. 처음 볼 때만 도장을 찍는다
         private IEnumerator OpenRecord(bool opened)
         {
-            stage = Stage.Record;
             PlayerPrefs.SetString(SeenKey, story.Signature);
             PlayerPrefs.Save();
             skipButton.gameObject.SetActive(false);
@@ -481,30 +469,6 @@ namespace Ending
             float cut = scene.rect.height * scale - screen.height;
             scene.localScale = Vector3.one * scale;
             scene.anchoredPosition = Vector2.down * Mathf.Min(cut, FloorCut * scale);
-        }
-
-        /// <summary>버튼이 아닌 곳을 누르면 지금 장면을 끝내고 다음 장면으로 간다.</summary>
-        public void OnPointerClick(PointerEventData eventData)
-        {
-            if (advancing || !skipButton.gameObject.activeSelf) return;
-            advancing = true;
-            StopAllCoroutines();
-            StartCoroutine(Advance());
-        }
-
-        private IEnumerator Advance()
-        {
-            if (stage == Stage.Flip)
-            {
-                StartCoroutine(Fade(0f, SkipFade));
-                yield return OpenRecord(true);
-                yield break;
-            }
-            yield return Fade(1f, SkipFade);
-            celebration.SetActive(false);
-            memoryScreen.SetActive(false);
-            advancing = false;
-            yield return PlayFrom(stage + 1);
         }
 
         private void Skip()
