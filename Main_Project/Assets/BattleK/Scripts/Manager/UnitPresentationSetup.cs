@@ -1,4 +1,5 @@
 using BattleK.Scripts.Data.Type;
+using Pathfinding;
 using UnityEngine;
 
 namespace BattleK.Scripts.Manager
@@ -22,13 +23,24 @@ namespace BattleK.Scripts.Manager
             var layerIndex = LayerMask.NameToLayer(layerName);
             SetLayerRecursively(go, layerIndex);
 
-            go.SetActive(true);
-
             var scale = go.transform.localScale;
             scale.x = req.faceLeft ? -Mathf.Abs(scale.x) : Mathf.Abs(scale.x);
             go.transform.localScale = scale;
 
             go.transform.localPosition = req.startPos;
+
+            go.SetActive(true);
+
+            var worldPos = go.transform.position;
+            if (go.TryGetComponent<Rigidbody2D>(out var rb))
+            {
+                rb.position = worldPos;
+                rb.velocity = Vector2.zero;
+            }
+            if (go.TryGetComponent<AIPath>(out var aiPath))
+            {
+                aiPath.Teleport(worldPos, true);
+            }
         }
 
         private void SetLayerRecursively(GameObject obj, int layer)
