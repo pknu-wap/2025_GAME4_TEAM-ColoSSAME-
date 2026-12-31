@@ -123,6 +123,9 @@ namespace BattleK.Scripts.AI
 
         private float _attackTimer;
         private float _lastDecisionTime;
+        public float LastDamagedTime { get; private set; } = -999f;
+        [HideInInspector] public float SuppressLineOfSightUntil;
+        [HideInInspector] public float NextLowHpShiftTime;
 
         private readonly List<IStaticActionState> _actionCandidates = new();
         private readonly HashSet<StatusVisualType> _activeVisualStatuses = new();
@@ -260,6 +263,83 @@ namespace BattleK.Scripts.AI
             var scale = transform.localScale;
             scale.x = dir.x > 0 ? -0.7f : 0.7f;
             transform.localScale = scale;
+        }
+
+        public void NotifyDamaged()
+        {
+            LastDamagedTime = Time.time;
+        }
+
+        public bool IsAllyBlockingLine(Transform target, float blockRadius = 0.45f)
+        {
+            if (!target || !AiManager) return false;
+            var allies = gameObject.layer == AiManager.PlayerLayer ? AiManager.playerUnits : AiManager.enemyUnits;
+            if (allies == null || allies.Count <= 1) return false;
+
+            Vector2 start = transform.position;
+            Vector2 end = target.position;
+            var seg = end - start;
+            var segLenSq = seg.sqrMagnitude;
+            if (segLenSq < 0.25f) return false;
+
+            var radiusSq = blockRadius * blockRadius;
+            for (var i = 0; i < allies.Count; i++)
+            {
+                var ally = allies[i];
+                if (!ally || ally == this || ally.IsDead || !ally.gameObject.activeInHierarchy) continue;
+
+                var toAlly = (Vector2)ally.transform.position - start;
+                var t = Vector2.Dot(toAlly, seg) / segLenSq;
+                // 적 바로 앞(t > 0.72)에서 싸우는 근접 아군은 무시하고, 내 앞쪽을 가로막는 아군만 피함
+                if (t < 0.12f || t > 0.72f) continue;
+
+                var closest = start + seg * t;
+                if (((Vector2)ally.transform.position - closest).sqrMagnitude <= radiusSq)
+                    return true;
+            }
+            return false;
+        }
+
+        public Transform FindClearLineEnemy(float maxRange)
+        {
+            if (!AiManager) return null;
+            var enemies = gameObject.layer == AiManager.PlayerLayer ? AiManager.enemyUnits : AiManager.playerUnits;
+            if (enemies == null || enemies.Count == 0) return null;
+
+            Vector2 myPos = transform.position;
+            var maxRangeSq = maxRange * maxRange;
+            Transform best = null;
+            var bestDistSq = float.PositiveInfinity;
+
+            for (var i = 0; i < enemies.Count; i++)
+            {
+                var enemy = enemies[i];
+                if (!enemy || enemy.IsDead || !enemy.gameObject.activeInHierarchy) continue;
+                var distSq = ((Vector2)enemy.transform.position - myPos).sqrMagnitude;
+                if (distSq > maxRangeSq || distSq >= bestDistSq) continue;
+                if (IsAllyBlockingLine(enemy.transform)) continue;
+
+                bestDistSq = distSq;
+                best = enemy.transform;
+            }
+            return best;
+        }
+
+        public bool ShouldRangedLowHpShift()
+        {
+            if (runtimeStat == null || !runtimeStat.IsRanged) return false;
+            if (Time.time < NextLowHpShiftTime) return false;
+            if (Time.time - LastDamagedTime > 1.2f) return false;
+
+            var maxHp = Mathf.Max(1, CurrentMaxHp);
+            return (float)runtimeStat.CurrentHP / maxHp <= 0.35f;
+        }
+
+        public bool ShouldRangedRepositionForLineOfSight(Transform target)
+        {
+            if (runtimeStat == null || !runtimeStat.IsRanged || !target) return false;
+            if (Time.time < SuppressLineOfSightUntil) return false;
+            return IsAllyBlockingLine(target);
         }
 
         public void SetInitialStats()

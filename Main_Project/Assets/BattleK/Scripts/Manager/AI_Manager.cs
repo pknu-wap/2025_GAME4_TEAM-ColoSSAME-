@@ -80,7 +80,9 @@ namespace BattleK.Scripts.Manager
 
         private static void OnDamaged(DamageResult result)
         {
-            if (result.Target) result.Target.Reaction.Handle(result);
+            if (!result.Target) return;
+            if (!result.Evaded && !result.Blocked) result.Target.NotifyDamaged();
+            result.Target.Reaction.Handle(result);
         }
 
         private static void OnKilled(DamageResult result)

@@ -32,6 +32,9 @@ namespace BattleK.Scripts.AI.StaticScoreState.ActionStates
             var range = _ai.runtimeStat.AttackRange + 0.1f;
             if (distSq > range * range) return false;
 
+            if (_ai.ShouldRangedLowHpShift()) return false;
+            if (_ai.ShouldRangedRepositionForLineOfSight(_ai.Target)) return false;
+
             return _attackData.IsTargetAligned(_ai, _ai.Target);
         }
 
