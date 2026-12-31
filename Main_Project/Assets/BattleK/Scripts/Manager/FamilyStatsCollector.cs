@@ -69,6 +69,10 @@ namespace BattleK.Scripts.Manager
                 if (matchData == null) continue;
 
                 var savedUnit = isPlayer ? FindUserUnit(charKey, comparison) : FindEnemyUnit(charKey, comparison);
+                if (!isPlayer && savedUnit != null)
+                {
+                    EnemyTeamService.EnsureEquippedSkills(savedUnit);
+                }
 
                 aiCore.runtimeStat.LoadFrom(savedUnit, _itemDatabase);
 

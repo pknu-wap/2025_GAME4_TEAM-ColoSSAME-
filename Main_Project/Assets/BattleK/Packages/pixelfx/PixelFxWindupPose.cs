@@ -9,7 +9,7 @@ public class PixelFxWindupPose : MonoBehaviour
     public float resumeBefore = 0.08f; // 내뻗기까지 걸리는 시간만큼 먼저 이어감
     public bool slow; // 켜면 멈추지 않고 pauseAt까지를 선딜 내내 천천히 (멈추면 렉처럼 보이는 모션)
 
-    private float _enabledAt, _animSpeed;
+    private float _enabledAt;
     private Animator _anim;
     private bool _paused, _done;
 
@@ -34,14 +34,13 @@ public class PixelFxWindupPose : MonoBehaviour
         var until = hold - resumeBefore;
         if (slow && !_paused && age < until && pauseAt < until)
         {
-            _animSpeed = _anim.speed;
-            _anim.speed = _animSpeed * Mathf.Max(0f, pauseAt - age) / Mathf.Max(0.05f, until - age);
+            var baseSpeed = _anim.speed > 0f ? _anim.speed : 1f;
+            PixelFxAnimSpeed.Set(_anim, this, baseSpeed * Mathf.Max(0f, pauseAt - age) / Mathf.Max(0.05f, until - age));
             _paused = true;
         }
         else if (!slow && !_paused && age >= pauseAt && age < until)
         {
-            _animSpeed = _anim.speed;
-            _anim.speed = 0f;
+            PixelFxAnimSpeed.Set(_anim, this, 0f);
             _paused = true;
         }
         else if (age >= hold - resumeBefore) Resume();
@@ -62,7 +61,7 @@ public class PixelFxWindupPose : MonoBehaviour
 
     private void Resume()
     {
-        if (_paused && _anim) _anim.speed = _animSpeed;
+        if (_paused && _anim) PixelFxAnimSpeed.Release(_anim, this);
         _paused = false;
         _done = true;
     }

@@ -25,7 +25,6 @@ public class PixelFxHold : MonoBehaviour, IProjectileVelocityModifier
     private float _enabledAt, _speed;
     private bool _held;
     private Animator _anim;
-    private float _animSpeed;
     private bool _paused, _animDone;
 
     public int Priority => -1000;
@@ -68,8 +67,7 @@ public class PixelFxHold : MonoBehaviour, IProjectileVelocityModifier
         }
         if (!_paused && age >= pauseAt && age < hold - resumeBefore)
         {
-            _animSpeed = _anim.speed;
-            _anim.speed = 0f;
+            PixelFxAnimSpeed.Set(_anim, this, 0f);
             _paused = true;
         }
         else if (_paused && age >= hold - resumeBefore) Resume();
@@ -84,7 +82,7 @@ public class PixelFxHold : MonoBehaviour, IProjectileVelocityModifier
 
     private void Resume()
     {
-        if (_paused && _anim) _anim.speed = _animSpeed;
+        if (_paused && _anim) PixelFxAnimSpeed.Release(_anim, this);
         _paused = false;
         _animDone = true;
     }

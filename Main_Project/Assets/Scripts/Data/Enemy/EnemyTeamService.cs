@@ -7,6 +7,7 @@ using UnityEngine;
 public static class EnemyTeamService
 {
     private const int StartEnemyUnitCount = 4;
+    private const int MaxEquippedSkills = 3;
 
     // 최초 생성
     public static void InitializeFromLeague(League league)
@@ -213,10 +214,31 @@ public static class EnemyTeamService
 
     private static bool AddSkill(Unit unit, string skillName)
     {
-        if (string.IsNullOrEmpty(skillName)) return false;
-        if (unit.OwnedSkills.Exists(s => s.skillName == skillName)) return false;
-        unit.OwnedSkills.Add(new UnitSkill(skillName, 1));
-        return true;
+        if (unit == null || string.IsNullOrEmpty(skillName)) return false;
+        unit.OwnedSkills ??= new List<UnitSkill>();
+        var added = false;
+        if (!unit.OwnedSkills.Exists(s => s != null && s.skillName == skillName))
+        {
+            unit.OwnedSkills.Add(new UnitSkill(skillName, 1));
+            added = true;
+        }
+        EnsureEquippedSkills(unit);
+        return added;
+    }
+
+    // 보유 중인 스킬을 빈 장착 슬롯(최대 3개)에 자동 장착
+    public static void EnsureEquippedSkills(Unit unit)
+    {
+        if (unit == null || unit.OwnedSkills == null || unit.OwnedSkills.Count == 0) return;
+        unit.EquippedSkills ??= new List<UnitSkill>();
+
+        foreach (var owned in unit.OwnedSkills)
+        {
+            if (unit.EquippedSkills.Count >= MaxEquippedSkills) break;
+            if (owned == null || string.IsNullOrEmpty(owned.skillName)) continue;
+            if (unit.EquippedSkills.Exists(e => e != null && e.skillName == owned.skillName)) continue;
+            unit.EquippedSkills.Add(new UnitSkill(owned.skillName, Mathf.Max(1, owned.level)));
+        }
     }
 
     // 획득 유닛 스킬 소급 부여

@@ -14,7 +14,7 @@ public class PixelFxHitReact : MonoBehaviour
     private Material[] _saved;
 
     private bool _flashing, _frozen, _pushing;
-    private float _flashEnd, _freezeEnd, _savedSpeed, _pushAge;
+    private float _flashEnd, _freezeEnd, _pushAge;
     private Vector3 _base, _push;
 
     public static void Play(Transform target, Vector2 dir, float delay, float flash, float freeze, float push, Material flashMaterial)
@@ -49,8 +49,7 @@ public class PixelFxHitReact : MonoBehaviour
         {
             if (!_frozen)
             {
-                _savedSpeed = _anim.speed;
-                _anim.speed = 0f;
+                PixelFxAnimSpeed.Set(_anim, this, 0f);
                 _frozen = true;
             }
             _freezeEnd = Mathf.Max(_freezeEnd, Time.time + freeze);
@@ -113,7 +112,7 @@ public class PixelFxHitReact : MonoBehaviour
     private void EndFreeze()
     {
         if (!_frozen) return;
-        if (_anim) _anim.speed = _savedSpeed;
+        if (_anim) PixelFxAnimSpeed.Release(_anim, this);
         _frozen = false;
     }
 
