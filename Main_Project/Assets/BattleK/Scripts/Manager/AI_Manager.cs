@@ -23,6 +23,8 @@ namespace BattleK.Scripts.Manager
         public List<StaticAICore> enemyUnits = new();
 
         public bool IsAlreadyDone;
+        [Tooltip("true면 전투 시작 연출 동안 유닛 AI 의사결정을 보류한다.")]
+        public bool HoldAI;
         [Tooltip("true면 승패 판정과 씬 전환을 하지 않는다 (스킬 테스트 씬용). 피해와 사망은 정상 처리된다.")]
         public bool SuppressResultFlow;
 
@@ -63,10 +65,18 @@ namespace BattleK.Scripts.Manager
 
         private void OnDestroy()
         {
+            BattleThreatRegistry.Clear();
             if (Combat == null) return;
             Combat.Events.Damaged -= OnDamaged;
             Combat.Events.Killed -= OnKilled;
         }
+
+#if UNITY_EDITOR
+        private void OnDrawGizmos()
+        {
+            BattleThreatRegistry.DrawGizmos();
+        }
+#endif
 
         private static void OnDamaged(DamageResult result)
         {

@@ -61,7 +61,10 @@ namespace BattleK.Scripts.Data.ClassInfo
             var savedNames = new HashSet<string>((savedSkills ?? Enumerable.Empty<UnitSkill>())
                 .Where(u => u != null).Select(u => u.skillName));
             EquippedSkills = SkillPoolSo.skills
-                .Where(s => s != null && savedNames.Contains(s.skillName)).ToList();
+                .Where(s => s != null && (
+                    (!string.IsNullOrEmpty(s.skillName) && savedNames.Contains(s.skillName)) ||
+                    (!string.IsNullOrEmpty(s.assetName) && savedNames.Contains(s.assetName))))
+                .ToList();
         }
         
         public async Task<List<SkillSO>> ResolveEquippedSkillsAsync()
@@ -104,7 +107,9 @@ namespace BattleK.Scripts.Data.ClassInfo
         {
             unit.currentInjury = InjuryLevel;
             unit.equippedItemId = Item != null ? Item.id : -1;
-            unit.EquippedSkills = EquippedSkills?.Where(s => s != null).Select(s => new UnitSkill(s.skillName, 1)).ToList() ?? new List<UnitSkill>();
+            unit.EquippedSkills = EquippedSkills?.Where(s => s != null)
+                .Select(s => new UnitSkill(!string.IsNullOrEmpty(s.assetName) ? s.assetName : s.skillName, 1))
+                .ToList() ?? new List<UnitSkill>();
         }
 
         public void LoadFrom(Unit unit, ItemDatabase itemDb)

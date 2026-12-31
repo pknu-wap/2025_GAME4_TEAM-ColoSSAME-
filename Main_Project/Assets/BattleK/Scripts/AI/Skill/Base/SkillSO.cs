@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using BattleK.Scripts.AI.Skill.Base.Logic.ColliderLogics;
 using BattleK.Scripts.AI.Skill.Base.Logic.LogicBase;
 using BattleK.Scripts.AI.Skill.Base.Logic.Ski;
 using BattleK.Scripts.AI.Attack;
@@ -72,7 +73,7 @@ namespace BattleK.Scripts.AI.Skill.Base
         public SpawnPosition SpawnAt;
 
         [Header("Attack Alignment")]
-        public AlignmentMode AlignmentType = AlignmentMode.YBand;
+        public AlignmentMode AlignmentType = AlignmentMode.Any;
         [Min(0f)] public float MaxYOffset = 0.4f;                 // YBand: 위/아래 공통 Y 허용 오차
         [Range(0f, 180f)] public float UpAngle = 30f;             // Angle: 정면 기준 위쪽 허용 각도
         [Range(0f, 180f)] public float DownAngle = 30f;           // Angle: 정면 기준 아래쪽 허용 각도
@@ -95,6 +96,18 @@ namespace BattleK.Scripts.AI.Skill.Base
         [Min(0f)] public float BackStepDistance = 1.2f;
         [Min(0.01f)] public float BackStepDuration = 0.2f;
         public GameObject BackStepPrefab; // 물러나는 동안 시전자에게 붙는 연출
+
+        [Header("AI Tactical Judgment")]
+        [Tooltip("다수기·장판기 등 최대 이득 시점을 기다렸다 사용할 스킬인지 여부")]
+        public bool UseTacticalTiming;
+        [Tooltip("예상 적중 수 계산 및 위험 구역 회피에 사용할 실제 효과 반경 (0이면 미지정)")]
+        [Min(0f)] public float EvaluateRadius;
+        [Tooltip("즉시 발동할 목표 적중 수 (0이면 MaxHitTargets 기준 사용)")]
+        [Min(0)] public int IdealHitTargets;
+        [Tooltip("목표 적중 수 미만일 때 발동을 미루는 최대 대기 시간(초)")]
+        [Min(0f)] public float MaxHoldTime = 1.5f;
+        [Tooltip("시전 시 적이 회피할 위험 구역(광역기·장판기)으로 등록할지 여부")]
+        public bool IsAvoidableHazard;
 
         public void ExecuteSkill(StaticAICore owner, Transform target)
         {
@@ -164,6 +177,12 @@ namespace BattleK.Scripts.AI.Skill.Base
             PlayCastSound();
             var stepEnd = StartBackStep(owner, target);
 
+            var activeTime = GetSkillActiveTime();
+            if (IsAvoidableHazard && WindupTime <= 0f && activeTime > 0f && owner)
+            {
+                RegisterThreatZone(owner, target, SpawnAt, activeTime);
+            }
+
             if (WindupTime > 0f)
                 yield return PlayWindup(owner, target, WindupTime);
 
@@ -215,6 +234,12 @@ namespace BattleK.Scripts.AI.Skill.Base
 
         private IEnumerator PlayWindup(StaticAICore owner, Transform target, float duration)
         {
+            if (IsAvoidableHazard && owner)
+            {
+                var totalDuration = duration + GetSkillActiveTime();
+                RegisterThreatZone(owner, target, SpawnAt, totalDuration);
+            }
+
             if (!WindupPrefab)
             {
                 yield return new WaitForSeconds(duration);
@@ -434,6 +459,52 @@ namespace BattleK.Scripts.AI.Skill.Base
         {
             var rad = degrees * Mathf.Deg2Rad;
             return new Vector3(Mathf.Cos(rad) * facingSign, Mathf.Sin(rad), 0f);
+        }
+
+        private void RegisterThreatZone(StaticAICore owner, Transform target, SpawnPosition spawnMode, float duration)
+        {
+            if (!owner || duration <= 0f) return;
+
+            var baseCenter = (Vector2)GetSpawnPosition(owner, target, spawnMode);
+            var facingSign = GetFacingSign(owner);
+            var scale = SkillPrefabScale > 0f ? SkillPrefabScale : 1f;
+            var layer = owner.gameObject.layer;
+
+            if (SkillPrefab)
+            {
+                if (SkillPrefab.TryGetComponent<BoxLogicHandler>(out var boxHandler))
+                {
+                    var offset = boxHandler.Offset;
+                    if (FlipSkillPrefabByOwnerFacing) offset.x *= -facingSign;
+                    BattleThreatRegistry.RegisterBox(baseCenter + offset, boxHandler.AreaSize, layer, duration);
+                    return;
+                }
+
+                if (SkillPrefab.TryGetComponent<BoxCollider2D>(out var boxCol))
+                {
+                    var offset = boxCol.offset * scale;
+                    if (FlipSkillPrefabByOwnerFacing) offset.x *= -facingSign;
+                    BattleThreatRegistry.RegisterBox(baseCenter + offset, boxCol.size * scale, layer, duration);
+                    return;
+                }
+
+                if (SkillPrefab.TryGetComponent<CircleCollider2D>(out var circleCol))
+                {
+                    var offset = circleCol.offset * scale;
+                    if (FlipSkillPrefabByOwnerFacing) offset.x *= -facingSign;
+                    BattleThreatRegistry.Register(baseCenter + offset, circleCol.radius * scale, layer, duration);
+                    return;
+                }
+            }
+
+            BattleThreatRegistry.Register(baseCenter, GetThreatRadius(), layer, duration);
+        }
+
+        private float GetThreatRadius()
+        {
+            return EvaluateRadius > 0f
+                ? EvaluateRadius
+                : Mathf.Clamp(Mathf.Max(SkillArea.x, SkillArea.y) * 0.5f, 0.8f, 3.5f);
         }
 
         private Vector3 GetSpawnPosition(StaticAICore owner, Transform target, SpawnPosition spawnAt)

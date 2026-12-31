@@ -12,7 +12,8 @@ namespace Skill
         [System.Serializable]
         public class SkillRef
         {
-            public string skillName;                // 부여 시 사용 
+            public string skillName;                // SkillSO.SkillName (표시/레거시 적 데이터용)
+            public string assetName;                // SkillSO.name (에셋 m_Name, UI/플레이어 저장용)
             public AssetReferenceT<SkillSO> asset;  // 필요할 때만 온디맨드 로드용
         }
 
@@ -36,7 +37,11 @@ namespace Skill
             foreach (var s in skills)
             {
                 if (s?.asset == null) continue;
-                if (s.asset.editorAsset is { } so) s.skillName = so.SkillName;
+                if (s.asset.editorAsset is { } so)
+                {
+                    s.skillName = so.SkillName;
+                    s.assetName = so.name;
+                }
             }
         }
 #endif

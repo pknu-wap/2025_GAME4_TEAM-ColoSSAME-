@@ -121,7 +121,6 @@ namespace BattleK.Scripts.AI
         public bool IsInvincible => StatusEffects && StatusEffects.HasFlag(UnitStatusFlags.Invincible);
         public event Action OnStatChanged;
 
-        [HideInInspector] public float LastRetreatFinishTime;
         private float _attackTimer;
         private float _lastDecisionTime;
 
@@ -195,6 +194,8 @@ namespace BattleK.Scripts.AI
         private void Update()
         {
             if (!IsInitialized) return;
+            var mgr = AiManager ? AiManager : AI_Manager.Instance;
+            if (mgr && mgr.HoldAI) return;
             if (_attackTimer > 0f) _attackTimer -= Time.deltaTime;
 
             CheckTargetStatus();
@@ -431,7 +432,7 @@ namespace BattleK.Scripts.AI
                 _actionCandidates.Add(skillState);
             }
             SkillState = skillState;
-            _actionCandidates.Add(new StaticRetreatState(this));
+            _actionCandidates.Add(new StaticDodgeState(this));
             _actionCandidates.Add(new StaticAttackState(this, NormalAttack));
             _actionCandidates.Add(new StaticChaseState(this, NormalAttack, skillState));
             _actionCandidates.Add(new StaticIdleState(this));

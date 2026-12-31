@@ -106,12 +106,15 @@ namespace BattleScreen
             foeFlag.root.gameObject.SetActive(false);
             startText.gameObject.SetActive(false);
             shade.alpha = 0f;
+            if (AI_Manager.Instance != null) AI_Manager.Instance.HoldAI = true;
             StartCoroutine(Begin());
         }
 
         private void OnDisable()
         {
             Loc.Changed -= RefreshText;
+            if (ai != null) ai.HoldAI = false;
+            else if (AI_Manager.Instance != null) AI_Manager.Instance.HoldAI = false;
             if (ai != null && ai.Combat != null) ai.Combat.Events.Damaged -= HandleDamaged;
             if (ringRoot != null) Destroy(ringRoot.gameObject);
             Time.timeScale = 1f;
@@ -149,6 +152,7 @@ namespace BattleScreen
 
             yield return PlayIntro();
             holding = false;
+            if (ai != null) ai.HoldAI = false;
             ApplyTime();
         }
 
@@ -169,6 +173,7 @@ namespace BattleScreen
         {
             ai = AI_Manager.Instance;
             if (ai == null || ai.Combat == null) return false;
+            ai.HoldAI = true;
             HideOldBars(ai.playerUnits);
             HideOldBars(ai.enemyUnits);
             return IsInitialized(ai.playerUnits) && IsInitialized(ai.enemyUnits);

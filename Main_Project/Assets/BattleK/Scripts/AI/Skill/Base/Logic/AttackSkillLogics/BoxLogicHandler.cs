@@ -13,6 +13,9 @@ namespace BattleK.Scripts.AI.Skill.Base.Logic.ColliderLogics
         [Header("Hit Option")]
         [SerializeField] private bool _isContinuous = true;
 
+        public Vector2 AreaSize => _areaSize;
+        public Vector2 Offset => _offset;
+
         private readonly Collider2D[] _results = new Collider2D[20];
         private readonly HashSet<StaticAICore> _hitTargets = new();
         private readonly List<StaticAICore> _detectedTargets = new();
