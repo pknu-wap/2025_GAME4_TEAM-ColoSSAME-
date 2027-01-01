@@ -13,8 +13,11 @@ namespace BattleK.Scripts.AI
             public readonly bool IsBox;
             public readonly int SourceLayer;
             public readonly float ExpireTime;
+            public readonly Transform TrackedTransform;
+            public readonly Vector2 LocalOffset;
+            public readonly bool HasTrackedTransform;
 
-            public ThreatZone(Vector2 center, Vector2 halfSize, int sourceLayer, float expireTime)
+            public ThreatZone(Vector2 center, Vector2 halfSize, int sourceLayer, float expireTime, Transform trackedTransform = null, Vector2 localOffset = default)
             {
                 Center = center;
                 HalfSize = halfSize;
@@ -22,9 +25,12 @@ namespace BattleK.Scripts.AI
                 IsBox = true;
                 SourceLayer = sourceLayer;
                 ExpireTime = expireTime;
+                TrackedTransform = trackedTransform;
+                LocalOffset = localOffset;
+                HasTrackedTransform = trackedTransform != null;
             }
 
-            public ThreatZone(Vector2 center, float radius, int sourceLayer, float expireTime)
+            public ThreatZone(Vector2 center, float radius, int sourceLayer, float expireTime, Transform trackedTransform = null, Vector2 localOffset = default)
             {
                 Center = center;
                 HalfSize = Vector2.zero;
@@ -32,6 +38,22 @@ namespace BattleK.Scripts.AI
                 IsBox = false;
                 SourceLayer = sourceLayer;
                 ExpireTime = expireTime;
+                TrackedTransform = trackedTransform;
+                LocalOffset = localOffset;
+                HasTrackedTransform = trackedTransform != null;
+            }
+
+            public bool IsExpired(float now)
+            {
+                if (ExpireTime <= now) return true;
+                return HasTrackedTransform && (!TrackedTransform || !TrackedTransform.gameObject.activeInHierarchy);
+            }
+
+            public Vector2 GetCenter()
+            {
+                if (!HasTrackedTransform || !TrackedTransform) return Center;
+                var rotatedOffset = (Vector2)(TrackedTransform.rotation * (Vector3)LocalOffset);
+                return (Vector2)TrackedTransform.position + rotatedOffset;
             }
         }
 
@@ -44,11 +66,25 @@ namespace BattleK.Scripts.AI
             Zones.Add(new ThreatZone(center, size * 0.5f, sourceLayer, Time.time + duration));
         }
 
+        public static void RegisterTrackedBox(Transform target, Vector2 localOffset, Vector2 size, int sourceLayer, float duration)
+        {
+            if (!target || size.x <= 0f || size.y <= 0f || duration <= 0f) return;
+            PruneExpired(Time.time);
+            Zones.Add(new ThreatZone(target.position, size * 0.5f, sourceLayer, Time.time + duration, target, localOffset));
+        }
+
         public static void Register(Vector2 center, float radius, int sourceLayer, float duration)
         {
             if (radius <= 0f || duration <= 0f) return;
             PruneExpired(Time.time);
             Zones.Add(new ThreatZone(center, radius, sourceLayer, Time.time + duration));
+        }
+
+        public static void RegisterTracked(Transform target, Vector2 localOffset, float radius, int sourceLayer, float duration)
+        {
+            if (!target || radius <= 0f || duration <= 0f) return;
+            PruneExpired(Time.time);
+            Zones.Add(new ThreatZone(target.position, radius, sourceLayer, Time.time + duration, target, localOffset));
         }
 
         public static void Clear()
@@ -82,7 +118,7 @@ namespace BattleK.Scripts.AI
                 if (remainingDist < bestScore)
                 {
                     bestScore = remainingDist;
-                    dangerCenter = zone.Center;
+                    dangerCenter = zone.GetCenter();
                     dangerRadius = zone.Radius;
                 }
             }
@@ -95,7 +131,7 @@ namespace BattleK.Scripts.AI
 
         private static bool TryComputeZoneEscape(in ThreatZone zone, Vector2 position, float padding, out Vector2 escapeDir, out float remainingDist)
         {
-            var local = position - zone.Center;
+            var local = position - zone.GetCenter();
 
             if (zone.IsBox)
             {
@@ -158,7 +194,7 @@ namespace BattleK.Scripts.AI
         {
             for (var i = Zones.Count - 1; i >= 0; i--)
             {
-                if (Zones[i].ExpireTime <= now)
+                if (Zones[i].IsExpired(now))
                 {
                     Zones.RemoveAt(i);
                 }
@@ -176,9 +212,10 @@ namespace BattleK.Scripts.AI
             for (var i = 0; i < Zones.Count; i++)
             {
                 var zone = Zones[i];
-                if (zone.ExpireTime <= now) continue;
+                if (zone.IsExpired(now)) continue;
 
-                var center = new Vector3(zone.Center.x, zone.Center.y, 0f);
+                var zoneCenter = zone.GetCenter();
+                var center = new Vector3(zoneCenter.x, zoneCenter.y, 0f);
                 if (zone.IsBox)
                 {
                     var size = new Vector3(zone.HalfSize.x * 2f, zone.HalfSize.y * 2f, 0.1f);

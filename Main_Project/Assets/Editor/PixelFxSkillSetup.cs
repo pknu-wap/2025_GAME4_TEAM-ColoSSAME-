@@ -894,7 +894,7 @@ public static class PixelFxSkillSetup
         // 화염 회오리: 시전자 앞에서 생긴 불 회오리가 1초 동안 상대에게 굴러가 휘몰아침
         new()
         {
-            Prefab = "Magician/Magician_Tier3_Gas", Skill = "1_Magician/MAG_T3_1_S", AnimationIndex = MagicCast, Windup = 1.6f, // 티어 3, 궁극기는 1.6초 (1에서 늘림)
+            Prefab = "Magician/Magician_Tier3_Gas", Skill = "1_Magician/MAG_T3_1_S", AnimationIndex = MagicCast, Windup = 1.6f, ReactAll = true, // 티어 3, 궁극기는 1.6초 (1에서 늘림)
             WindupFx = new Fx { Name = "mage-fire-sigil", Scale = PixelArt }, WindupPrefab = "Magician/MAG_T3_1_W",
             Effects = new[] { new Fx { Name = "mage-tornado", X = 0.35f, Scale = PixelArt, Fly = 1f, Lifetime = 2.4f, Fade = 0.4f } },
         },

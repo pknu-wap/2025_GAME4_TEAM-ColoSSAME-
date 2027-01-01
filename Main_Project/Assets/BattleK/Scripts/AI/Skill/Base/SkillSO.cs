@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using BattleK.Scripts.AI.Skill.Base.Logic.ColliderLogics;
+using BattleK.Scripts.AI.Skill.Base.Logic.ExecuteLogic;
 using BattleK.Scripts.AI.Skill.Base.Logic.LogicBase;
 using BattleK.Scripts.AI.Skill.Base.Logic.Ski;
 using BattleK.Scripts.AI.Attack;
@@ -120,11 +121,16 @@ namespace BattleK.Scripts.AI.Skill.Base
             }
         }
 
-        private GameObject SpawnSkillPrefab(StaticAICore owner, Transform target, float activeTime)
+        private GameObject SpawnSkillPrefab(
+            StaticAICore owner,
+            Transform target,
+            float activeTime,
+            Vector3? lockedSpawnPos = null,
+            bool trackThreat = false)
         {
             if (!SkillPrefab) return null;
             var spawnRot = owner.transform.rotation;
-            var spawnPos = GetSpawnPosition(owner, target, SpawnAt);
+            var spawnPos = lockedSpawnPos ?? GetSpawnPosition(owner, target, SpawnAt);
 
             var instance = PrefabPoolManager.Instance ? PrefabPoolManager.Instance.Spawn(SkillPrefab, spawnPos, spawnRot) : Instantiate(SkillPrefab, spawnPos, spawnRot);
             ApplySkillPrefabScale(instance);
@@ -149,6 +155,11 @@ namespace BattleK.Scripts.AI.Skill.Base
             }
 
             ApplyOwnerFacingFlip(instance, owner, FlipSkillPrefabByOwnerFacing);
+
+            if (trackThreat && owner && activeTime > 0f)
+            {
+                RegisterTrackedThreatZone(owner, instance, activeTime);
+            }
        
             LayerMask targetMask = TargetType switch
             {
@@ -156,10 +167,12 @@ namespace BattleK.Scripts.AI.Skill.Base
                 TargetingType.Ally => (1 << owner.gameObject.layer),
                 _ => 0
             };
-            
+
+            // 선딜 시작 시점에 착탄 지점을 고정한 범위 스킬은 대상 추적을 끄고 고정 지점에서 발동시킨다.
+            var effectiveTarget = lockedSpawnPos.HasValue ? null : target;
             foreach (var p in processors)
             {
-                p.Initialize(owner, SkillLogics, activeTime, targetMask, target, spawnPos, MaxHitTargets);
+                p.Initialize(owner, SkillLogics, activeTime, targetMask, effectiveTarget, spawnPos, MaxHitTargets);
                 p.StartProcess();
             }
 
@@ -178,18 +191,33 @@ namespace BattleK.Scripts.AI.Skill.Base
             var stepEnd = StartBackStep(owner, target);
 
             var activeTime = GetSkillActiveTime();
-            if (IsAvoidableHazard && WindupTime <= 0f && activeTime > 0f && owner)
+            var isHazard = CanRegisterThreatZone();
+            var isProjectile = HasProjectileMovement();
+            var lockTargetPosition = isHazard && !isProjectile && SpawnAt == SpawnPosition.Target;
+            Vector3? lockedSpawnPos = lockTargetPosition
+                ? GetSpawnPosition(owner, target, SpawnAt)
+                : (Vector3?)null;
+
+            if (isHazard && WindupTime <= 0f && !isProjectile && activeTime > 0f && owner)
             {
-                RegisterThreatZone(owner, target, SpawnAt, activeTime);
+                RegisterThreatZone(owner, target, SpawnAt, activeTime, lockedSpawnPos);
             }
 
             if (WindupTime > 0f)
+            {
+                if (isHazard && owner)
+                {
+                    var windupHazardDuration = isProjectile ? WindupTime : WindupTime + activeTime;
+                    RegisterThreatZone(owner, target, SpawnAt, windupHazardDuration, lockedSpawnPos);
+                }
+
                 yield return PlayWindup(owner, target, WindupTime);
+            }
 
             if (Time.time < stepEnd)
                 yield return new WaitForSeconds(stepEnd - Time.time);
 
-            yield return SpawnSkillPrefabsRoutine(owner, target);
+            yield return SpawnSkillPrefabsRoutine(owner, target, lockedSpawnPos, isHazard && isProjectile);
             yield return new WaitForSeconds(RecoveryTime);
         }
 
@@ -234,12 +262,6 @@ namespace BattleK.Scripts.AI.Skill.Base
 
         private IEnumerator PlayWindup(StaticAICore owner, Transform target, float duration)
         {
-            if (IsAvoidableHazard && owner)
-            {
-                var totalDuration = duration + GetSkillActiveTime();
-                RegisterThreatZone(owner, target, SpawnAt, totalDuration);
-            }
-
             if (!WindupPrefab)
             {
                 yield return new WaitForSeconds(duration);
@@ -284,7 +306,11 @@ namespace BattleK.Scripts.AI.Skill.Base
                 lifetime.ReturnNow();
         }
 
-        private IEnumerator SpawnSkillPrefabsRoutine(StaticAICore owner, Transform target)
+        private IEnumerator SpawnSkillPrefabsRoutine(
+            StaticAICore owner,
+            Transform target,
+            Vector3? lockedSpawnPos = null,
+            bool trackThreat = false)
         {
             var skillInstances = new List<GameObject>();
             var activeTime = GetSkillActiveTime();
@@ -293,7 +319,7 @@ namespace BattleK.Scripts.AI.Skill.Base
 
             for (var i = 0; i < spawnCount; i++)
             {
-                var skillInstance = SpawnSkillPrefab(owner, target, activeTime);
+                var skillInstance = SpawnSkillPrefab(owner, target, activeTime, lockedSpawnPos, trackThreat);
                 if (skillInstance)
                 {
                     skillInstances.Add(skillInstance);
@@ -461,11 +487,36 @@ namespace BattleK.Scripts.AI.Skill.Base
             return new Vector3(Mathf.Cos(rad) * facingSign, Mathf.Sin(rad), 0f);
         }
 
-        private void RegisterThreatZone(StaticAICore owner, Transform target, SpawnPosition spawnMode, float duration)
+        private bool CanRegisterThreatZone()
+        {
+            if (!IsAvoidableHazard) return false;
+            if (!SkillPrefab) return true;
+
+            var hasAreaOrProjectile =
+                SkillPrefab.TryGetComponent<BoxLogicHandler>(out _) ||
+                SkillPrefab.TryGetComponent<ColliderLogicHandler>(out _) ||
+                SkillPrefab.TryGetComponent<TornadoHitLogic>(out _) ||
+                SkillPrefab.TryGetComponent<ProjectileBase>(out _);
+
+            if (hasAreaOrProjectile) return true;
+            return !SkillPrefab.TryGetComponent<InstantTargetProcessor>(out _);
+        }
+
+        private bool HasProjectileMovement()
+        {
+            return SkillPrefab && SkillPrefab.TryGetComponent<ProjectileBase>(out _);
+        }
+
+        private void RegisterThreatZone(
+            StaticAICore owner,
+            Transform target,
+            SpawnPosition spawnMode,
+            float duration,
+            Vector3? overrideCenter = null)
         {
             if (!owner || duration <= 0f) return;
 
-            var baseCenter = (Vector2)GetSpawnPosition(owner, target, spawnMode);
+            var baseCenter = (Vector2)(overrideCenter ?? GetSpawnPosition(owner, target, spawnMode));
             var facingSign = GetFacingSign(owner);
             var scale = SkillPrefabScale > 0f ? SkillPrefabScale : 1f;
             var layer = owner.gameObject.layer;
@@ -498,6 +549,44 @@ namespace BattleK.Scripts.AI.Skill.Base
             }
 
             BattleThreatRegistry.Register(baseCenter, GetThreatRadius(), layer, duration);
+        }
+
+        private void RegisterTrackedThreatZone(StaticAICore owner, GameObject instance, float duration)
+        {
+            if (!owner || !instance || duration <= 0f) return;
+
+            var facingSign = GetFacingSign(owner);
+            var scale = SkillPrefabScale > 0f ? SkillPrefabScale : 1f;
+            var layer = owner.gameObject.layer;
+
+            if (SkillPrefab)
+            {
+                if (SkillPrefab.TryGetComponent<BoxLogicHandler>(out var boxHandler))
+                {
+                    var offset = boxHandler.Offset;
+                    if (FlipSkillPrefabByOwnerFacing) offset.x *= -facingSign;
+                    BattleThreatRegistry.RegisterTrackedBox(instance.transform, offset, boxHandler.AreaSize, layer, duration);
+                    return;
+                }
+
+                if (SkillPrefab.TryGetComponent<BoxCollider2D>(out var boxCol))
+                {
+                    var offset = boxCol.offset * scale;
+                    if (FlipSkillPrefabByOwnerFacing) offset.x *= -facingSign;
+                    BattleThreatRegistry.RegisterTrackedBox(instance.transform, offset, boxCol.size * scale, layer, duration);
+                    return;
+                }
+
+                if (SkillPrefab.TryGetComponent<CircleCollider2D>(out var circleCol))
+                {
+                    var offset = circleCol.offset * scale;
+                    if (FlipSkillPrefabByOwnerFacing) offset.x *= -facingSign;
+                    BattleThreatRegistry.RegisterTracked(instance.transform, offset, circleCol.radius * scale, layer, duration);
+                    return;
+                }
+            }
+
+            BattleThreatRegistry.RegisterTracked(instance.transform, Vector2.zero, GetThreatRadius(), layer, duration);
         }
 
         private float GetThreatRadius()
